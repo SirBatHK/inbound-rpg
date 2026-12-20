@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>墨境荒野 · Inkbound RPG</title>
+<meta name="description" content="鋼筆與色鉛筆即時繪製的開放世界動作 RPG：四大自訂職業（劍士、元素法師、補師、死術法師）、召喚軍團、聖光被動攻擊、副職自由跨修與自由配點。" />
+<meta name="theme-color" content="#e8e2d4" />
+<link rel="icon" href="./static/favicon-32.png" sizes="32x32" type="image/png" />
+<link rel="icon" href="./static/favicon.svg" type="image/svg+xml" />
+<link rel="apple-touch-icon" href="./static/apple-touch-icon.png" />
+<link rel="manifest" href="./static/manifest.webmanifest" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="Inkbound" />
+</head>
+<body class="titled">
+<canvas id="view" role="img" aria-label="墨境荒野 Inkbound 手繪開放世界"></canvas>
+<div id="app"></div>
+<div id="fatal" hidden>
+  <div class="plate"><h2>Inkbound 無法啟動</h2><p></p></div>
+</div>
+<noscript><p style="padding:2em;font:18px Georgia,serif">Inkbound 需要 JavaScript 與 WebGL 2 才能繪製世界。</p></noscript>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>
