@@ -372,5 +372,20 @@ describe('legendary auto-cast, unique skills, and nullink revoke', () => {
     // Verify UNIQUE lookup matches UNIQUES
     expect(UNIQUE.wayboots.grantSkill).toBe('u_mirage_blink');
   });
+
+  it('increases summonCap with universal legion_a Legendary gear and stacks with necrolord', () => {
+    const sw = newCharacter('swordsman', 'Knight', 3);
+    const baseCap = compileBuild({ char: sw }).derived.summonCap;
+    expect(baseCap).toBe(2);
+    sw.equipment.chest = { uid: 'leg-chest', base: 'jerkin', rarity: 'legendary', ilvl: 15, affixes: [], aspect: { id: 'legion_a', roll: 1 } };
+    const withLegion = compileBuild({ char: sw }).derived;
+    expect(withLegion.summonCap).toBe(baseCap + 2);
+    expect(withLegion.summonHpMul).toBeGreaterThan(compileBuild({ char: newCharacter('swordsman', 'Knight', 3) }).derived.summonHpMul);
+
+    const nec = newCharacter('necromancer', 'Lich', 4);
+    nec.equipment.chest = { uid: 'leg-c', base: 'robe', rarity: 'legendary', ilvl: 15, affixes: [], aspect: { id: 'legion_a', roll: 0 } };
+    nec.equipment.amulet = { uid: 'leg-a', base: 'amulet', rarity: 'legendary', ilvl: 15, affixes: [], aspect: { id: 'necrolord', roll: 1 } };
+    expect(compileBuild({ char: nec }).derived.summonCap).toBe(4 + 1 + 2);
+  });
 });
 

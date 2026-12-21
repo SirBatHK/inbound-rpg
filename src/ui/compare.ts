@@ -38,6 +38,7 @@ export function compareItem(char: Character, item: ItemInstance, slot?: EquipSlo
     { key: 'moveSpeed', label: t('移動速度', 'Movement speed'), before: a.moveSpeed, after: b.moveSpeed, fmt: 'pct', better: true },
     { key: 'cdr', label: t('冷卻縮減', 'Cooldowns'), before: a.cdr, after: b.cdr, fmt: 'pct', better: true },
     { key: 'resource', label: t('能量上限', 'Resource'), before: a.maxResource, after: b.maxResource, fmt: 'int', better: true },
+    { key: 'summonCap', label: t('召喚物上限', 'Max summons'), before: a.summonCap, after: b.summonCap, fmt: 'int', better: true },
   ];
   return rows.filter((r) => Math.abs(r.after - r.before) > (r.fmt === 'pct' ? 0.0005 : 0.5));
 }

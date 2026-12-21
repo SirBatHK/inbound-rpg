@@ -121,6 +121,7 @@ export const ASPECT_ZH: Record<string, { name: string; desc: string }> = {
   seraphic: { name: '熾天使之', desc: '神聖技能造成的傷害提高 {v}（乘算）。' },
   sanctified: { name: '聖化之', desc: '「治癒禱言」治療量提高 {v}，並賦予「神聖祝福」（提升攻擊力）。' },
   necrolord: { name: '死靈領主之', desc: '最大召喚物上限 +{v}，且召喚物傷害 +20%。' },
+  legion_a: { name: '萬靈統領之', desc: '最大召喚物上限 +{v}，且召喚物生命值與傷害各 +15%。' },
   bonecall: { name: '喚骨之', desc: '所有召喚物造成的傷害提高 {v}（乘算）。' },
   auto_chain: { name: '天雷感應之', desc: '⚡ 被動施放：暴擊時有 {v} 機率免費自動施放「連鎖閃電」（冷卻 2.5 秒）。' },
   auto_frost_nova: { name: '霜織反擊之', desc: '⚡ 被動施放：受到攻擊時自動在周圍施放 {v} 威力的「寒冰新星」凍結敵人（冷卻 5 秒）。' },

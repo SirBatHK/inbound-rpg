@@ -204,6 +204,8 @@ export const ASPECTS: AspectDef[] = [
     effects: (v) => [param('cl_heal', 'pct', 'add', v), onCast('cl_heal', selfStatus('blessing', 6, 0.2))] },
   { id: 'necrolord', name: 'Necrolord’s', classes: ['necromancer'], desc: '+{v} maximum active Summon(s) and +20% Summon damage.', range: [1, 2], format: 'int', slots: ['helm', 'amulet', 'offhand', 'weapon'],
     effects: (v) => [stat('summonCap', Math.round(v)), stat('dmgSummon', 0.2)] },
+  { id: 'legion_a', name: 'Legion-Bearer’s', desc: '+{v} maximum active Summon(s), and Summons gain +15% health and +15% damage.', range: [1, 2], format: 'int', slots: ['chest', 'legs', 'boots', 'ring', 'amulet', 'offhand'],
+    effects: (v) => [stat('summonCap', Math.round(v)), stat('summonHp', 0.15), stat('dmgSummon', 0.15)] },
   { id: 'bonecall', name: 'Bonecaller’s', classes: ['necromancer'], desc: 'Summons deal {v} more damage (×).', range: [0.2, 0.38], format: 'pct', slots: ['weapon', 'gloves', 'ring', 'amulet'],
     effects: (v) => [stat('dmgSummon', v, true)] },
   { id: 'auto_chain', name: 'Arc-Conductor’s', passiveAuto: true, desc: 'Critical strikes have a {v} chance to passively auto-cast Chain Lightning (2.5s cooldown).', range: [0.35, 0.65], format: 'pct', slots: ['weapon', 'ring', 'amulet', 'gloves'],
