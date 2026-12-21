@@ -5,7 +5,8 @@ import { CLASSES, CLASS_LIST } from '../content/classes';
 import { AFFIX, AFFIXES, ASPECTS, BASE, affixValue } from '../content/items';
 import { Totals, derive, damageBuckets, damageStats, xpToNext, attrPointsEarned, attrPointsSpent } from './stats';
 import { resolveHit, armorMitigation, type AttackerView, type DefenderView } from './damage';
-import { generateItem, itemEffects, canEquip, sellValue, salvageYield, type ItemInstance } from './items';
+import { generateItem, itemEffects, canEquip, sellValue, salvageYield, displayName, affixLines, powerText, type ItemInstance } from './items';
+import { setLang } from '../../i18n';
 import { buildTree, canAllocate, canRefund, lockedNodes, pointsEarned, pointsSpent } from './tree';
 import { compileBuild } from './build';
 import { addToBag, equipFromBag, sortBag, unequip } from './inventory';
@@ -120,6 +121,31 @@ describe('items', () => {
     expect(sellValue({ ...staff, rarity: 'legendary' })).toBeGreaterThan(sellValue(staff));
     expect(salvageYield({ ...staff, rarity: 'legendary' }).some((m) => m.id === 'inkstone')).toBe(true);
     expect(itemEffects(staff).some((e) => e.kind === 'stat' && e.stat === 'resourceMax')).toBe(true);
+  });
+
+  it('localizes item names, affixes, powers, uniques, and equip errors in ZH and EN', () => {
+    const rare: ItemInstance = { uid: 'r1', base: 'sword', rarity: 'rare', ilvl: 12, name: 'Bramble Bite', affixes: [{ id: 'might', roll: 0.5 }] };
+    const leg: ItemInstance = { uid: 'l1', base: 'staff', rarity: 'legendary', ilvl: 25, affixes: [{ id: 'rank', roll: 0, skill: 'el_meteor' }], aspect: { id: 'cataclysm_a', roll: 0.5 } };
+    const uniq: ItemInstance = { uid: 'u1', base: 'mace', rarity: 'unique', ilvl: 15, name: 'Dawnbreaker Mace', unique: 'sunmace', affixes: [{ id: 'dmgHoly', roll: 0.5 }], aspect: { id: 'u_sunmace', roll: 0.5 } };
+
+    setLang('zh');
+    expect(displayName(rare)).toBe('荊棘之噬');
+    expect(affixLines(rare).some((l) => l.text.includes('力量'))).toBe(true);
+    expect(displayName(leg)).toBe('墜星之長法杖');
+    expect(affixLines(leg).some((l) => l.text.includes('隕石墜擊'))).toBe(true);
+    expect(powerText(leg)).toContain('隕石墜擊');
+    expect(displayName(uniq)).toBe('破曉聖錘');
+    expect(powerText(uniq)).toContain('破甲');
+    expect(canEquip(CLASSES.swordsman, leg, 1).reason).toContain('劍士無法裝備');
+
+    setLang('en');
+    expect(displayName(rare)).toBe('Bramble Bite');
+    expect(affixLines(rare).some((l) => l.text.includes('Might'))).toBe(true);
+    expect(displayName(leg)).toBe('Starfall Staff');
+    expect(displayName(uniq)).toBe('Dawnbreaker Mace');
+    expect(canEquip(CLASSES.swordsman, leg, 1).reason).toContain('cannot wield');
+
+    setLang('zh');
   });
 });
 

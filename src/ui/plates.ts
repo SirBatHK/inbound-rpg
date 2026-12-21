@@ -1,7 +1,11 @@
 import type { Game } from '../game/game';
 import type { AnyEntity, Monster, Npc, Drop } from '../game/types';
 import { ELITE_AFFIXES } from '../game/content/monsters';
+import { MATERIAL } from '../game/content/items';
+import { displayName } from '../game/rules/items';
 import { RARITY_COLORS } from '../settings/settings';
+import { trNpcRole } from '../i18n';
+import { trEliteAffixName, trGlint, trMaterialName, trTonicName } from '../i18n/content';
 
 const GAP = 4;
 const RISE = 44;
@@ -13,6 +17,17 @@ interface Floater { e: AnyEntity | null; x?: number; y?: number; z?: number; tex
 interface Box { l: number; t: number; r: number; b: number; hud?: boolean }
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
+
+function dropLabel(d: Drop): string {
+  const loot = d.loot;
+  if (loot.type === 'gold') return trGlint(loot.n);
+  if (loot.type === 'potion') return trTonicName(0, 'Red Tonic');
+  if (loot.type === 'material') {
+    const m = MATERIAL[loot.id];
+    return `${trMaterialName(loot.id, m?.name ?? loot.id)}${loot.n > 1 ? ` ×${loot.n}` : ''}`;
+  }
+  return displayName(loot.item);
+}
 
 export class Plates {
   private readonly game: Game;
@@ -40,6 +55,7 @@ export class Plates {
     bus.on('heal', (d) => { if (d.entity.kind === 'player' && !d.focus && d.amount && d.amount > 2) this.floatAt(d.entity.x, d.entity.y + 2.1, d.entity.z, `+${Math.round(d.amount)}`, 'heal'); });
     bus.on('zone:enter', () => this.clear());
     bus.on('character:loaded', () => this.clear());
+    bus.on('settings:changed', () => this.clear());
   }
 
   clear(): void {
@@ -137,16 +153,17 @@ export class Plates {
         if (e.kind === 'monster') {
           const m = e as Monster;
           el.className = 'np' + (m.boss ? ' boss' : m.elite ? ' elite' : '');
-          const affixes = m.affixes.map((a) => ELITE_AFFIXES[a]?.name).filter(Boolean).join(' · ');
+          const affixes = m.affixes.map((a) => trEliteAffixName(a, ELITE_AFFIXES[a]?.name)).filter(Boolean).join(' · ');
           el.innerHTML = `${esc(m.name)}<small>Lv ${m.level}</small>${affixes ? `<em>${esc(affixes)}</em>` : ''}<span class="mini"><i></i><b></b></span>`;
         } else if (e.kind === 'npc') {
+          const npc = e as Npc;
           el.className = 'np npc';
-          el.innerHTML = `${esc(e.name)}<small>${esc((e as Npc).title)}</small>`;
+          el.innerHTML = `${esc(npc.name)}<small>${esc(trNpcRole(npc.role))}</small>`;
         } else {
           const d = e as Drop;
           el.className = 'np loot' + (d.rarity ? ` r-${d.rarity}` : '') + (d.loot.type === 'gold' ? ' gold' : '');
           if (d.rarity) el.style.setProperty('--rc', RARITY_COLORS[g.settings.colorVision][d.rarity]);
-          el.textContent = e.name;
+          el.textContent = dropLabel(d);
         }
         n = { el: el as HTMLDivElement, fill: el.querySelector('i'), hp: -1, w: el.offsetWidth, h: el.offsetHeight, lift: 0, shown: true };
         this.nodes.set(e.id, n);

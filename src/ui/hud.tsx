@@ -13,6 +13,7 @@ import { pointsEarned, pointsSpent, rankOf } from '../game/rules/tree';
 import { BAR_SIZE } from '../game/state/character';
 import type { Monster } from '../game/types';
 import { LABELS, lang, t } from '../i18n';
+import { trBiomeName, trBoonName, trEliteAffixName, trSiteName } from '../i18n/content';
 
 const HOURS: [number, string, string][] = [[5, '黎明', 'Dawn'], [8, '清晨', 'Morning'], [12, '正午', 'Midday'], [17, '午後', 'Afternoon'], [20, '黃昏', 'Dusk'], [24, '深夜', 'Night']];
 const SLOTS: ActionId[] = ['slot1', 'slot2', 'slot3', 'slot4', 'slot5', 'slot6'];
@@ -39,15 +40,15 @@ function Status() {
   const showSummons = activeSummons > 0 || c.classId === 'necromancer';
   const showOrbs = !!p.build.cls.passiveAttack || rankOf(c.tree, 'c_radiant_orbs') > 0;
   return (
-    <section id="status" class="plate" aria-label="Your hero">
-      <div class="badge" title="Level">{c.level}</div>
+    <section id="status" class="plate" aria-label={t('你的英雄', 'Your hero')}>
+      <div class="badge" title={t('等級', 'Level')}>{c.level}</div>
       <div class="bars">
         <div class="who"><span id="pname">{c.name}</span>
-          {boon && <span class="boon">{BOONS[boon.id]?.name} {Math.floor(boon.left / 60)}:{String(Math.max(0, Math.ceil(boon.left) % 60)).padStart(2, '0')}</span>}
-          <span class="coin" title="Glint">{c.gold}</span></div>
+          {boon && <span class="boon">{trBoonName(boon.id, BOONS[boon.id]?.name)} {Math.floor(boon.left / 60)}:{String(Math.max(0, Math.ceil(boon.left) % 60)).padStart(2, '0')}</span>}
+          <span class="coin" title={t('金幣', 'Glint')}>{c.gold}</span></div>
         <div class="meter">
           <Icon svg={glyph('heart', '#d8584a')} />
-          <div class={`bar hp ${g.low ? 'low' : ''}`} role="meter" aria-label="Health" aria-valuemin={0} aria-valuemax={p.maxHp} aria-valuenow={Math.ceil(p.hp)}>
+          <div class={`bar hp ${g.low ? 'low' : ''}`} role="meter" aria-label={t('生命', 'Health')} aria-valuemin={0} aria-valuemax={p.maxHp} aria-valuenow={Math.ceil(p.hp)}>
             <i style={{ transform: pct(p.hp / p.maxHp) }} />
             {p.barrier > 0 && <i class="ward" style={{ transform: pct(p.barrier / p.maxHp) }} />}
           </div>
@@ -60,14 +61,14 @@ function Status() {
           </div>
           <b>{Math.floor(p.resource)} {resNm}</b>
         </div>
-        <div class="bar xp" role="meter" aria-label="Experience" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(xpFrac * 100)}><i style={{ transform: pct(xpFrac) }} /></div>
+        <div class="bar xp" role="meter" aria-label={t('經驗值', 'Experience')} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(xpFrac * 100)}><i style={{ transform: pct(xpFrac) }} /></div>
         {(showSummons || showOrbs) && (
           <div class="status-pills">
             {showSummons && <span class="pill summon-pill">{LABELS.summonsActive(activeSummons, p.build.derived.summonCap)}</span>}
             {showOrbs && <span class="pill holy-pill">{LABELS.passiveActive()}</span>}
           </div>
         )}
-        {statuses.length > 0 && <ul class="buffs" aria-label="Effects on you">
+        {statuses.length > 0 && <ul class="buffs" aria-label={t('身上狀態', 'Effects on you')}>
           {statuses.map((s) => {
             const def = STATUSES[s.id];
             const nm = lang.value === 'zh' ? (def.nameZh ?? def.name) : def.name;
@@ -84,15 +85,16 @@ function Status() {
 }
 
 function Target() {
+  lang.value;
   const g = getGame(), p = g.player;
-  const t = p.target && p.target.kind === 'monster' && !p.target.dead ? p.target as Monster : null;
+  const tgt = p.target && p.target.kind === 'monster' && !p.target.dead ? p.target as Monster : null;
   const boss = g.monsters.find((m) => m.boss && !m.dead && m.ai.provoked);
-  const m = boss ?? t;
+  const m = boss ?? tgt;
   if (!m) return null;
-  const affixes = m.affixes.map((a) => ELITE_AFFIXES[a]?.name).filter(Boolean).join(' · ');
+  const affixes = m.affixes.map((a) => trEliteAffixName(a, ELITE_AFFIXES[a]?.name)).filter(Boolean).join(' · ');
   return (
-    <section id="target" class={`plate ${m.boss ? 'boss' : ''}`} aria-label="Your target">
-      <div class="who"><span>{m.name}</span><span class="dim">Level {m.level}</span></div>
+    <section id="target" class={`plate ${m.boss ? 'boss' : ''}`} aria-label={t('目前目標', 'Your target')}>
+      <div class="who"><span>{m.name}</span><span class="dim">{t(`Lv.${m.level}`, `Level ${m.level}`)}</span></div>
       {affixes && <div class="affixes">{affixes}</div>}
       <div class="bar hp" role="meter" aria-label={`${m.name} health`} aria-valuemin={0} aria-valuemax={m.maxHp} aria-valuenow={Math.ceil(m.hp)}>
         <i style={{ transform: pct(m.hp / m.maxHp) }} />
@@ -103,18 +105,19 @@ function Target() {
 }
 
 function Compass() {
+  lang.value;
   const g = getGame(), p = g.player;
   const z = g.zones.progress;
-  let place = g.biome.name;
-  if (z) place = g.zones.dungeonName ?? place;
+  let place = trBiomeName(g.biome.id, g.biome.name);
+  if (z) place = trSiteName(g.zones.dungeonName ?? place);
   else {
     const site = g.world.sites.near(p.x, p.z);
-    if (site && Math.hypot(site.x - p.x, site.z - p.z) < site.clear + 6) place = site.name;
+    if (site && Math.hypot(site.x - p.x, site.z - p.z) < site.clear + 6) place = trSiteName(site.name);
   }
   const hr = HOURS.find((h) => g.hour < h[0]);
   const clock = z ? (z.cleared ? t('已通關', 'Cleared') : t(`剩餘 ${Math.max(0, z.total - z.killed)} 隻`, `${Math.max(0, z.total - z.killed)} remain`)) : (hr ? t(hr[1], hr[2]) : t('深夜', 'Night'));
   return (
-    <section id="compass" aria-label="Map and place">
+    <section id="compass" aria-label={t('地圖與地點', 'Map and place')}>
       <button type="button" id="map-ring" title={LABELS.map()} aria-label={`${LABELS.map()}, ${bindingLabel('map')}`} onClick={(e) => { togglePanel('map'); if (e.detail) (e.currentTarget as HTMLElement).blur(); }} />
       <div id="place" class="plate small"><span id="zone">{place}</span><span id="clock" class="dim">{clock}</span></div>
     </section>
@@ -287,16 +290,18 @@ export function useCaptions(): void {
     const side = (x: number, z: number) => {
       const p = g.player, cam = g.camera, dx = x - p.x, dz = z - p.z;
       const r = dx * cam.right[0] + dz * cam.right[2], f = -(dx * cam.fwd[0] + dz * cam.fwd[2]);
-      return Math.abs(r) > Math.abs(f) ? (r > 0 ? 'right' : 'left') : f > 0 ? 'ahead' : 'behind';
+      return Math.abs(r) > Math.abs(f)
+        ? (r > 0 ? t('右方', 'right') : t('左方', 'left'))
+        : f > 0 ? t('前方', 'ahead') : t('後方', 'behind');
     };
     const say = (text: string) => { if (g.settings.captions) log(`<span class="caption">[${text}]</span>`); };
     const offs = [
-      g.bus.on('monster:special', (m) => say(`${m.name} gathers itself, ${side(m.x, m.z)}`)),
-      g.bus.on('lowhealth', () => say('Your heart pounds: health is low')),
-      g.bus.on('boss:spawn', (m) => say(`${m.name} stirs`)),
-      g.bus.on('nightfall', () => say('Night sounds rise')),
-      g.bus.on('item:legendary', () => say('A bell rings: something rare has fallen')),
-      g.bus.on('monster:alert', (m) => { if (m.elite) say(`${m.name} has seen you, ${side(m.x, m.z)}`); }),
+      g.bus.on('monster:special', (m) => say(t(`${m.name} 正在蓄力（${side(m.x, m.z)}）`, `${m.name} gathers itself, ${side(m.x, m.z)}`))),
+      g.bus.on('lowhealth', () => say(t('心跳加速：生命危急', 'Your heart pounds: health is low'))),
+      g.bus.on('boss:spawn', (m) => say(t(`${m.name} 甦醒了`, `${m.name} stirs`))),
+      g.bus.on('nightfall', () => say(t('夜幕低垂，荒野騷動', 'Night sounds rise'))),
+      g.bus.on('item:legendary', () => say(t('清脆鈴聲響起：掉落了稀有傳說裝備！', 'A bell rings: something rare has fallen'))),
+      g.bus.on('monster:alert', (m) => { if (m.elite) say(t(`${m.name} 發現了你（${side(m.x, m.z)}）`, `${m.name} has seen you, ${side(m.x, m.z)}`)); }),
     ];
     return () => offs.forEach((f) => f());
   }, []);

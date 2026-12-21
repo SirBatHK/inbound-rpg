@@ -4,6 +4,8 @@ import { BOONS } from '../content/boons';
 import { levelAt } from '../rules/stats';
 import { generateItem } from '../rules/items';
 import type { LootPayload } from '../types';
+import { t } from '../../i18n';
+import { trBiomeName, trBoonDesc, trBoonName } from '../../i18n/content';
 
 const COUNTRIES = BIOMES.filter((b: { hidden?: boolean }) => !b.hidden);
 const WALK_MARKS = [4, 8, COUNTRIES.length];
@@ -50,7 +52,7 @@ export class Discover {
     const mark = WALK_MARKS.includes(n);
     if (mark) { c.bonusPoints++; g.bus.emit('tree:changed'); }
     g.combat.grantXp(10 + n * 6);
-    g.bus.emit('land', { name: biome.name, count: n, total: COUNTRIES.length, mark, all: n === COUNTRIES.length });
+    g.bus.emit('land', { name: trBiomeName(biome.id, biome.name), count: n, total: COUNTRIES.length, mark, all: n === COUNTRIES.length });
   }
 
   count(): number { return Object.keys(this.game.player.char.journey.found).length; }
@@ -65,7 +67,7 @@ export class Discover {
   travel(i: number): boolean {
     const g = this.game, p = g.player, way = p.char.journey.ways[i];
     if (!way || p.dead || this.trip) return false;
-    if (p.calm < 4) { g.bus.emit('log', { text: 'Not in the middle of a fight.' }); g.bus.emit('deny'); return false; }
+    if (p.calm < 4) { g.bus.emit('log', { text: t('戰鬥中無法使用傳送石。', 'Not in the middle of a fight.') }); g.bus.emit('deny'); return false; }
     this.trip = { way, t: 0, moved: false };
     g.look.fadeGoal = 0;
     g.bus.emit('travel', { name: way.name });
@@ -75,26 +77,31 @@ export class Discover {
   update(dt: number): void {
     const g = this.game, p = g.player, c = p.char, j = c.journey, w = g.world;
     if (this.trip) {
-      const t = this.trip;
-      t.t += dt;
-      if (!t.moved && t.t > 0.55) {
-        t.moved = true;
+      const tr = this.trip;
+      tr.t += dt;
+      if (!tr.moved && tr.t > 0.55) {
+        tr.moved = true;
         if (g.world !== g.overworld) g.zones.leave(true);
-        p.x = t.way.x + 2.4; p.z = t.way.z + 2.4; p.y = g.world.surface(p.x, p.z);
+        p.x = tr.way.x + 2.4; p.z = tr.way.z + 2.4; p.y = g.world.surface(p.x, p.z);
         Object.assign(p, { target: null, pursue: false, moveTo: null, dash: null, queued: null });
         g.camera.target = [p.x, p.y + 1, p.z];
         g.hazards.clear();
         g.fillWorld();
         g.look.fadeGoal = 1;
-        g.bus.emit('travel:arrive', { x: p.x, y: p.y, z: p.z, name: t.way.name });
+        g.bus.emit('travel:arrive', { x: p.x, y: p.y, z: p.z, name: tr.way.name });
       }
-      if (t.t > 1.3) this.trip = null;
+      if (tr.t > 1.3) this.trip = null;
       return;
     }
     if (g.paused || p.dead) return;
     if (j.boon) {
       j.boon.left -= dt;
-      if (j.boon.left <= 0) { g.bus.emit('log', { text: `${BOONS[j.boon.id]?.name ?? 'The boon'} fades.` }); j.boon = null; p.dirty = true; }
+      if (j.boon.left <= 0) {
+        const bName = trBoonName(j.boon.id, BOONS[j.boon.id]?.name ?? 'The boon');
+        g.bus.emit('log', { text: t(`「${bName}」的效果已消散。`, `${bName} fades.`) });
+        j.boon = null;
+        p.dirty = true;
+      }
     }
     if (w !== g.overworld) return;
     if ((this.timer -= dt) > 0) return;
@@ -135,7 +142,7 @@ export class Discover {
     this.note(f.key, f.x, f.z);
     const [cx, cz] = g.world.openFind(f);
     g.renderer.worldTex.refresh(cx, cz);
-    g.bus.emit('found', { kind: 'cache', name: 'A cache', count: this.count(), x: f.x, y, z: f.z });
+    g.bus.emit('found', { kind: 'cache', name: t('無主寶箱', 'A cache'), count: this.count(), x: f.x, y, z: f.z });
   }
 
   private bless(f: { key: string; x: number; z: number; i: number; j: number; name: string }): void {
@@ -147,7 +154,7 @@ export class Discover {
     p.dirty = true;
     g.playerSystem.recompile(true);
     if (id === 'hale') p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.2);
-    g.bus.emit('boon', { id, name: BOONS[id].name, desc: BOONS[id].desc, entity: p });
+    g.bus.emit('boon', { id, name: trBoonName(id, BOONS[id].name), desc: trBoonDesc(id, BOONS[id].desc), entity: p });
   }
 
   private survey(f: { key: string; x: number; z: number; name: string }): void {

@@ -9,6 +9,8 @@ import {
   affixValue, tierName, type AffixDef, type AspectDef, type ItemBase, type SlotGroup,
 } from '../content/items';
 import { LEVEL_CAP, type Weapon } from './stats';
+import { lang, t } from '../../i18n';
+import { AFFIX_ZH, ASPECT_ZH, EXTRA_STAT_ZH, UNIQUE_ZH, trBase, trRareName, trTier } from '../../i18n/content';
 
 export interface RolledAffix { id: string; roll: number; skill?: SkillId }
 
@@ -86,7 +88,7 @@ const pctText = (v: number) => `${+(v * 100).toFixed(v < 0.1 ? 1 : 0)}%`;
 export function formatValue(v: number, format: 'pct' | 'int' | 'sec' | 'num' | 'whole'): string {
   if (format === 'pct') return pctText(v);
   if (format === 'int' || format === 'whole') return String(Math.round(v));
-  if (format === 'sec') return `${+v.toFixed(1)} seconds`;
+  if (format === 'sec') return t(`${+v.toFixed(1)} 秒`, `${+v.toFixed(1)} seconds`);
   return String(+v.toFixed(1));
 }
 
@@ -94,7 +96,10 @@ export interface AffixLine { text: string; range?: string; implicit?: boolean; g
 
 export function affixText(a: AffixDef, v: number, skill?: SkillId): string {
   const shown = a.whole || a.scale === 'flat' || a.scale === 'attr' ? String(Math.round(v)) : a.stat === 'lifeRegen' ? v.toFixed(1) : pctText(v);
-  return a.text.replace('{v}', shown).replace('{skill}', skill ? (skillDef(skill)?.name ?? skill) : 'a skill');
+  const sDef = skill ? skillDef(skill) : null;
+  const skillNm = sDef ? (lang.value === 'zh' ? (sDef.nameZh ?? sDef.name) : sDef.name) : (skill ?? t('某項技能', 'a skill'));
+  const tpl = lang.value === 'zh' ? (AFFIX_ZH[a.id]?.text ?? a.text) : a.text;
+  return tpl.replace('{v}', shown).replace('{skill}', skillNm);
 }
 
 export function affixLines(it: ItemInstance): AffixLine[] {
@@ -102,7 +107,14 @@ export function affixLines(it: ItemInstance): AffixLine[] {
   const out: AffixLine[] = [];
   for (const imp of b?.implicit ?? []) {
     const a = AFFIXES.find((x) => x.stat === imp.stat);
-    out.push({ text: a ? affixText(a, imp.value) : `${imp.stat} ${imp.value}`, implicit: true });
+    if (a) {
+      out.push({ text: affixText(a, imp.value), implicit: true });
+    } else if (EXTRA_STAT_ZH[imp.stat]) {
+      const pair = EXTRA_STAT_ZH[imp.stat];
+      out.push({ text: t(pair[0], pair[1]).replace('{v}', pctText(imp.value)), implicit: true });
+    } else {
+      out.push({ text: `${imp.stat} ${imp.value}`, implicit: true });
+    }
   }
   for (const r of it.affixes) {
     const a = AFFIX[r.id];
@@ -117,19 +129,45 @@ export function affixLines(it: ItemInstance): AffixLine[] {
 
 export function powerText(it: ItemInstance): string | null {
   const p = powerOf(it);
-  return p ? p.def.desc.replace('{v}', formatValue(p.value, p.def.format)) : null;
+  if (!p) return null;
+  const val = formatValue(p.value, p.def.format);
+  if (lang.value === 'zh') {
+    if (it.unique && UNIQUE_ZH[it.unique]) return UNIQUE_ZH[it.unique].desc.replace('{v}', val);
+    if (it.aspect && ASPECT_ZH[it.aspect.id]) return ASPECT_ZH[it.aspect.id].desc.replace('{v}', val);
+  }
+  return p.def.desc.replace('{v}', val);
 }
 
 export function typeLine(it: ItemInstance): string {
   const b = BASE[it.base];
-  return `${tierName(it.ilvl)} ${b?.name ?? it.base}`;
+  const tier = trTier(tierName(it.ilvl));
+  const baseName = b ? trBase(b.id, b.name) : it.base;
+  return lang.value === 'zh' ? `${tier}${baseName}` : `${tier} ${baseName}`;
 }
 
 export function displayName(it: ItemInstance): string {
-  if (it.name) return it.name;
+  if (it.unique && UNIQUE[it.unique]) {
+    return lang.value === 'zh' ? (UNIQUE_ZH[it.unique]?.name ?? UNIQUE[it.unique].name) : UNIQUE[it.unique].name;
+  }
+  if (it.name) return trRareName(it.name);
   const b = BASE[it.base];
-  if (it.rarity === 'magic' && it.affixes.length) return `${AFFIX[it.affixes[0].id]?.adj ?? ''} ${typeLine(it)}`.trim();
-  if (it.rarity === 'legendary' && it.aspect) return `${ASPECT[it.aspect.id]?.name ?? ''} ${b?.name ?? ''}`.trim();
+  const baseName = b ? trBase(b.id, b.name) : it.base;
+  if (it.rarity === 'magic' && it.affixes.length) {
+    const aff = AFFIX[it.affixes[0].id];
+    if (lang.value === 'zh') {
+      const adj = AFFIX_ZH[it.affixes[0].id]?.adj ?? aff?.adj ?? '';
+      return `${adj}${typeLine(it)}`.trim();
+    }
+    return `${aff?.adj ?? ''} ${typeLine(it)}`.trim();
+  }
+  if (it.rarity === 'legendary' && it.aspect) {
+    const asp = ASPECT[it.aspect.id];
+    if (lang.value === 'zh') {
+      const aspZh = ASPECT_ZH[it.aspect.id]?.name ?? asp?.name ?? '';
+      return `${aspZh}${baseName}`.trim();
+    }
+    return `${asp?.name ?? ''} ${baseName}`.trim();
+  }
   return typeLine(it);
 }
 
@@ -149,11 +187,13 @@ export function salvageYield(it: ItemInstance): { id: string; n: number }[] {
 
 export function canEquip(cls: ClassDef, it: ItemInstance, level: number): { ok: boolean; reason?: string } {
   const b = BASE[it.base];
-  if (!b) return { ok: false, reason: 'Unknown item.' };
-  if (b.kind === 'weapon' && !cls.weapons.includes(b.type!)) return { ok: false, reason: `A ${cls.name} cannot wield a ${b.name.toLowerCase()}.` };
-  if (b.kind === 'offhand' && !cls.offhands.includes(b.type!)) return { ok: false, reason: `A ${cls.name} cannot use a ${b.name.toLowerCase()}.` };
+  if (!b) return { ok: false, reason: t('未知物品。', 'Unknown item.') };
+  const clsNm = lang.value === 'zh' ? (cls.nameZh ?? cls.name) : cls.name;
+  const baseNm = trBase(b.id, b.name);
+  if (b.kind === 'weapon' && !cls.weapons.includes(b.type!)) return { ok: false, reason: t(`${clsNm}無法裝備${baseNm}。`, `A ${cls.name} cannot wield a ${b.name.toLowerCase()}.`) };
+  if (b.kind === 'offhand' && !cls.offhands.includes(b.type!)) return { ok: false, reason: t(`${clsNm}無法使用${baseNm}。`, `A ${cls.name} cannot use a ${b.name.toLowerCase()}.`) };
   const req = requiredLevel(it);
-  if (level < req) return { ok: false, reason: `Requires level ${req}.` };
+  if (level < req) return { ok: false, reason: t(`需要等級 ${req}。`, `Requires level ${req}.`) };
   return { ok: true };
 }
 

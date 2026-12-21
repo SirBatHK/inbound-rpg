@@ -3,6 +3,7 @@ import type { Character } from '../state/character';
 import { BASE, slotsFor } from '../content/items';
 import { CLASSES } from '../content/classes';
 import { canEquip, itemPower, rarityRank, type ItemInstance } from './items';
+import { t } from '../../i18n';
 
 export interface Outcome { ok: boolean; reason?: string }
 const fail = (reason: string): Outcome => ({ ok: false, reason });
@@ -26,12 +27,12 @@ const twoHanded = (it: ItemInstance | undefined) => !!it && BASE[it.base]?.hands
 
 export function equipFromBag(char: Character, index: number, slot?: EquipSlot): Outcome {
   const item = char.bag[index];
-  if (!item) return fail('Nothing there.');
+  if (!item) return fail(t('該欄位沒有物品。', 'Nothing there.'));
   const cls = CLASSES[char.classId];
   const can = canEquip(cls, item, char.level);
   if (!can.ok) return can;
   const target = slot ?? defaultSlot(char, item);
-  if (!slotsFor(BASE[item.base]).includes(target)) return fail('It does not go there.');
+  if (!slotsFor(BASE[item.base]).includes(target)) return fail(t('這件裝備不能放在該欄位。', 'It does not go there.'));
 
   const prev = char.equipment[target];
   let evict: EquipSlot | null = null;
@@ -39,7 +40,7 @@ export function equipFromBag(char: Character, index: number, slot?: EquipSlot): 
   if (target === 'offhand' && twoHanded(char.equipment.mainhand)) evict = 'mainhand';
   if (evict) {
     const room = freeSlots(char.bag) + (prev ? 0 : 1);
-    if (room < 1) return fail('Your bag is too full to take off the other hand.');
+    if (room < 1) return fail(t('背包空間不足，無法卸下另一手的裝備。', 'Your bag is too full to take off the other hand.'));
   }
   char.bag[index] = prev ?? null;
   char.equipment[target] = item;
@@ -54,9 +55,9 @@ export function equipFromBag(char: Character, index: number, slot?: EquipSlot): 
 
 export function unequip(char: Character, slot: EquipSlot, toIndex?: number): Outcome {
   const item = char.equipment[slot];
-  if (!item) return fail('Nothing worn there.');
+  if (!item) return fail(t('該欄位沒有裝備。', 'Nothing worn there.'));
   const i = toIndex !== undefined && !char.bag[toIndex] ? toIndex : firstFree(char.bag);
-  if (i < 0) return fail('Your bag is full.');
+  if (i < 0) return fail(t('背包已滿。', 'Your bag is full.'));
   char.bag[i] = item;
   delete char.equipment[slot];
   return OK;
@@ -72,9 +73,9 @@ export function sortBag(char: Character): void {
 
 export function toStash(char: Character, stash: (ItemInstance | null)[], index: number): Outcome {
   const it = char.bag[index];
-  if (!it) return fail('Nothing there.');
+  if (!it) return fail(t('該欄位沒有物品。', 'Nothing there.'));
   const j = firstFree(stash);
-  if (j < 0) return fail('This stash tab is full.');
+  if (j < 0) return fail(t('此倉庫分頁已滿。', 'This stash tab is full.'));
   stash[j] = it;
   char.bag[index] = null;
   return OK;
@@ -82,9 +83,9 @@ export function toStash(char: Character, stash: (ItemInstance | null)[], index: 
 
 export function fromStash(char: Character, stash: (ItemInstance | null)[], index: number): Outcome {
   const it = stash[index];
-  if (!it) return fail('Nothing there.');
+  if (!it) return fail(t('該欄位沒有物品。', 'Nothing there.'));
   const j = firstFree(char.bag);
-  if (j < 0) return fail('Your bag is full.');
+  if (j < 0) return fail(t('背包已滿。', 'Your bag is full.'));
   char.bag[j] = it;
   stash[index] = null;
   return OK;

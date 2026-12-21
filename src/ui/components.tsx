@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { ui, closePanel, type PanelId, getGame } from './store';
 import type { ItemInstance } from '../game/rules/items';
 import { affixLines, armorOf, canEquip, displayName, itemPower, powerText, requiredLevel, sellValue, typeLine, weaponOf } from '../game/rules/items';
-import { BASE, RARITY_INFO, UNIQUE } from '../game/content/items';
+import { BASE, UNIQUE } from '../game/content/items';
 import { CLASSES } from '../game/content/classes';
 import { compareItem, fmtDelta } from './compare';
 import { compareTarget } from '../game/rules/inventory';
@@ -11,6 +11,8 @@ import { glyph } from './icons';
 import { itemArt } from './art';
 import { RARITY_COLORS } from '../settings/settings';
 import type { Rarity } from '../game/types';
+import { lang, t, trRarity } from '../i18n';
+import { UNIQUE_ZH } from '../i18n/content';
 
 export const Icon = ({ svg, class: cls }: { svg: string; class?: string }) =>
   <span class={`ico ${cls ?? ''}`} aria-hidden="true" dangerouslySetInnerHTML={{ __html: svg }} />;
@@ -46,7 +48,7 @@ export function Panel(props: { id: PanelId; title: string; side?: string; wide?:
         <h2>{props.title}</h2>
         <div class="head-actions">
           {props.actions}
-          <button type="button" class="x" aria-label={`Close ${props.title}`} onClick={() => closePanel(props.id)}>×</button>
+          <button type="button" class="x" aria-label={t(`關閉 ${props.title}`, `Close ${props.title}`)} onClick={() => closePanel(props.id)}>×</button>
         </div>
       </header>
       <div class="body">{props.children}</div>
@@ -82,6 +84,7 @@ export function TooltipHost() {
 }
 
 export function ItemTooltip({ item, compare = true, worn = false }: { item: ItemInstance; compare?: boolean; worn?: boolean }) {
+  lang.value;
   const g = getGame(), c = g.player.char;
   const base = BASE[item.base];
   const w = weaponOf(item), armor = armorOf(item);
@@ -92,33 +95,34 @@ export function ItemTooltip({ item, compare = true, worn = false }: { item: Item
   const other = compare && !worn ? compareTarget(c, item) : null;
   const deltas = compare && !worn && can.ok ? compareItem(c, item) : [];
   const unique = item.unique ? UNIQUE[item.unique] : null;
+  const flavor = unique ? (lang.value === 'zh' ? (UNIQUE_ZH[item.unique!]?.flavor ?? unique.flavor) : unique.flavor) : null;
   return (
     <div class="itip" style={{ '--rc': rarityColor(item.rarity) } as JSX.CSSProperties}>
       <div class="itip-head">
         <Painting class="itip-art" deps={`${item.uid}|${item.rarity}|${g.settings.colorVision}`} paint={(px) => itemArt(item, g.settings.colorVision, px)} />
         <div>
           <div class="itip-name">{displayName(item)}</div>
-          <div class="itip-type">{RARITY_INFO[item.rarity].name} {typeLine(item)}{base?.hands === 2 ? ' · two-handed' : ''}</div>
-          <div class="itip-power">Item power {itemPower(item)}</div>
+          <div class="itip-type">{trRarity(item.rarity)} {typeLine(item)}{base?.hands === 2 ? t(' · 雙手武器', ' · two-handed') : ''}</div>
+          <div class="itip-power">{t(`物品強度 ${itemPower(item)}`, `Item power ${itemPower(item)}`)}</div>
         </div>
       </div>
-      {w && <div class="itip-main"><b>{w.min}–{w.max}</b> damage per hit · {w.speed.toFixed(2)} attacks a second</div>}
-      {armor > 0 && <div class="itip-main"><b>{armor}</b> armor</div>}
+      {w && <div class="itip-main"><b>{w.min}–{w.max}</b> {t(`每次傷害 · 每秒 ${w.speed.toFixed(2)} 次攻擊`, `damage per hit · ${w.speed.toFixed(2)} attacks a second`)}</div>}
+      {armor > 0 && <div class="itip-main"><b>{armor}</b> {t('護甲', 'armor')}</div>}
       {lines.length > 0 && <ul class="itip-affixes">
-        {lines.map((l) => <li class={l.implicit ? 'implicit' : l.greater ? 'greater' : ''}>{l.text}{ranges && l.range ? <span class="dim"> [{l.range}]</span> : null}{l.greater ? <span class="sr"> (a near-perfect roll)</span> : null}</li>)}
+        {lines.map((l) => <li class={l.implicit ? 'implicit' : l.greater ? 'greater' : ''}>{l.text}{ranges && l.range ? <span class="dim"> [{l.range}]</span> : null}{l.greater ? <span class="sr"> {t('（近乎滿值）', '(a near-perfect roll)')}</span> : null}</li>)}
       </ul>}
       {power && <p class="itip-legend">{power}</p>}
-      {unique && <p class="itip-flavor">“{unique.flavor}”</p>}
+      {flavor && <p class="itip-flavor">「{flavor}」</p>}
       <div class="itip-foot">
-        <span class={can.ok ? 'dim' : 'bad'}>{can.ok ? `Requires level ${requiredLevel(item)}` : can.reason}</span>
+        <span class={can.ok ? 'dim' : 'bad'}>{can.ok ? t(`需要等級 ${requiredLevel(item)}`, `Requires level ${requiredLevel(item)}`) : can.reason}</span>
         <span class="coin">{sellValue(item)}</span>
       </div>
-      {item.junk && <div class="bad">Marked as junk</div>}
+      {item.junk && <div class="bad">{t('已標記為垃圾', 'Marked as junk')}</div>}
       {deltas.length > 0 && <div class="itip-compare">
-        <div class="label">{other ? `Compared with ${displayName(other)}` : 'If worn'}</div>
+        <div class="label">{other ? t(`與「${displayName(other)}」比較`, `Compared with ${displayName(other)}`) : t('裝備後變化', 'If worn')}</div>
         <ul>{deltas.map((d) => <li class={(d.after > d.before) === d.better ? 'good' : 'bad'}>{fmtDelta(d)} {d.label}</li>)}</ul>
       </div>}
-      {!ranges && lines.some((l) => l.range) && <div class="dim small">Hold Alt to see the ranges each line can roll.</div>}
+      {!ranges && lines.some((l) => l.range) && <div class="dim small">{t('按住 Alt 鍵查看每條詞綴的數值區間。', 'Hold Alt to see the ranges each line can roll.')}</div>}
     </div>
   );
 }
@@ -127,10 +131,11 @@ export function ItemCell(props: {
   item: ItemInstance | null | undefined; label?: string; selected?: boolean; worn?: boolean; empty?: string;
   onClick?: (e: MouseEvent) => void; onUse?: () => void; index?: number; dim?: boolean;
 }) {
+  lang.value;
   const { item } = props;
-  const tip = useTip(() => (item ? <ItemTooltip item={item} worn={props.worn} /> : <span>{props.empty ?? 'Empty'}</span>), true);
+  const tip = useTip(() => (item ? <ItemTooltip item={item} worn={props.worn} /> : <span>{props.label ?? t('空欄位', 'Empty')}</span>), true);
   if (!item) {
-    return <button type="button" class={`cell empty ${props.selected ? 'sel' : ''}`} aria-label={props.label ? `${props.label}: empty` : 'Empty'} onClick={props.onClick} data-index={props.index}>
+    return <button type="button" class={`cell empty ${props.selected ? 'sel' : ''}`} aria-label={props.label ? t(`${props.label}：空`, `${props.label}: empty`) : t('空欄位', 'Empty')} onClick={props.onClick} data-index={props.index}>
       {props.empty && <Icon svg={glyph(props.empty, '#e8e2d4')} class="ghost" />}
     </button>;
   }
@@ -139,7 +144,7 @@ export function ItemCell(props: {
       type="button"
       class={`cell r-${item.rarity} ${props.selected ? 'sel' : ''} ${props.worn ? 'worn' : ''} ${item.junk ? 'junk' : ''} ${props.dim ? 'dim' : ''}`}
       style={{ '--rc': rarityColor(item.rarity) } as JSX.CSSProperties}
-      aria-label={`${props.label ? props.label + ': ' : ''}${displayName(item)}, ${RARITY_INFO[item.rarity].name}, item power ${itemPower(item)}`}
+      aria-label={`${props.label ? props.label + ': ' : ''}${displayName(item)}, ${trRarity(item.rarity)}, ${t('物品強度', 'item power')} ${itemPower(item)}`}
       aria-pressed={props.selected}
       data-index={props.index}
       onClick={props.onClick}
@@ -203,6 +208,7 @@ export function Tabs<T extends string>({ tabs, value, onChange, label }: { tabs:
 }
 
 export function ConfirmHost() {
+  lang.value;
   const c = ui.confirm.value;
   const yes = useRef<HTMLButtonElement>(null);
   useEffect(() => { yes.current?.focus(); }, [c]);
@@ -213,7 +219,7 @@ export function ConfirmHost() {
         <h2>{c.title}</h2>
         <p>{c.body}</p>
         <div class="pair">
-          <button type="button" class="btn" onClick={() => (ui.confirm.value = null)}>{c.no ?? 'Cancel'}</button>
+          <button type="button" class="btn" onClick={() => (ui.confirm.value = null)}>{c.no ?? t('取消', 'Cancel')}</button>
           <button ref={yes} type="button" class={`btn ${c.danger ? 'danger' : 'primary'}`} onClick={() => { ui.confirm.value = null; c.onYes(); }}>{c.yes}</button>
         </div>
       </section>

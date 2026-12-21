@@ -4,6 +4,8 @@ import type { Bounty, Character } from '../state/character';
 import { MONSTERS } from '../content/monsters';
 import { MATERIAL } from '../content/items';
 import { materialCount, spendMaterial } from '../rules/inventory';
+import { lang, t } from '../../i18n';
+import { trMaterialName, trMonsterName, trSiteName } from '../../i18n/content';
 
 const POOL = ['sproutling', 'puffcap', 'bristlehog', 'wisp', 'shellsnap', 'cragling'];
 const GOODS = ['sprout_leaf', 'puff_spore', 'hog_bristle', 'snap_claw', 'wisp_ember', 'crag_shard'];
@@ -25,8 +27,14 @@ const KINDS: Record<Bounty['kind'], Kind> = {
       const need = 4 + k * 2 + Math.floor(c.level / 2);
       return { monster: id, name: def.name, need, xp: Math.round(def.xp * need * 0.9 * (1 + c.level * 0.25)), glint: Math.round((10 + def.xp) * need * 0.35) };
     },
-    title: (b) => `Cull ${plural(b.need, b.name!)}`,
-    track: (b) => `${b.name}s: ${b.have} / ${b.need}`,
+    title: (b) => {
+      const mName = b.monster ? trMonsterName(b.monster, b.name) : (b.name ?? '');
+      return t(`討伐 ${b.need} 隻${mName}`, `Cull ${plural(b.need, b.name!)}`);
+    },
+    track: (b) => {
+      const mName = b.monster ? trMonsterName(b.monster, b.name) : (b.name ?? '');
+      return t(`${mName}：${b.have} / ${b.need}`, `${b.name}s: ${b.have} / ${b.need}`);
+    },
   },
   gather: {
     offer(_g, c, k) {
@@ -35,8 +43,14 @@ const KINDS: Record<Bounty['kind'], Kind> = {
       const need = 3 + Math.floor(c.level / 3);
       return { item, name: it.name, need, xp: Math.round(it.value * need * 2.2 * (1 + c.level * 0.2)), glint: Math.round(it.value * need * 2.5) };
     },
-    title: (b) => `Bring ${plural(b.need, b.name!)}`,
-    track: (b) => `${b.name}s: ${b.have} / ${b.need}`,
+    title: (b) => {
+      const iName = b.item ? trMaterialName(b.item, b.name) : (b.name ?? '');
+      return t(`收集 ${b.need} 個${iName}`, `Bring ${plural(b.need, b.name!)}`);
+    },
+    track: (b) => {
+      const iName = b.item ? trMaterialName(b.item, b.name) : (b.name ?? '');
+      return t(`${iName}：${b.have} / ${b.need}`, `${b.name}s: ${b.have} / ${b.need}`);
+    },
     have: (g, b) => Math.min(b.need, materialCount(g.player.char, b.item!)),
     pay: (g, b) => { spendMaterial(g.player.char, b.item!, b.need); },
   },
@@ -49,8 +63,8 @@ const KINDS: Record<Bounty['kind'], Kind> = {
       const far = Math.hypot(ruin.x, ruin.z);
       return { key: ruin.key, x: ruin.x, z: ruin.z, place: ruin.name, need: 1, xp: Math.round(70 + far * 0.25 + c.level * 20), glint: Math.round(40 + far * 0.08 + c.level * 8) };
     },
-    title: (b) => `Slay the elder in the ${b.place}`,
-    track: (b) => (b.have ? 'The elder is slain' : `The elder in the ${b.place}`),
+    title: (b) => t(`討伐「${trSiteName(b.place!)}」的菁英長老`, `Slay the elder in the ${b.place}`),
+    track: (b) => (b.have ? t('菁英長老已討伐', 'The elder is slain') : t(`前往「${trSiteName(b.place!)}」擊殺菁英長老`, `The elder in the ${b.place}`)),
   },
   scout: {
     offer(g, c) {
@@ -61,8 +75,8 @@ const KINDS: Record<Bounty['kind'], Kind> = {
       const far = Math.hypot(site.x, site.z);
       return { key: site.key, x: site.x, z: site.z, place: site.name, need: 1, xp: Math.round(30 + far * 0.2 + c.level * 8), glint: Math.round(20 + far * 0.07) };
     },
-    title: (b) => `Find ${b.place} and report back`,
-    track: (b) => (b.have ? `${b.place} is found` : `Find ${b.place}`),
+    title: (b) => t(`探索「${trSiteName(b.place!)}」並回報`, `Find ${b.place} and report back`),
+    track: (b) => (b.have ? t(`已探索「${trSiteName(b.place!)}」`, `${b.place} is found`) : t(`尋找「${trSiteName(b.place!)}」`, `Find ${b.place}`)),
     have: (g, b) => (g.player.char.journey.found[b.key!] ? 1 : 0),
   },
   delve: {
@@ -75,8 +89,8 @@ const KINDS: Record<Bounty['kind'], Kind> = {
       const far = Math.hypot(hole.x, hole.z);
       return { key: hole.key, x: hole.x, z: hole.z, place: hole.name, need: 1, xp: Math.round(120 + far * 0.3 + c.level * 25), glint: Math.round(60 + far * 0.1 + c.level * 10) };
     },
-    title: (b) => `Clear ${b.place}`,
-    track: (b) => (b.have ? `${b.place} is cleared` : `Clear ${b.place}`),
+    title: (b) => t(`通關地城「${trSiteName(b.place!)}」`, `Clear ${b.place}`),
+    track: (b) => (b.have ? t(`已通關「${trSiteName(b.place!)}」`, `${b.place} is cleared`) : t(`通關「${trSiteName(b.place!)}」`, `Clear ${b.place}`)),
     have: (g, b) => (g.player.char.journey.dungeons[b.key!] ? 1 : 0),
   },
 };
@@ -101,8 +115,8 @@ export class Bounties {
     return this.offers;
   }
 
-  title(b: Bounty): string { return KINDS[b.kind ?? 'cull'].title(b); }
-  track(b: Bounty): string { return b.have >= b.need ? 'Done: return to a warden' : KINDS[b.kind ?? 'cull'].track(b); }
+  title(b: Bounty): string { lang.value; return KINDS[b.kind ?? 'cull'].title(b); }
+  track(b: Bounty): string { lang.value; return b.have >= b.need ? t('已完成：回城找賞金官領獎', 'Done: return to a warden') : KINDS[b.kind ?? 'cull'].track(b); }
 
   accept(i: number): void {
     const j = this.game.player.char.journey;
@@ -111,7 +125,7 @@ export class Bounties {
     j.bounty = { ...o };
     this.progress();
     this.game.bus.emit('bounty:changed');
-    this.game.bus.emit('log', { text: `Bounty taken: ${this.title(j.bounty)}.` });
+    this.game.bus.emit('log', { text: t(`接受賞金任務：${this.title(j.bounty)}。`, `Bounty taken: ${this.title(j.bounty)}.`) });
   }
 
   abandon(): void {
@@ -122,7 +136,7 @@ export class Bounties {
   private done(b: Bounty): void {
     b.have = b.need;
     this.game.bus.emit('bounty:changed');
-    this.game.bus.emit('log', { text: 'Bounty complete. Return to a warden.', big: true });
+    this.game.bus.emit('log', { text: t('賞金任務完成！請回城找賞金官領取獎勵。', 'Bounty complete. Return to a warden.'), big: true });
   }
 
   onKill(m: Monster): void {

@@ -5,6 +5,8 @@ import { baseEntity, pencils } from '../entities';
 import { ELITE_AFFIX_IDS, MONSTERS, RANK_SCALE, scaleMonster } from '../content/monsters';
 import { levelAt } from '../rules/stats';
 import { Combat } from './combat';
+import { trNpcRole } from '../../i18n';
+import { trMonsterDisplay } from '../../i18n/content';
 
 const NEAR = 26, FAR = 58, DESPAWN = 82;
 const NIGHT_ELDERS = 0.08;
@@ -95,7 +97,8 @@ export class Spawner {
     const elite = rank !== 'normal';
     const deep = rank === 'boss' ? 0.65 : elite ? 0.45 : 0;
     const coat = hide.map((c, i) => c * (1 - deep) + [74, 77, 94][i] * deep) as [number, number, number];
-    const name = o.name ?? (rank === 'boss' ? `${kindName}, the Inkbound` : elite ? `Elder ${kindName}` : kindName);
+    const enName = rank === 'boss' ? `${kindName}, the Inkbound` : elite ? `Elder ${kindName}` : kindName;
+    const name = o.name ?? trMonsterDisplay(def.id, enName, rank, variant?.prefix);
     const m: Monster = {
       ...baseEntity('monster', def.archetype),
       kind: 'monster',
@@ -132,7 +135,7 @@ export class Spawner {
       kind: 'npc',
       x: n.x, z: n.z, y: g.world.surface(n.x, n.z), yaw: Math.atan2(n.x - site.x, -(n.z - site.z)),
       radius: 0.45, height: 1.6, extra: look.extra, colors: pencils(look.colors),
-      name: n.name, role: n.role, npcId: n.id, siteKey: site.key, title: look.title,
+      name: n.name, role: n.role, npcId: n.id, siteKey: site.key, title: trNpcRole(n.role),
     };
     return g.entities.add(npc);
   }

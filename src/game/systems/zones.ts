@@ -9,6 +9,7 @@ import { MONSTERS } from '../content/monsters';
 import { Rng } from '../../engine/rng';
 import { levelAt } from '../rules/stats';
 import { keyName, padName } from '../../engine/bindings';
+import { t } from '../../i18n';
 
 interface Interactable { x: number; z: number; r: number; label: string; act: () => void; priority?: number }
 interface DungeonState {
@@ -60,14 +61,18 @@ export class Zones {
       for (const s of g.world.sites.inRange(p.x, p.z, 40) as Site[]) {
         if (s.kind !== 'dungeon' || !s.door) continue;
         const cleared = !!p.char.journey.dungeons[s.key];
-        out.push({ x: s.door.x, z: s.door.z, r: NEAR, label: `Enter ${s.name}${cleared ? ' (cleared)' : ''}`, act: () => this.enter(s) });
+        out.push({
+          x: s.door.x, z: s.door.z, r: NEAR,
+          label: t(`進入「${s.name}」${cleared ? '（已通關）' : ''}`, `Enter ${s.name}${cleared ? ' (cleared)' : ''}`),
+          act: () => this.enter(s),
+        });
       }
       return out;
     }
     const d = this.d, gen = d.gen;
-    if (gen.entrance) out.push({ x: gen.entrance.x, z: gen.entrance.z, r: NEAR + 0.6, label: `Leave ${d.ref.name}`, act: () => this.leaveWithFade() });
-    if (gen.hoard && !gen.opened.has(gen.hoardKey)) out.push({ x: gen.hoard.x, z: gen.hoard.z, r: NEAR, label: 'Open the hoard', act: () => this.openHoard() });
-    if (d.cleared) out.push({ x: p.x, z: p.z, r: 1e9, label: `Leave ${d.ref.name}`, act: () => this.leaveWithFade(), priority: -1 });
+    if (gen.entrance) out.push({ x: gen.entrance.x, z: gen.entrance.z, r: NEAR + 0.6, label: t(`離開「${d.ref.name}」`, `Leave ${d.ref.name}`), act: () => this.leaveWithFade() });
+    if (gen.hoard && !gen.opened.has(gen.hoardKey)) out.push({ x: gen.hoard.x, z: gen.hoard.z, r: NEAR, label: t('開啟地城寶箱', 'Open the hoard'), act: () => this.openHoard() });
+    if (d.cleared) out.push({ x: p.x, z: p.z, r: 1e9, label: t(`離開「${d.ref.name}」`, `Leave ${d.ref.name}`), act: () => this.leaveWithFade(), priority: -1 });
     return out;
   }
 
@@ -124,7 +129,7 @@ export class Zones {
       if (it !== this.prompt && (it?.label !== this.prompt?.label)) {
         this.prompt = it;
         const s = g.settings;
-        const key = g.input.lastDevice === 'pad' ? padName(s.pad.interact) : g.touch ? 'Tap' : keyName(s.keys.interact[0]);
+        const key = g.input.lastDevice === 'pad' ? padName(s.pad.interact) : g.touch ? t('點擊', 'Tap') : keyName(s.keys.interact[0]);
         g.bus.emit('interact:prompt', it ? { text: it.label, key } : null);
       }
     }
@@ -145,7 +150,7 @@ export class Zones {
 
   enter(site: Site): void {
     const g = this.game, p = g.player;
-    if (p.calm < 1.5 && g.monsters.some((m) => !m.dead && m.ai.state === 'chase')) { g.bus.emit('log', { text: 'Not with creatures on your heels.' }); g.bus.emit('deny'); return; }
+    if (p.calm < 1.5 && g.monsters.some((m) => !m.dead && m.ai.state === 'chase')) { g.bus.emit('log', { text: t('被敵人追擊時無法進入地城。', 'Not with creatures on your heels.') }); g.bus.emit('deny'); return; }
     const level = Math.max(1, levelAt(Math.hypot(site.x, site.z)) + 1);
     const ref: Extract<ZoneRef, { kind: 'dungeon' }> = {
       kind: 'dungeon', key: site.key, name: site.name, theme: site.delve ?? 'crypt', level, seed: Rng.hash(site.key, g.seed), x: site.x, z: site.z,

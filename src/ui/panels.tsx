@@ -7,7 +7,7 @@ import { ATTRS } from '../game/types';
 import type { ItemInstance } from '../game/rules/items';
 import { affixText, displayName, sellValue, salvageYield } from '../game/rules/items';
 import { equipFromBag, unequip, sortBag, freeSlots, type Outcome } from '../game/rules/inventory';
-import { AFFIX, MATERIAL, RARITY_INFO, affixValue } from '../game/content/items';
+import { AFFIX, MATERIAL, affixValue } from '../game/content/items';
 import { ATTRIBUTE_INFO, attrPointsEarned, attrPointsSpent, xpToNext, LEVEL_CAP, RESIST_CAP } from '../game/rules/stats';
 import { DIFFICULTY } from '../game/content/monsters';
 import { BOONS } from '../game/content/boons';
@@ -16,7 +16,8 @@ import { damageScore, toughScore } from './compare';
 import { BAG_SIZE } from '../game/state/character';
 import { STASH_TABS } from '../game/save/store';
 import { VIEWS } from '../config.js';
-import { ATTR_NAME, DIFFICULTY_NAME, LABELS, lang, t } from '../i18n';
+import { ATTR_NAME, DIFFICULTY_NAME, LABELS, lang, t, trNpcRole, trRarity, trSlot } from '../i18n';
+import { trBoonDesc, trBoonName, trGambleKind, trGlint, trMaterialDesc, trMaterialName, trSiteName, trTonicName } from '../i18n/content';
 
 const pct = (v: number, d = 0) => `${(v * 100).toFixed(d)}%`;
 
@@ -34,15 +35,16 @@ function act(out: Outcome, ok?: string): boolean {
 
 type Sel = { where: 'bag'; i: number } | { where: 'worn'; slot: EquipSlot } | null;
 
-const DOLL: [EquipSlot, string, string][] = [
-  ['helm', 'Helm', 'helm'], ['amulet', 'Amulet', 'amulet'],
-  ['mainhand', 'Weapon', 'sword'], ['chest', 'Chest', 'chest'], ['offhand', 'Off-hand', 'shield'],
-  ['gloves', 'Gloves', 'gloves'], ['legs', 'Legs', 'legs'], ['ring1', 'Ring', 'ring'],
-  ['boots', 'Boots', 'boots'], ['ring2', 'Ring', 'ring'],
+const DOLL: [EquipSlot, string][] = [
+  ['helm', 'helm'], ['amulet', 'amulet'],
+  ['mainhand', 'sword'], ['chest', 'chest'], ['offhand', 'shield'],
+  ['gloves', 'gloves'], ['legs', 'legs'], ['ring1', 'ring'],
+  ['boots', 'boots'], ['ring2', 'ring'],
 ];
 
 export function InventoryPanel() {
   ui.rev.value;
+  lang.value;
   const g = getGame(), c = g.player.char;
   const [sel, setSel] = useState<Sel>(null);
   const npc = ui.npc.value;
@@ -55,66 +57,97 @@ export function InventoryPanel() {
     const it = c.bag[i];
     if (!it) return;
     if (stash) { act(g.vendors.deposit(i, tab)); return; }
-    if (act(equipFromBag(c, i), `You put on the ${displayName(it)}.`)) setSel(null);
+    if (act(equipFromBag(c, i), t(`已裝備「${displayName(it)}」。`, `You put on the ${displayName(it)}.`))) setSel(null);
   };
   const useWorn = (slot: EquipSlot) => { if (act(unequip(c, slot))) setSel(null); };
   const sell = (i: number) => {
     const it = c.bag[i];
     if (!it) return;
     const go = () => { if (act(g.vendors.sell(i))) setSel(null); };
-    if (g.settings.confirmValuable && (it.rarity === 'legendary' || it.rarity === 'unique')) confirmThen('Sell this?', `${displayName(it)} is ${RARITY_INFO[it.rarity].name.toLowerCase()}. It fetches ${sellValue(it)} glint and cannot be bought back.`, 'Sell it', go, true);
-    else go();
+    if (g.settings.confirmValuable && (it.rarity === 'legendary' || it.rarity === 'unique')) {
+      confirmThen(
+        t('確定要賣出嗎？', 'Sell this?'),
+        t(
+          `「${displayName(it)}」是${trRarity(it.rarity)}裝備，可售得 ${sellValue(it)} 金幣，售出後無法買回。`,
+          `${displayName(it)} is ${trRarity(it.rarity).toLowerCase()}. It fetches ${sellValue(it)} glint and cannot be bought back.`,
+        ),
+        t('賣出', 'Sell it'),
+        go,
+        true,
+      );
+    } else go();
   };
   const salvage = (i: number) => {
     const it = c.bag[i];
     if (!it) return;
     const go = () => { if (act(g.vendors.salvage(i))) setSel(null); };
-    if (g.settings.confirmValuable && (it.rarity === 'legendary' || it.rarity === 'unique')) confirmThen('Break it down?', `${displayName(it)} will become ${salvageYield(it).map((m) => `${m.n} ${MATERIAL[m.id].name}`).join(' and ')}. This cannot be undone.`, 'Salvage', go, true);
-    else go();
+    if (g.settings.confirmValuable && (it.rarity === 'legendary' || it.rarity === 'unique')) {
+      const y = salvageYield(it);
+      confirmThen(
+        t('確定要分解嗎？', 'Break it down?'),
+        t(
+          `「${displayName(it)}」將分解為 ${y.map((m) => `${trMaterialName(m.id, MATERIAL[m.id].name)} ×${m.n}`).join('、')}，此操作無法復原。`,
+          `${displayName(it)} will become ${y.map((m) => `${m.n} ${MATERIAL[m.id].name}`).join(' and ')}. This cannot be undone.`,
+        ),
+        t('分解', 'Salvage'),
+        go,
+        true,
+      );
+    } else go();
   };
   const drop = (i: number) => {
     const it = c.bag[i];
     if (!it) return;
     const go = () => { c.bag[i] = null; g.loot.discard(it); act({ ok: true }); setSel(null); };
-    if (it.rarity !== 'common' && g.settings.confirmValuable) confirmThen('Drop this?', `${displayName(it)} will be left on the ground here.`, 'Drop it', go);
-    else go();
+    if (it.rarity !== 'common' && g.settings.confirmValuable) {
+      confirmThen(
+        t('確定要丟棄嗎？', 'Drop this?'),
+        t(`「${displayName(it)}」將會被丟在目前位置的地面上。`, `${displayName(it)} will be left on the ground here.`),
+        t('丟棄', 'Drop it'),
+        go,
+      );
+    } else go();
   };
 
   const onGridKey = (e: KeyboardEvent) => {
-    const t = e.target as HTMLElement, i = Number(t.dataset.index);
+    const el = e.target as HTMLElement, i = Number(el.dataset.index);
     if (!Number.isFinite(i)) return;
     const step: Record<string, number> = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 11, ArrowUp: -11 };
     if (step[e.key] !== undefined) {
       e.preventDefault();
       const n = Math.max(0, Math.min(BAG_SIZE - 1, i + step[e.key]));
-      (t.parentElement!.children[n] as HTMLElement)?.focus();
+      (el.parentElement!.children[n] as HTMLElement)?.focus();
     } else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); drop(i); }
     else if (e.key.toLowerCase() === 'j') { const it = c.bag[i]; if (it) { it.junk = !it.junk; g.bus.emit('inventory:changed'); } }
   };
 
+  const tonicLabel = trTonicName(c.potionTier, TONIC_TIERS[c.potionTier].name);
   return (
-    <Panel id="inventory" title="Inventory" side="right" wide actions={<button type="button" class="btn small" onClick={() => { sortBag(c); setSel(null); g.bus.emit('inventory:changed'); }}>Sort</button>}>
+    <Panel id="inventory" title={LABELS.inventory()} side="right" wide actions={<button type="button" class="btn small" onClick={() => { sortBag(c); setSel(null); g.bus.emit('inventory:changed'); }}>{t('整理', 'Sort')}</button>}>
       <div class="doll-row">
-        <div class="doll" aria-label="Worn">
-          {DOLL.map(([slot, label, ghost]) => (
+        <div class="doll" aria-label={t('已穿戴裝備', 'Worn')}>
+          {DOLL.map(([slot, ghost]) => (
             <div class={`doll-slot d-${slot}`}>
-              <ItemCell item={c.equipment[slot]} label={label} empty={ghost} worn selected={sel?.where === 'worn' && sel.slot === slot}
+              <ItemCell item={c.equipment[slot]} label={trSlot(slot)} empty={ghost} worn selected={sel?.where === 'worn' && sel.slot === slot}
                 onClick={() => setSel(c.equipment[slot] ? { where: 'worn', slot } : null)} onUse={() => useWorn(slot)} />
             </div>
           ))}
         </div>
         <div class="doll-side">
           <div class="sheet small">
-            <div><span>Damage</span>{Math.round(damageScore(g.player.build))}</div>
-            <div><span>Toughness</span>{Math.round(toughScore(g.player.build))}</div>
-            <div><span>Health</span>{g.player.maxHp}</div>
-            <div><span>Armor</span>{Math.round(g.player.build.derived.armor)}</div>
+            <div><span>{t('傷害', 'Damage')}</span>{Math.round(damageScore(g.player.build))}</div>
+            <div><span>{t('堅韌', 'Toughness')}</span>{Math.round(toughScore(g.player.build))}</div>
+            <div><span>{t('生命', 'Health')}</span>{g.player.maxHp}</div>
+            <div><span>{t('護甲', 'Armor')}</span>{Math.round(g.player.build.derived.armor)}</div>
           </div>
-          <div class="row"><span class="coin">{c.gold} glint</span><span>{c.potions} {TONIC_TIERS[c.potionTier].name}{c.potions === 1 ? '' : 's'}</span></div>
+          <div class="row"><span class="coin">{trGlint(c.gold)}</span><span>{t(`${tonicLabel} ×${c.potions}`, `${c.potions} ${tonicLabel}${c.potions === 1 ? '' : 's'}`)}</span></div>
         </div>
       </div>
-      <div class="row"><div class="label">Bag · {BAG_SIZE - freeSlots(c.bag)} / {BAG_SIZE}</div>{vendor && <button type="button" class="btn small" disabled={!c.bag.some((x) => x?.junk)} onClick={() => { const n = g.vendors.sellJunk(); if (n) log(`Sold your junk for <em>${n} glint</em>.`); }}>Sell junk</button>}</div>
-      <div class="bag" role="grid" aria-label="Bag" onKeyDown={onGridKey}>
+      <div class="row">
+        <div class="label">{t(`背包 · ${BAG_SIZE - freeSlots(c.bag)} / ${BAG_SIZE}`, `Bag · ${BAG_SIZE - freeSlots(c.bag)} / ${BAG_SIZE}`)}</div>
+        {vendor && <button type="button" class="btn small" disabled={!c.bag.some((x) => x?.junk)} onClick={() => { const n = g.vendors.sellJunk(); if (n) log(t(`已賣出所有垃圾，獲得 <em>${trGlint(n)}</em>。`, `Sold your junk for <em>${n} glint</em>.`)); }}>{t('賣出垃圾', 'Sell junk')}</button>}
+      </div>
+      <div class="bag" role="grid" aria-label={t('背包', 'Bag')} onKeyDown={onGridKey}>
         {c.bag.map((it, i) => (
           <ItemCell item={it} index={i} selected={sel?.where === 'bag' && sel.i === i}
             onClick={() => { if (it) { it.fresh = false; setSel({ where: 'bag', i }); } else setSel(null); }}
@@ -122,34 +155,35 @@ export function InventoryPanel() {
         ))}
       </div>
       {item && sel && (
-        <div class="sel-actions" aria-label="What to do with it">
+        <div class="sel-actions" aria-label={t('物品操作', 'What to do with it')}>
           <div class="sel-name" style={{ color: rarityColor(item.rarity) }}>{displayName(item)}</div>
           <div class="btns">
-            {sel.where === 'bag' && !stash && <button type="button" class="btn primary" onClick={() => useBag(sel.i)}>Wear</button>}
-            {sel.where === 'worn' && <button type="button" class="btn" onClick={() => useWorn(sel.slot)}>Take off</button>}
-            {sel.where === 'bag' && stash && <button type="button" class="btn primary" onClick={() => { act(g.vendors.deposit(sel.i, tab)); setSel(null); }}>Put in stash</button>}
-            {sel.where === 'bag' && vendor && <button type="button" class="btn" onClick={() => sell(sel.i)}>Sell · {sellValue(item)}</button>}
-            {sel.where === 'bag' && vendor && vendor.role !== 'alchemist' && <button type="button" class="btn" onClick={() => salvage(sel.i)}>Salvage</button>}
-            {sel.where === 'bag' && <button type="button" class="btn" aria-pressed={!!item.junk} onClick={() => { item.junk = !item.junk; g.bus.emit('inventory:changed'); }}>{item.junk ? 'Not junk' : 'Junk'}</button>}
-            {sel.where === 'bag' && <button type="button" class="btn" onClick={() => drop(sel.i)}>Drop</button>}
+            {sel.where === 'bag' && !stash && <button type="button" class="btn primary" onClick={() => useBag(sel.i)}>{t('裝備', 'Wear')}</button>}
+            {sel.where === 'worn' && <button type="button" class="btn" onClick={() => useWorn(sel.slot)}>{t('卸下', 'Take off')}</button>}
+            {sel.where === 'bag' && stash && <button type="button" class="btn primary" onClick={() => { act(g.vendors.deposit(sel.i, tab)); setSel(null); }}>{t('存入倉庫', 'Put in stash')}</button>}
+            {sel.where === 'bag' && vendor && <button type="button" class="btn" onClick={() => sell(sel.i)}>{t(`賣出 · ${sellValue(item)}`, `Sell · ${sellValue(item)}`)}</button>}
+            {sel.where === 'bag' && vendor && vendor.role !== 'alchemist' && <button type="button" class="btn" onClick={() => salvage(sel.i)}>{t('分解', 'Salvage')}</button>}
+            {sel.where === 'bag' && <button type="button" class="btn" aria-pressed={!!item.junk} onClick={() => { item.junk = !item.junk; g.bus.emit('inventory:changed'); }}>{item.junk ? t('取消垃圾', 'Not junk') : t('標為垃圾', 'Junk')}</button>}
+            {sel.where === 'bag' && <button type="button" class="btn" onClick={() => drop(sel.i)}>{t('丟棄', 'Drop')}</button>}
           </div>
         </div>
       )}
       <Materials />
-      <p class="hint dim">{g.touch ? 'Tap to choose; double-tap to wear.' : 'Click to choose, right-click to wear or take off. Arrow keys move, J marks junk, Delete drops.'}</p>
+      <p class="hint dim">{g.touch ? t('點擊選取，雙擊即可穿戴。', 'Tap to choose; double-tap to wear.') : t('左鍵選取，右鍵直接裝備或卸下。方向鍵移動、J 標記垃圾、Delete 丟棄。', 'Click to choose, right-click to wear or take off. Arrow keys move, J marks junk, Delete drops.')}</p>
     </Panel>
   );
 }
 
 function Materials() {
+  lang.value;
   const c = getGame().player.char;
   const ids = Object.keys(c.materials).filter((id) => c.materials[id] > 0);
   if (!ids.length) return null;
   return (
-    <div class="mats" aria-label="Materials">
+    <div class="mats" aria-label={t('材料', 'Materials')}>
       {ids.map((id) => {
         const m = MATERIAL[id];
-        return <span class="mat" title={m?.desc}><Icon svg={glyph(id === 'scrap' || id === 'thread' || id === 'inkstone' ? 'gem' : 'pouch', `rgb(${(m?.color ?? [200, 200, 200]).join(',')})`)} />{m?.name ?? id} ×{c.materials[id]}</span>;
+        return <span class="mat" title={trMaterialDesc(id, m?.desc)}><Icon svg={glyph(id === 'scrap' || id === 'thread' || id === 'inkstone' ? 'gem' : 'pouch', `rgb(${(m?.color ?? [200, 200, 200]).join(',')})`)} />{trMaterialName(id, m?.name ?? id)} ×{c.materials[id]}</span>;
       })}
     </div>
   );
@@ -269,32 +303,50 @@ export function CharacterPanel() {
 
 export function VendorPanel() {
   ui.rev.value;
+  lang.value;
   const g = getGame(), c = g.player.char, npc = ui.npc.value;
   if (!npc) return null;
   const smith = npc.role === 'smith' || npc.role === 'tinker';
   const alch = npc.role === 'alchemist' || npc.role === 'tinker';
   const next = g.vendors.nextTonic();
-  const say = (out: Outcome, ok?: string) => { if (!out.ok) { log(out.reason ?? 'No.'); g.bus.emit('deny'); } else if (ok) log(ok); };
+  const say = (out: Outcome, ok?: string) => { if (!out.ok) { log(out.reason ?? t('無法執行。', 'No.')); g.bus.emit('deny'); } else if (ok) log(ok); };
   const sellableMats = Object.keys(c.materials).filter((id) => !['scrap', 'thread', 'inkstone'].includes(id)).reduce((n, id) => n + (MATERIAL[id]?.value ?? 0) * c.materials[id], 0);
+  const greeting = npc.role === 'smith'
+    ? t('把用不上的裝備拿來吧，我能幫你鍛出好東西。', 'Bring me what you do not want. I can make something of it.')
+    : npc.role === 'alchemist'
+      ? t('新鮮釀製的藥水，童叟無欺。', 'Fresh tonics, fair prices.')
+      : t('各式雜貨與藥水，應有盡有。', 'Bits and bottles, all honest.');
   return (
-    <Panel id="vendor" title={`${npc.name}, ${npc.title}`} side="left">
-      <p>“{npc.role === 'smith' ? 'Bring me what you do not want. I can make something of it.' : npc.role === 'alchemist' ? 'Fresh tonics, fair prices.' : 'Bits and bottles, all honest.'}”</p>
-      <div class="row"><span class="coin">{c.gold} glint</span><span class="dim">Choose an item in your bag to sell or salvage it.</span></div>
+    <Panel id="vendor" title={`${npc.name} · ${trNpcRole(npc.role)}`} side="left">
+      <p>「{greeting}」</p>
+      <div class="row"><span class="coin">{trGlint(c.gold)}</span><span class="dim">{t('點擊右側背包中的物品即可賣出或分解。', 'Choose an item in your bag to sell or salvage it.')}</span></div>
       {alch && <>
-        <div class="label">Tonics</div>
-        <div class="offer"><strong>Refill your tonics</strong><small>{c.potions} of {g.player.build.derived.potionCharges} carried. Free in any town.</small>
-          <button type="button" class="btn" disabled={c.potions >= g.player.build.derived.potionCharges} onClick={() => say(g.vendors.refill(), 'Your tonics are full.')}>Refill</button></div>
-        {next ? <div class="offer"><strong>Brew {next.name}s</strong><small>Heal {next.heal} of your health · {Object.entries(next.needs).map(([id, n]) => `${MATERIAL[id].name} ${Math.min(c.materials[id] ?? 0, n)}/${n}`).join(', ')}</small>
-          <button type="button" class="btn primary" disabled={c.gold < next.glint} onClick={() => say(g.vendors.brewTonic())}>Brew · {next.glint}</button></div>
-          : <p class="dim">Your tonics are as strong as they can be brewed.</p>}
-        <div class="offer"><strong>Sell materials</strong><small>Everything creatures carried. The smith’s scrap, thread and inkstone are kept.</small>
-          <button type="button" class="btn" disabled={!sellableMats} onClick={() => { const n = g.vendors.sellMaterials(); if (n) log(`Sold materials for <em>${n} glint</em>.`); }}>Sell · {sellableMats}</button></div>
+        <div class="label">{t('藥水與材料', 'Tonics')}</div>
+        <div class="offer">
+          <strong>{t('免費補滿藥水', 'Refill your tonics')}</strong>
+          <small>{t(`目前攜帶 ${c.potions} / ${g.player.build.derived.potionCharges} 瓶，任何城鎮皆免費補充。`, `${c.potions} of ${g.player.build.derived.potionCharges} carried. Free in any town.`)}</small>
+          <button type="button" class="btn" disabled={c.potions >= g.player.build.derived.potionCharges} onClick={() => say(g.vendors.refill(), t('藥水已補滿。', 'Your tonics are full.'))}>{t('補滿', 'Refill')}</button>
+        </div>
+        {next ? <div class="offer">
+          <strong>{t(`升級為「${trTonicName(c.potionTier + 1, next.name)}」`, `Brew ${next.name}s`)}</strong>
+          <small>{t(
+            `回復 ${next.heal} 最大生命 · ${Object.entries(next.needs).map(([id, n]) => `${trMaterialName(id, MATERIAL[id].name)} ${Math.min(c.materials[id] ?? 0, n)}/${n}`).join('、')}`,
+            `Heal ${next.heal} of your health · ${Object.entries(next.needs).map(([id, n]) => `${MATERIAL[id].name} ${Math.min(c.materials[id] ?? 0, n)}/${n}`).join(', ')}`,
+          )}</small>
+          <button type="button" class="btn primary" disabled={c.gold < next.glint} onClick={() => say(g.vendors.brewTonic())}>{t(`釀造 · ${next.glint}`, `Brew · ${next.glint}`)}</button>
+        </div>
+          : <p class="dim">{t('你的藥水已升級至最高階。', 'Your tonics are as strong as they can be brewed.')}</p>}
+        <div class="offer">
+          <strong>{t('售出魔物材料', 'Sell materials')}</strong>
+          <small>{t('售出擊殺怪物掉落的材料，會保留鐵塊、鎏金絲線與墨魂石。', 'Everything creatures carried. The smith’s scrap, thread and inkstone are kept.')}</small>
+          <button type="button" class="btn" disabled={!sellableMats} onClick={() => { const n = g.vendors.sellMaterials(); if (n) log(t(`已售出材料，獲得 <em>${trGlint(n)}</em>。`, `Sold materials for <em>${n} glint</em>.`)); }}>{t(`賣出 · ${sellableMats}`, `Sell · ${sellableMats}`)}</button>
+        </div>
       </>}
       {smith && <>
-        <div class="label">A wrapped piece · {g.vendors.gamblePrice()} glint</div>
-        <p class="dim small">Something you can use, of the kind you choose. Who knows how fine.</p>
+        <div class="label">{t(`神秘包裹（抽裝備）· ${trGlint(g.vendors.gamblePrice())}`, `A wrapped piece · ${g.vendors.gamblePrice()} glint`)}</div>
+        <p class="dim small">{t('指定部位隨機鍛造一件你可使用的裝備，有機會開出稀有或傳說品級！', 'Something you can use, of the kind you choose. Who knows how fine.')}</p>
         <div class="gamble">
-          {GAMBLE_KINDS.map((k) => <button type="button" class="btn small" disabled={c.gold < g.vendors.gamblePrice()} onClick={() => say(g.vendors.gamble(k.slot))}>{k.name}</button>)}
+          {GAMBLE_KINDS.map((k) => <button type="button" class="btn small" disabled={c.gold < g.vendors.gamblePrice()} onClick={() => say(g.vendors.gamble(k.slot))}>{trGambleKind(k.slot, k.name)}</button>)}
         </div>
         <Enchant />
       </>}
@@ -303,42 +355,48 @@ export function VendorPanel() {
 }
 
 function Enchant() {
+  lang.value;
   const g = getGame(), c = g.player.char;
   const [slot, setSlot] = useState<EquipSlot | null>(null);
   const worn = (Object.keys(c.equipment) as EquipSlot[]).filter((s) => c.equipment[s] && c.equipment[s]!.rarity !== 'unique' && c.equipment[s]!.affixes.length);
   const it = slot ? c.equipment[slot] : null;
   return (
     <div class="enchant">
-      <div class="label">Enchant · change one line on something you wear</div>
+      <div class="label">{t('附魔重鑄 · 替換已裝備物品的一條詞綴', 'Enchant · change one line on something you wear')}</div>
       <div class="gamble">{worn.map((s) => <button type="button" class={`btn small ${s === slot ? 'on' : ''}`} style={{ color: rarityColor(c.equipment[s]!.rarity) }} aria-pressed={s === slot} onClick={() => setSlot(s)}>{displayName(c.equipment[s]!)}</button>)}</div>
       {it && slot && <>
-        <p class="dim small">Costs {g.vendors.enchantCost(it).glint} glint and {g.vendors.enchantCost(it).thread} Gilded Thread (you have {c.materials.thread ?? 0}). Choose the line to change:</p>
+        <p class="dim small">{t(
+          `花費 ${g.vendors.enchantCost(it).glint} 金幣與 ${g.vendors.enchantCost(it).thread} 個鎏金絲線（目前持有 ${c.materials.thread ?? 0} 個）。選擇要重鑄的詞綴：`,
+          `Costs ${g.vendors.enchantCost(it).glint} glint and ${g.vendors.enchantCost(it).thread} Gilded Thread (you have ${c.materials.thread ?? 0}). Choose the line to change:`,
+        )}</p>
         {it.affixes.map((_, i) => <EnchantLine item={it} index={i} onDo={() => { const out = g.vendors.enchant({ slot }, i); if (!out.ok) { log(out.reason!); g.bus.emit('deny'); } }} />)}
       </>}
-      {!worn.length && <p class="dim small">Wear something with affixes to enchant it.</p>}
+      {!worn.length && <p class="dim small">{t('請先穿戴帶有詞綴的裝備才能進行附魔。', 'Wear something with affixes to enchant it.')}</p>}
     </div>
   );
 }
 
 function EnchantLine({ item, index, onDo }: { item: ItemInstance; index: number; onDo: () => void }) {
+  lang.value;
   const tip = useTip(() => <ItemTooltip item={item} compare={false} worn />, true);
   const r = item.affixes[index], a = AFFIX[r.id];
   const text = a ? affixText(a, affixValue(a, r.roll, item.ilvl), r.skill) : r.id;
-  return <button type="button" class="btn line" {...tip} onClick={onDo}>Change “{text}”</button>;
+  return <button type="button" class="btn line" {...tip} onClick={onDo}>{t(`重鑄「${text}」`, `Change “${text}”`)}</button>;
 }
 
 export function StashPanel() {
   ui.rev.value;
+  lang.value;
   const g = getGame();
   const [tab, setTab] = useState(0);
   const items = g.stash[tab];
   return (
-    <Panel id="stash" title="Stash" side="left">
-      <p class="dim">Shared by every hero of yours. Click an item to take it; choose one in your bag to put it here.</p>
-      <div class="tabs row" role="tablist" aria-label="Stash tabs">
-        {Array.from({ length: STASH_TABS }, (_, i) => <button type="button" role="tab" aria-selected={i === tab} class={`tab ${i === tab ? 'on' : ''}`} onClick={() => setTab(i)}>Tab {i + 1}</button>)}
+    <Panel id="stash" title={t('共享倉庫', 'Stash')} side="left">
+      <p class="dim">{t('你所有建立的英雄都共用此倉庫。點擊倉庫物品可取出；在右側背包選取物品可存入。', 'Shared by every hero of yours. Click an item to take it; choose one in your bag to put it here.')}</p>
+      <div class="tabs row" role="tablist" aria-label={t('倉庫分頁', 'Stash tabs')}>
+        {Array.from({ length: STASH_TABS }, (_, i) => <button type="button" role="tab" aria-selected={i === tab} class={`tab ${i === tab ? 'on' : ''}`} onClick={() => setTab(i)}>{t(`分頁 ${i + 1}`, `Tab ${i + 1}`)}</button>)}
       </div>
-      <div class="bag stash" aria-label={`Stash tab ${tab + 1}`}>
+      <div class="bag stash" aria-label={t(`倉庫分頁 ${tab + 1}`, `Stash tab ${tab + 1}`)}>
         {items.map((it, i) => <ItemCell item={it} index={i} onClick={() => { if (it) act(g.vendors.withdraw(i, tab)); }} onUse={() => { if (it) act(g.vendors.withdraw(i, tab)); }} />)}
       </div>
     </Panel>
@@ -347,25 +405,37 @@ export function StashPanel() {
 
 export function BountyPanel() {
   ui.rev.value;
+  lang.value;
   const g = getGame(), j = g.player.char.journey, b = j.bounty, npc = ui.npc.value;
   if (b) {
     const done = b.have >= b.need;
     return (
-      <Panel id="bounty" title={npc ? `${npc.name}’s board` : 'Bounty'} side="left">
-        <p>“{done ? 'Good work out there. Here is your pay.' : 'Still at it? Come back when it is done.'}”</p>
-        <div class="offer"><strong>{g.bounties.title(b)}</strong><small>{b.need > 1 ? `${b.have} of ${b.need} · ` : ''}reward {b.xp} xp, {b.glint} glint</small>
-          {done ? <button type="button" class="btn primary" data-autofocus onClick={() => { g.bounties.claim(); }}>Claim</button>
-            : <button type="button" class="btn" onClick={() => confirmThen('Give up this bounty?', 'Anything gathered for it stays with you.', 'Give up', () => g.bounties.abandon())}>Give up</button>}
+      <Panel id="bounty" title={npc ? t(`${npc.name} 的賞金佈告欄`, `${npc.name}’s board`) : t('賞金任務', 'Bounty')} side="left">
+        <p>「{done ? t('幹得好！這是你應得的報酬。', 'Good work out there. Here is your pay.') : t('還在執行中嗎？完成後再回來找我。', 'Still at it? Come back when it is done.')}」</p>
+        <div class="offer">
+          <strong>{g.bounties.title(b)}</strong>
+          <small>{t(
+            `${b.need > 1 ? `進度 ${b.have} / ${b.need} · ` : ''}獎勵 ${b.xp} 經驗、${b.glint} 金幣`,
+            `${b.need > 1 ? `${b.have} of ${b.need} · ` : ''}reward ${b.xp} xp, ${b.glint} glint`,
+          )}</small>
+          {done ? <button type="button" class="btn primary" data-autofocus onClick={() => { g.bounties.claim(); }}>{t('領取獎勵', 'Claim')}</button>
+            : <button type="button" class="btn" onClick={() => confirmThen(t('確定放棄這個賞金任務？', 'Give up this bounty?'), t('已收集的材料會保留在你的背包中。', 'Anything gathered for it stays with you.'), t('放棄任務', 'Give up'), () => g.bounties.abandon())}>{t('放棄', 'Give up')}</button>}
         </div>
       </Panel>
     );
   }
   return (
-    <Panel id="bounty" title={npc ? `${npc.name}’s board` : 'Bounties'} side="left">
-      <p>“There is always work for a hero. Take a job.”</p>
+    <Panel id="bounty" title={npc ? t(`${npc.name} 的賞金佈告欄`, `${npc.name}’s board`) : t('賞金任務', 'Bounties')} side="left">
+      <p>「{t('荒野總是需要英雄相助，挑一件委託吧。', 'There is always work for a hero. Take a job.')}」</p>
       {g.bounties.offers.filter(Boolean).map((o, i) => (
-        <div class="offer"><strong>{g.bounties.title(o!)}</strong><small>Reward {o!.xp} xp, {o!.glint} glint{o!.x !== undefined ? ' · marked in red on your map' : ''}</small>
-          <button type="button" class="btn" onClick={() => { g.bounties.accept(i); closePanel('bounty'); }}>Accept</button></div>
+        <div class="offer">
+          <strong>{g.bounties.title(o!)}</strong>
+          <small>{t(
+            `獎勵 ${o!.xp} 經驗、${o!.glint} 金幣${o!.x !== undefined ? ' · 已在地圖以紅點標記' : ''}`,
+            `Reward ${o!.xp} xp, ${o!.glint} glint${o!.x !== undefined ? ' · marked in red on your map' : ''}`,
+          )}</small>
+          <button type="button" class="btn" onClick={() => { g.bounties.accept(i); closePanel('bounty'); }}>{t('接受任務', 'Accept')}</button>
+        </div>
       ))}
     </Panel>
   );
@@ -373,26 +443,41 @@ export function BountyPanel() {
 
 export function MapPanel() {
   ui.rev.value;
+  lang.value;
   const g = getGame(), p = g.player, j = p.char.journey;
   const ways = j.ways.map((w, i) => ({ w, i, d: Math.hypot(w.x - p.x, w.z - p.z) })).sort((a, b) => a.d - b.d);
   const known = Object.keys(j.known).length;
   const holes = g.overworld.sites.inRange(p.x, p.z, 700).filter((s: { kind: string; key: string }) => s.kind === 'dungeon' && j.found[s.key]);
   const lands = Object.keys(j.lands).length;
   return (
-    <Panel id="map" title="Map and waystones" side="right">
-      <div class="row"><p>{g.discover.count()} places found</p><p class="dim">{known ? `${known} more marked on the map` : ''}</p></div>
-      <div class="label">The Long Walk: {lands} of {g.discover.totalCountries} countries</div>
-      <p class="dim">{g.discover.nextMark() ? `The road teaches a skill point at ${g.discover.nextMark()}.` : 'You have walked them all.'}</p>
-      {j.boon && <p>{BOONS[j.boon.id]?.name}: {BOONS[j.boon.id]?.desc}</p>}
-      <div class="label">Waystones you are attuned to</div>
+    <Panel id="map" title={t('世界地圖與傳送石', 'Map and waystones')} side="right">
+      <div class="row">
+        <p>{t(`已探索 ${g.discover.count()} 處地點`, `${g.discover.count()} places found`)}</p>
+        <p class="dim">{known ? t(`另有 ${known} 處標記於地圖上`, `${known} more marked on the map`) : ''}</p>
+      </div>
+      <div class="label">{t(`長途跋涉：已踏足 ${lands} / ${g.discover.totalCountries} 個地區`, `The Long Walk: ${lands} of ${g.discover.totalCountries} countries`)}</div>
+      <p class="dim">{g.discover.nextMark() ? t(`踏足 ${g.discover.nextMark()} 個地區時可獲得額外 1 點技能點。`, `The road teaches a skill point at ${g.discover.nextMark()}.`) : t('你已走遍這片世界的所有地區！', 'You have walked them all.')}</p>
+      {j.boon && <p>{trBoonName(j.boon.id, BOONS[j.boon.id]?.name)}：{trBoonDesc(j.boon.id, BOONS[j.boon.id]?.desc)}</p>}
+      <div class="label">{t('已共鳴的傳送石', 'Waystones you are attuned to')}</div>
       {ways.map(({ w, i, d }) => (
-        <div class="way"><strong>{w.name}</strong><small>{d < 12 ? 'You are here' : `${Math.round(d)} paces away`}</small>
-          <button type="button" class="btn" disabled={d < 12} onClick={() => { if (g.discover.travel(i)) closePanel('map'); }}>Go</button></div>
+        <div class="way">
+          <strong>{trSiteName(w.name)}</strong>
+          <small>{d < 12 ? t('你就在這裡', 'You are here') : t(`距離約 ${Math.round(d)} 步`, `${Math.round(d)} paces away`)}</small>
+          <button type="button" class="btn" disabled={d < 12} onClick={() => { if (g.discover.travel(i)) closePanel('map'); }}>{t('傳送', 'Go')}</button>
+        </div>
       ))}
-      <p class="dim">{ways.length < 2 ? 'Walk up to a waystone to attune to it. Every town and shrine has one.' : 'Travel takes a moment, and cannot be done in the middle of a fight.'}</p>
+      <p class="dim">{ways.length < 2 ? t('靠近各地城鎮與神殿的傳送石即可共鳴解鎖快速傳送。', 'Walk up to a waystone to attune to it. Every town and shrine has one.') : t('傳送需要片刻時間，且戰鬥中無法使用。', 'Travel takes a moment, and cannot be done in the middle of a fight.')}</p>
       {holes.length > 0 && <>
-        <div class="label">Dungeons found</div>
-        {holes.map((h: { key: string; name: string; x: number; z: number }) => <div class="way"><strong>{h.name}</strong><small>{j.dungeons[h.key] ? `Cleared ${j.dungeons[h.key].cleared} time${j.dungeons[h.key].cleared === 1 ? '' : 's'}` : 'Not yet cleared'} · {Math.round(Math.hypot(h.x - p.x, h.z - p.z))} paces</small></div>)}
+        <div class="label">{t('已發現的地城', 'Dungeons found')}</div>
+        {holes.map((h: { key: string; name: string; x: number; z: number }) => (
+          <div class="way">
+            <strong>{trSiteName(h.name)}</strong>
+            <small>{t(
+              `${j.dungeons[h.key] ? `已通關 ${j.dungeons[h.key].cleared} 次` : '尚未通關'} · 距離 ${Math.round(Math.hypot(h.x - p.x, h.z - p.z))} 步`,
+              `${j.dungeons[h.key] ? `Cleared ${j.dungeons[h.key].cleared} time${j.dungeons[h.key].cleared === 1 ? '' : 's'}` : 'Not yet cleared'} · ${Math.round(Math.hypot(h.x - p.x, h.z - p.z))} paces`,
+            )}</small>
+          </div>
+        ))}
       </>}
     </Panel>
   );
@@ -400,37 +485,42 @@ export function MapPanel() {
 
 export function JournalPanel() {
   ui.rev.value;
+  lang.value;
   const g = getGame(), c = g.player.char, j = c.journey;
   return (
-    <Panel id="journal" title="Journal" side="left">
-      <div class="label">Bounty</div>
-      <p>{j.bounty ? `${g.bounties.title(j.bounty)} — ${g.bounties.track(j.bounty)}` : 'None taken. Every town’s warden has a board.'}</p>
-      <div class="label">What to do</div>
+    <Panel id="journal" title={LABELS.journal()} side="left">
+      <div class="label">{t('目前賞金任務', 'Bounty')}</div>
+      <p>{j.bounty ? `${g.bounties.title(j.bounty)} — ${g.bounties.track(j.bounty)}` : t('尚未接取任何任務。每個城鎮的賞金官都有佈告欄。', 'None taken. Every town’s warden has a board.')}</p>
+      <div class="label">{t('冒險指南', 'What to do')}</div>
       <ul class="todo">
-        <li>Grow stronger: spend skill points in the <button type="button" class="link" onClick={() => openPanel('skills')}>skill tree</button> and wear what you find.</li>
-        <li>Find the other towns: each has a waystone, a smith, an alchemist, a warden and your stash.</li>
-        <li>Go down into the crypts and hollows. An Inkbound waits at the bottom of each, and a hoard.</li>
-        <li>Walk every country for the Long Walk ({Object.keys(j.lands).length} of {g.discover.totalCountries}).</li>
-        <li>Raise the difficulty in the character sheet for more experience and finer finds.</li>
+        <li>{lang.value === 'zh'
+          ? <>強化角色：在<button type="button" class="link" onClick={() => openPanel('skills')}>技能與副職樹</button>學習與跨修技能，並在<button type="button" class="link" onClick={() => openPanel('character')}>角色面板</button>自由分配屬性點。</>
+          : <>Grow stronger: spend skill points in the <button type="button" class="link" onClick={() => openPanel('skills')}>skill tree</button> and wear what you find.</>}
+        </li>
+        <li>{t('探索其他城鎮：每座城鎮皆有傳送石、鐵匠、煉金師、賞金官與共享倉庫。', 'Find the other towns: each has a waystone, a smith, an alchemist, a warden and your stash.')}</li>
+        <li>{t('深入地下墓穴與洞窟：最深處潛伏著墨境頭目與豐厚寶藏箱。', 'Go down into the crypts and hollows. An Inkbound waits at the bottom of each, and a hoard.')}</li>
+        <li>{t(`踏遍世界各處地區完成長途跋涉（目前 ${Object.keys(j.lands).length} / ${g.discover.totalCountries}）。`, `Walk every country for the Long Walk (${Object.keys(j.lands).length} of ${g.discover.totalCountries}).`)}</li>
+        <li>{t('在角色面板調高難度，可獲得更多經驗值與更高品質的傳說裝備。', 'Raise the difficulty in the character sheet for more experience and finer finds.')}</li>
       </ul>
-      <div class="label">Bounties done</div>
+      <div class="label">{t('已完成賞金數', 'Bounties done')}</div>
       <p>{j.bountiesDone}</p>
     </Panel>
   );
 }
 
 export function ViewPanel() {
+  lang.value;
   const g = getGame(), cam = g.camera;
   const b = (text: string, fn: () => void) => <button type="button" class="btn" onClick={() => { fn(); g.bus.emit('ui:click'); }}>{text}</button>;
   const d = document as Document & { webkitFullscreenElement?: Element };
   return (
-    <Panel id="view" title="View" side="right">
-      <div class="pair">{b('Behind the hero', () => Object.assign(cam.goal, { pitch: VIEWS.behind[0], distance: VIEWS.behind[1] }))}{b('From above', () => Object.assign(cam.goal, { pitch: VIEWS.above[0], distance: VIEWS.above[1] }))}</div>
-      <div class="pair">{b('Turn left', () => cam.rotate(0.5, 0))}{b('Turn right', () => cam.rotate(-0.5, 0))}</div>
-      <div class="pair">{b('Look from higher', () => cam.rotate(0, 0.16))}{b('Look from lower', () => cam.rotate(0, -0.16))}</div>
-      <div class="pair">{b('Closer', () => cam.zoom(0.84))}{b('Farther', () => cam.zoom(1.19))}</div>
-      {document.fullscreenEnabled && <div class="pair">{b('Full screen on or off', () => { (d.fullscreenElement ? d.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {}); })}</div>}
-      <p class="dim">{g.touch ? 'You can also drag the picture to turn it and pinch to zoom.' : 'You can also drag with the right mouse button, turn with Q and E, and zoom with the wheel.'}</p>
+    <Panel id="view" title={t('視角控制', 'View')} side="right">
+      <div class="pair">{b(t('背後視角', 'Behind the hero'), () => Object.assign(cam.goal, { pitch: VIEWS.behind[0], distance: VIEWS.behind[1] }))}{b(t('俯瞰視角', 'From above'), () => Object.assign(cam.goal, { pitch: VIEWS.above[0], distance: VIEWS.above[1] }))}</div>
+      <div class="pair">{b(t('向左旋轉', 'Turn left'), () => cam.rotate(0.5, 0))}{b(t('向右旋轉', 'Turn right'), () => cam.rotate(-0.5, 0))}</div>
+      <div class="pair">{b(t('拉高鏡頭', 'Look from higher'), () => cam.rotate(0, 0.16))}{b(t('放低鏡頭', 'Look from lower'), () => cam.rotate(0, -0.16))}</div>
+      <div class="pair">{b(t('拉近', 'Closer'), () => cam.zoom(0.84))}{b(t('拉遠', 'Farther'), () => cam.zoom(1.19))}</div>
+      {document.fullscreenEnabled && <div class="pair">{b(t('切換全螢幕', 'Full screen on or off'), () => { (d.fullscreenElement ? d.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {}); })}</div>}
+      <p class="dim">{g.touch ? t('也可以直接拖曳畫面旋轉視角，或雙指縮放。', 'You can also drag the picture to turn it and pinch to zoom.') : t('也可以按住滑鼠右鍵拖曳旋轉、用 Q / E 轉向，並用滾輪縮放。', 'You can also drag with the right mouse button, turn with Q and E, and zoom with the wheel.')}</p>
     </Panel>
   );
 }

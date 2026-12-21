@@ -6,6 +6,8 @@ import { BASE, MATERIAL } from '../content/items';
 import { rollDrops, type DropContext } from '../rules/loot';
 import { displayName, type ItemInstance } from '../rules/items';
 import { addMaterial, addToBag } from '../rules/inventory';
+import { t } from '../../i18n';
+import { trGlint, trMaterialName, trTonicName } from '../../i18n/content';
 
 const SUN: Vec3 = [244 / 255, 190 / 255, 62 / 255];
 const TONIC: Vec3 = [198 / 255, 62 / 255, 58 / 255];
@@ -51,12 +53,12 @@ export class Loot {
   spawn(loot: LootPayload, x: number, z: number, tx: number, tz: number, keep = false): Drop {
     const g = this.game;
     let color: Vec3 = SUN, extra = 0, name = '', rarity: Rarity | null = null;
-    if (loot.type === 'gold') { name = `${loot.n} glint`; }
-    else if (loot.type === 'potion') { color = TONIC; extra = 2; name = 'Red Tonic'; }
+    if (loot.type === 'gold') { name = trGlint(loot.n); }
+    else if (loot.type === 'potion') { color = TONIC; extra = 2; name = trTonicName(0, 'Red Tonic'); }
     else if (loot.type === 'material') {
       const m = MATERIAL[loot.id];
       color = m ? [m.color[0] / 255, m.color[1] / 255, m.color[2] / 255] : SUN; extra = 1;
-      name = `${m?.name ?? loot.id}${loot.n > 1 ? ` ×${loot.n}` : ''}`;
+      name = `${trMaterialName(loot.id, m?.name ?? loot.id)}${loot.n > 1 ? ` ×${loot.n}` : ''}`;
     } else {
       rarity = loot.item.rarity;
       color = g.fx.rarityPencil(rarity);
@@ -120,10 +122,13 @@ export class Loot {
     else if (loot.type === 'potion') {
       if (c.potions >= g.player.build.derived.potionCharges) return false;
       c.potions++;
-    } else if (loot.type === 'material') { addMaterial(c, loot.id, loot.n); rare = true; }
-    else {
+    } else if (loot.type === 'material') {
+      addMaterial(c, loot.id, loot.n);
+      rare = true;
+      label = `${trMaterialName(loot.id, MATERIAL[loot.id]?.name ?? loot.id)}${loot.n > 1 ? ` ×${loot.n}` : ''}`;
+    } else {
       if (addToBag(c, loot.item) < 0) {
-        if (!d.warned) { d.warned = true; g.bus.emit('log', { text: 'Your bag is full.' }); g.bus.emit('deny'); }
+        if (!d.warned) { d.warned = true; g.bus.emit('log', { text: t('背包已滿。', 'Your bag is full.') }); g.bus.emit('deny'); }
         return false;
       }
       rare = loot.item.rarity !== 'common';

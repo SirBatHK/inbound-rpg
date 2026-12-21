@@ -4,6 +4,8 @@ import type { ItemInstance } from '../rules/items';
 import { AFFIX, AFFIXES, BASES, MATERIAL } from '../content/items';
 import { generateItem, rollRarity, salvageYield, sellValue, usableBy } from '../rules/items';
 import { addMaterial, addToBag, firstFree, fromStash, materialCount, spendMaterial, toStash, type Outcome } from '../rules/inventory';
+import { t } from '../../i18n';
+import { trMaterialName, trTonicName } from '../../i18n/content';
 
 const fail = (reason: string): Outcome => ({ ok: false, reason });
 
@@ -29,7 +31,7 @@ export class Vendors {
 
   sell(index: number): Outcome {
     const c = this.game.player.char, it = c.bag[index];
-    if (!it) return fail('Nothing there.');
+    if (!it) return fail(t('該欄位沒有物品。', 'Nothing there.'));
     c.bag[index] = null;
     const v = sellValue(it);
     c.gold += v;
@@ -48,11 +50,17 @@ export class Vendors {
 
   salvage(index: number): Outcome {
     const c = this.game.player.char, it = c.bag[index];
-    if (!it) return fail('Nothing there.');
+    if (!it) return fail(t('該欄位沒有物品。', 'Nothing there.'));
     c.bag[index] = null;
-    for (const m of salvageYield(it)) addMaterial(c, m.id, m.n);
+    const yielded = salvageYield(it);
+    for (const m of yielded) addMaterial(c, m.id, m.n);
     this.game.bus.emit('trade', { made: 'salvage' });
-    this.game.bus.emit('log', { text: `Salvaged: ${salvageYield(it).map((m) => `${m.n} ${MATERIAL[m.id].name}`).join(', ')}.` });
+    this.game.bus.emit('log', {
+      text: t(
+        `分解獲得：${yielded.map((m) => `${trMaterialName(m.id, MATERIAL[m.id].name)} ×${m.n}`).join('、')}。`,
+        `Salvaged: ${yielded.map((m) => `${m.n} ${MATERIAL[m.id].name}`).join(', ')}.`,
+      ),
+    });
     this.changed();
     return { ok: true };
   }
@@ -73,15 +81,19 @@ export class Vendors {
 
   brewTonic(): Outcome {
     const g = this.game, c = g.player.char, next = this.nextTonic();
-    if (!next) return fail('Your tonics are as strong as they can be brewed.');
-    if (c.gold < next.glint) return fail('Not enough glint.');
-    for (const [id, n] of Object.entries(next.needs)) if (materialCount(c, id) < n) return fail(`You need ${n} ${MATERIAL[id].name}.`);
+    if (!next) return fail(t('藥水已達最高等級。', 'Your tonics are as strong as they can be brewed.'));
+    if (c.gold < next.glint) return fail(t('金幣不足。', 'Not enough glint.'));
+    for (const [id, n] of Object.entries(next.needs)) {
+      if (materialCount(c, id) < n) {
+        return fail(t(`需要 ${n} 個${trMaterialName(id, MATERIAL[id].name)}。`, `You need ${n} ${MATERIAL[id].name}.`));
+      }
+    }
     for (const [id, n] of Object.entries(next.needs)) spendMaterial(c, id, n);
     c.gold -= next.glint;
     c.potionTier++;
     c.potions = g.player.build.derived.potionCharges;
     g.bus.emit('trade', { made: 'tonic' });
-    g.bus.emit('log', { text: `Your tonics are now <em>${next.name}s</em>.` });
+    g.bus.emit('log', { text: t(`你的藥水已升級為 <em>${trTonicName(c.potionTier, next.name)}</em>！`, `Your tonics are now <em>${next.name}s</em>.`) });
     this.changed();
     return { ok: true };
   }
@@ -97,11 +109,11 @@ export class Vendors {
 
   gamble(kind: string): Outcome {
     const g = this.game, c = g.player.char, price = this.gamblePrice();
-    if (c.gold < price) return fail('Not enough glint.');
-    if (firstFree(c.bag) < 0) return fail('Your bag is full.');
+    if (c.gold < price) return fail(t('金幣不足。', 'Not enough glint.'));
+    if (firstFree(c.bag) < 0) return fail(t('背包已滿。', 'Your bag is full.'));
     const cls = g.player.build.cls;
     const pool = BASES.filter((b) => b.slot === kind && usableBy(cls, b));
-    if (!pool.length) return fail('The smith has nothing of that kind for you.');
+    if (!pool.length) return fail(t('鐵匠目前沒有適合你職業的此類裝備。', 'The smith has nothing of that kind for you.'));
     const rarity = rollRarity(g.rng, { magicFind: 1.4, rank: 'chest', ilvl: c.level });
     const item = generateItem(g.rng, { ilvl: c.level, rarity: rarity === 'common' ? 'magic' : rarity, classId: c.classId, base: g.rng.pick(pool).id });
     c.gold -= price;
@@ -118,13 +130,13 @@ export class Vendors {
   enchant(where: { bag?: number; slot?: EquipSlot }, affixIndex: number): Outcome {
     const g = this.game, c = g.player.char;
     const it = where.bag !== undefined ? c.bag[where.bag] : where.slot ? c.equipment[where.slot] : null;
-    if (!it) return fail('Nothing there.');
-    if (it.rarity === 'unique') return fail('A unique cannot be changed.');
+    if (!it) return fail(t('該欄位沒有物品。', 'Nothing there.'));
+    if (it.rarity === 'unique') return fail(t('獨特裝備無法附魔重鑄。', 'A unique cannot be changed.'));
     const cur = it.affixes[affixIndex];
-    if (!cur) return fail('No such affix.');
+    if (!cur) return fail(t('找不到該條詞綴。', 'No such affix.'));
     const cost = this.enchantCost(it);
-    if (c.gold < cost.glint) return fail('Not enough glint.');
-    if (materialCount(c, 'thread') < cost.thread) return fail(`You need ${cost.thread} Gilded Thread.`);
+    if (c.gold < cost.glint) return fail(t('金幣不足。', 'Not enough glint.'));
+    if (materialCount(c, 'thread') < cost.thread) return fail(t(`需要 ${cost.thread} 個鎏金絲線。`, `You need ${cost.thread} Gilded Thread.`));
     const roll = generateItem(g.rng, { ilvl: it.ilvl, rarity: 'rare', base: it.base, classId: c.classId });
     const taken = new Set(it.affixes.map((a) => a.id));
     const groups = new Set(it.affixes.filter((_, i) => i !== affixIndex).map((a) => AFFIX[a.id]?.group).filter(Boolean));
