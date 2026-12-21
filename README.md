@@ -2,7 +2,7 @@
 
 一款以**鋼筆與色鉛筆手繪風格**即時運算的**開放世界動作 RPG**，基於 [Brushwild](https://github.com/kevintngo/procedural-rpg)（MIT 授權）的 WebGL2 Raymarching 引擎深度改造與擴充，免安裝直接於瀏覽器試玩！
 
-- **線上試玩（GitHub Pages）**：`https://sirbathk.github.io/inkbound-rpg/`
+- **線上試玩（GitHub Pages）**：`https://sirbathk.github.io/inbound-rpg/`
 - **雙語介面**：預設繁體中文，可於主畫面／選單／設定一鍵即時切換 **繁體中文 / English**。
 
 ---
