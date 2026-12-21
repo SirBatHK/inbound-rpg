@@ -178,6 +178,7 @@ export function InventoryPanel() {
 }
 
 function Materials() {
+  ui.rev.value;
   lang.value;
   const c = getGame().player.char;
   const ids = Object.keys(c.materials).filter((id) => c.materials[id] > 0);
@@ -360,6 +361,7 @@ export function VendorPanel() {
 type ForgeTarget = { where: 'slot'; slot: EquipSlot } | { where: 'bag'; i: number };
 
 function Enchant() {
+  ui.rev.value;
   lang.value;
   const g = getGame(), c = g.player.char;
   const [target, setTarget] = useState<ForgeTarget | null>(null);
@@ -442,6 +444,7 @@ function Enchant() {
 }
 
 function EnchantLine({ item, index, worn, canReroll, onReroll, onRevoke }: { item: ItemInstance; index: number; worn: boolean; canReroll: boolean; onReroll: () => void; onRevoke: () => void }) {
+  ui.rev.value;
   lang.value;
   const tip = useTip(() => <ItemTooltip item={item} compare={false} worn={worn} />, true);
   const r = item.affixes[index], a = AFFIX[r.id];

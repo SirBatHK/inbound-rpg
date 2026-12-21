@@ -96,6 +96,7 @@ export function TooltipHost() {
 }
 
 export function ItemTooltip({ item, compare = true, worn = false }: { item: ItemInstance; compare?: boolean; worn?: boolean }) {
+  ui.rev.value;
   lang.value;
   const g = getGame(), c = g.player.char;
   const base = BASE[item.base];
@@ -166,6 +167,7 @@ export function ItemCell(props: {
   item: ItemInstance | null | undefined; label?: string; selected?: boolean; worn?: boolean; empty?: string;
   onClick?: (e: MouseEvent) => void; onUse?: () => void; index?: number; dim?: boolean;
 }) {
+  ui.rev.value;
   lang.value;
   const { item } = props;
   const tip = useTip(() => (item ? <ItemTooltip item={item} worn={props.worn} /> : <span>{props.label ?? t('空欄位', 'Empty')}</span>), true);

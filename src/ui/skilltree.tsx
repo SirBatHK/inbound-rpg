@@ -218,6 +218,8 @@ export function SkillTree() {
 function NodeButton({ node, tree, isSub, sel, onSel, onLearn, big = false }: {
   node: TreeNode; tree: ReturnType<typeof buildTree>; isSub: boolean; sel: string; onSel: (id: string) => void; onLearn: (id: string) => void; big?: boolean;
 }) {
+  ui.rev.value;
+  lang.value;
   const g = getGame(), c = g.player.char;
   const r = rankOf(c.tree, node.id);
   const can = canAllocate(tree, c.tree, node.id, pointsEarned(c.level, c.bonusPoints) - pointsSpent(c.tree), isSub).ok;
@@ -244,6 +246,8 @@ function NodeButton({ node, tree, isSub, sel, onSel, onLearn, big = false }: {
 function NodeDetail({ node, tree, isSub, onLearn, onRefund, onAssign, left }: {
   node: TreeNode; tree: ReturnType<typeof buildTree>; isSub: boolean; onLearn: (id: string) => void; onRefund: (id: string) => void; onAssign: (slot: number, id: string) => void; left: number;
 }) {
+  ui.rev.value;
+  lang.value;
   const g = getGame(), p = g.player, c = p.char;
   const r = rankOf(c.tree, node.id);
   const def = node.skill ? skillDef(node.skill) : null;

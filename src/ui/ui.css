@@ -107,9 +107,9 @@ body.titled #ui { opacity: 0; }
 .slot svg { position: absolute; inset: 8px; width: 38px; height: 38px; }
 .slot .key { position: absolute; left: 50%; top: -19px; transform: translateX(-50%); min-width: 22px; padding: 0 6px; background: var(--paper); border: 1.3px solid var(--pen); border-bottom: none; border-radius: 4px 5px 0 0; font-size: 15px; line-height: 17px; text-align: center; }
 .slot .count { position: absolute; right: 3px; bottom: 1px; padding: 0 3px; background: var(--paper); border-radius: 3px; font-size: 15px; line-height: 16px; }
-.slot .cool { position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
-  background: repeating-linear-gradient(118deg, rgba(98, 60, 30, 0.6) 0 1.6px, rgba(241, 235, 220, 0.75) 1.6px 4.2px);
-  -webkit-mask: conic-gradient(#000 var(--left, 0%), transparent 0); mask: conic-gradient(#000 var(--left, 0%), transparent 0); }
+.slot .cool { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 1; }
+.slot .cd-num { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; z-index: 2;
+  font-size: 18px; font-weight: 700; color: #fffaf0; text-shadow: 0 1px 3px rgba(45, 22, 8, 0.95), 0 0 2px #361e0e; }
 .slot.locked svg, .slot.empty svg { opacity: 0.25; filter: grayscale(1); }
 .slot.dry svg { opacity: 0.45; }
 .sep { width: 1px; margin: 4px 3px; border-left: 1.4px dashed var(--faint); }

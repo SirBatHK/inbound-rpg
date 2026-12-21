@@ -32,10 +32,15 @@ export function bindingLabel(action: ActionId): string {
 }
 
 function Status() {
+  ui.frame.value;
   lang.value;
   const g = getGame(), p = g.player, c = p.char, res = p.build.cls.resource;
   const resNm = lang.value === 'zh' ? (res.nameZh ?? res.name) : res.name;
-  const xpFrac = c.level >= LEVEL_CAP ? 1 : c.xp / xpToNext(c.level);
+  const xpNeed = xpToNext(c.level);
+  const xpFrac = c.level >= LEVEL_CAP ? 1 : c.xp / xpNeed;
+  const xpTitle = c.level >= LEVEL_CAP
+    ? t('已達最高等級', 'Max level reached')
+    : t(`經驗值 ${c.xp} / ${xpNeed} (${Math.round(xpFrac * 100)}%)`, `XP ${c.xp} / ${xpNeed} (${Math.round(xpFrac * 100)}%)`);
   const boon = c.journey.boon;
   const statuses = p.statuses.filter((s) => s.id !== 'warded' || p.barrier > 0);
   const activeSummons = g.summons.activeCount;
@@ -68,7 +73,7 @@ function Status() {
           </div>
           <b>{Math.floor(p.resource)} {resNm}</b>
         </div>
-        <div class="bar xp" role="meter" aria-label={t('經驗值', 'Experience')} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(xpFrac * 100)}><i style={{ transform: pct(xpFrac) }} /></div>
+        <div class="bar xp" title={xpTitle} role="meter" aria-label={t('經驗值', 'Experience')} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(xpFrac * 100)}><i style={{ transform: pct(xpFrac) }} /></div>
         <div class="status-pills">
           <button type="button" class={`pill pet-pill ${petCfg?.enabled ? 'on' : ''}`} title={t('開啟寵物與自動分解設定 (P)', 'Pet & auto-salvage settings (P)')} onClick={() => togglePanel('pet')}>{petLabel}</button>
           {showSummons && <span class="pill summon-pill">{LABELS.summonsActive(activeSummons, p.build.derived.summonCap)}</span>}
@@ -91,6 +96,7 @@ function Status() {
 }
 
 function Target() {
+  ui.frame.value;
   lang.value;
   const g = getGame(), p = g.player;
   const tgt = p.target && p.target.kind === 'monster' && !p.target.dead ? p.target as Monster : null;
@@ -111,6 +117,7 @@ function Target() {
 }
 
 function Compass() {
+  ui.frame.value;
   lang.value;
   const g = getGame(), p = g.player;
   const z = g.zones.progress;
@@ -131,6 +138,7 @@ function Compass() {
 }
 
 function Tracker() {
+  ui.frame.value;
   lang.value;
   const g = getGame(), j = g.player.char.journey, z = g.zones.progress;
   const lines: string[] = [];
@@ -179,19 +187,29 @@ function Prompt() {
   );
 }
 
-function Slot(props: { cls: string; icon: string; keyLabel: string; title: string; onUse: () => void; cooldown?: number; state?: string; count?: number; hidden?: boolean }) {
+function Slot(props: { cls: string; icon: string; keyLabel: string; title: string; onUse: () => void; cooldown?: number; cooldownLeft?: number; state?: string; count?: number; hidden?: boolean }) {
   const touched = useRef(-1e9);
   if (props.hidden) return null;
+  const cdFrac = Math.max(0, Math.min(1, props.cooldown ?? 0));
+  const cdPct = (cdFrac * 100).toFixed(1);
+  const cdLeft = props.cooldownLeft ?? 0;
+  const cdText = cdLeft >= 10 ? String(Math.ceil(cdLeft)) : cdLeft > 0.05 ? cdLeft.toFixed(1) : '';
   return (
     <button
-      type="button" class={`slot ${props.cls} ${props.state ?? ''}`} title={props.title}
+      type="button" class={`slot ${props.cls} ${props.state ?? ''} ${cdFrac > 0.001 ? 'cooling' : ''}`} title={props.title}
       aria-label={`${props.title}, ${props.keyLabel}`}
       onPointerDown={(e) => { if (e.pointerType !== 'touch') return; touched.current = performance.now(); getGame().input.any = true; props.onUse(); }}
       onClick={(e) => { if (performance.now() - touched.current < 800) return; props.onUse(); if (e.detail) (e.currentTarget as HTMLElement).blur(); }}
       onContextMenu={(e) => e.preventDefault()}
     >
       <Icon svg={props.icon} />
-      <span class="cool" style={{ '--left': `${Math.round((props.cooldown ?? 0) * 100)}%` } as JSX.CSSProperties} />
+      {cdFrac > 0.001 && (
+        <span
+          class="cool"
+          style={{ background: `conic-gradient(rgba(54, 30, 14, 0.58) ${cdPct}%, transparent ${cdPct}%)` }}
+        />
+      )}
+      {cdText && <span class="cd-num" aria-hidden="true">{cdText}</span>}
       <span class="key">{props.keyLabel}</span>
       {props.count !== undefined && <span class="count">{props.count}</span>}
     </button>
@@ -199,6 +217,7 @@ function Slot(props: { cls: string; icon: string; keyLabel: string; title: strin
 }
 
 function Hotbar() {
+  ui.frame.value;
   lang.value;
   const g = getGame(), p = g.player, c = p.char;
   const act = g.touch ? g.controls.actTarget() : null;
@@ -215,11 +234,11 @@ function Hotbar() {
         const sNm = s ? (lang.value === 'zh' ? (s.def.nameZh ?? s.def.name) : s.def.name) : '';
         return <Slot cls={`s${g.touch ? i - 1 : i}${s?.granted ? ' unique-slot' : ''}`} icon={s ? skillIcon(s.def.icon, s.def.element) : glyph('star', '#e8e2d4')} keyLabel={bindingLabel(SLOTS[i])}
           title={s ? `${s.granted ? '★ ' : ''}${sNm}${s.params.cost ? ` (${s.params.cost} ${resNm})` : ''}` : t(`空技能槽 ${i + 1}：按 K 從主／副職技能樹配置`, `Empty slot ${i + 1}: assign from Skill Tree (K)`)}
-          onUse={() => (s ? fire(i) : togglePanel('skills'))} cooldown={cd.frac} state={state} />;
+          onUse={() => (s ? fire(i) : togglePanel('skills'))} cooldown={cd.frac} cooldownLeft={cd.left} state={state} />;
       })}
       <div class="sep" />
-      <Slot cls="d0" icon={glyph('flask', '#c63e3a')} keyLabel={bindingLabel('potion')} title={t('喝藥水', 'Drink tonic')} onUse={() => g.playerSystem.drink()} count={c.potions} cooldown={p.potionCd / 1.2} state={c.potions ? '' : 'empty'} />
-      <Slot cls="d1" icon={ACT_ICONS.evade} keyLabel={bindingLabel('evade')} title={t('閃避翻滾', 'Evade')} onUse={() => g.skills.evade(p.intent.moveX, p.intent.moveZ)} cooldown={p.evadeCd / 4} />
+      <Slot cls="d0" icon={glyph('flask', '#c63e3a')} keyLabel={bindingLabel('potion')} title={t('喝藥水', 'Drink tonic')} onUse={() => g.playerSystem.drink()} count={c.potions} cooldown={p.potionCd / 1.2} cooldownLeft={p.potionCd} state={c.potions ? '' : 'empty'} />
+      <Slot cls="d1" icon={ACT_ICONS.evade} keyLabel={bindingLabel('evade')} title={t('閃避翻滾', 'Evade')} onUse={() => g.skills.evade(p.intent.moveX, p.intent.moveZ)} cooldown={p.evadeCd / 4} cooldownLeft={p.evadeCd} />
       {g.touch && <ActButton talk={talk} idle={!act} />}
       {g.touch && <Slot cls="next" icon={ACT_ICONS.next} keyLabel="Tab" title={t('切換目標', 'Next target')} onUse={() => g.controls.cycleTarget()} />}
     </section>
@@ -227,6 +246,7 @@ function Hotbar() {
 }
 
 function ActButton({ talk, idle }: { talk: boolean; idle: boolean }) {
+  ui.rev.value;
   const g = getGame();
   const s = g.skills.skillInSlot(0);
   return (
@@ -240,6 +260,8 @@ function ActButton({ talk, idle }: { talk: boolean; idle: boolean }) {
 }
 
 function Menu() {
+  ui.frame.value;
+  ui.rev.value;
   lang.value;
   const g = getGame(), c = g.player.char;
   const points = pointsEarned(c.level, c.bonusPoints) - pointsSpent(c.tree);
