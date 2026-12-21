@@ -213,8 +213,8 @@ function Hotbar() {
         const cd = s ? g.skills.cooldown(s.def.id) : { frac: 0, left: 0 };
         const state = !s ? 'locked' : !g.skills.canAfford(s) ? 'dry' : '';
         const sNm = s ? (lang.value === 'zh' ? (s.def.nameZh ?? s.def.name) : s.def.name) : '';
-        return <Slot cls={`s${g.touch ? i - 1 : i}`} icon={s ? skillIcon(s.def.icon, s.def.element) : glyph('star', '#e8e2d4')} keyLabel={bindingLabel(SLOTS[i])}
-          title={s ? `${sNm}${s.params.cost ? ` (${s.params.cost} ${resNm})` : ''}` : t(`空技能槽 ${i + 1}：按 K 從主／副職技能樹配置`, `Empty slot ${i + 1}: assign from Skill Tree (K)`)}
+        return <Slot cls={`s${g.touch ? i - 1 : i}${s?.granted ? ' unique-slot' : ''}`} icon={s ? skillIcon(s.def.icon, s.def.element) : glyph('star', '#e8e2d4')} keyLabel={bindingLabel(SLOTS[i])}
+          title={s ? `${s.granted ? '★ ' : ''}${sNm}${s.params.cost ? ` (${s.params.cost} ${resNm})` : ''}` : t(`空技能槽 ${i + 1}：按 K 從主／副職技能樹配置`, `Empty slot ${i + 1}: assign from Skill Tree (K)`)}
           onUse={() => (s ? fire(i) : togglePanel('skills'))} cooldown={cd.frac} state={state} />;
       })}
       <div class="sep" />

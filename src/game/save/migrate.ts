@@ -5,7 +5,7 @@ import { CLASS_LIST, CLASSES } from '../content/classes';
 import { buildTree } from '../rules/tree';
 import { LEVEL_CAP } from '../rules/stats';
 import { Rng } from '../../engine/rng';
-import type { ItemInstance } from '../rules/items';
+import { grantedSkillsOfEquipment, type ItemInstance } from '../rules/items';
 
 interface V1 {
   seed?: number; hour?: number; x?: number; z?: number; hp?: number; view?: [number, number];
@@ -92,7 +92,8 @@ export function sanitizeCharacter(raw: unknown): Character | null {
     if (node && n > 0) c.tree[id] = Math.min(n, node.max);
   }
   if (!Object.keys(c.tree).length) c.tree = base.tree;
-  c.bar = c.bar.map((id) => (id && c.tree[id] ? id : null));
+  const granted = grantedSkillsOfEquipment(c.equipment);
+  c.bar = c.bar.map((id) => (id && (c.tree[id] || granted.has(id)) ? id : null));
   if (!c.bar.some(Boolean)) c.bar = base.bar;
   if (!c.pos || !Number.isFinite(c.pos.x) || !Number.isFinite(c.pos.z)) c.pos = base.pos;
   if (!c.zone || (c.zone.kind !== 'overworld' && c.zone.kind !== 'dungeon')) c.zone = { kind: 'overworld' };

@@ -165,6 +165,7 @@ export interface AspectDef {
   format: 'pct' | 'int' | 'sec' | 'num';
   classes?: ClassId[];
   slots: SlotGroup[];
+  passiveAuto?: boolean;
   effects: (v: number) => Effect[];
 }
 
@@ -205,6 +206,18 @@ export const ASPECTS: AspectDef[] = [
     effects: (v) => [stat('summonCap', Math.round(v)), stat('dmgSummon', 0.2)] },
   { id: 'bonecall', name: 'Bonecaller’s', classes: ['necromancer'], desc: 'Summons deal {v} more damage (×).', range: [0.2, 0.38], format: 'pct', slots: ['weapon', 'gloves', 'ring', 'amulet'],
     effects: (v) => [stat('dmgSummon', v, true)] },
+  { id: 'auto_chain', name: 'Arc-Conductor’s', passiveAuto: true, desc: 'Critical strikes have a {v} chance to passively auto-cast Chain Lightning (2.5s cooldown).', range: [0.35, 0.65], format: 'pct', slots: ['weapon', 'ring', 'amulet', 'gloves'],
+    effects: (v) => [{ kind: 'trigger', on: 'crit', chance: Math.min(1, v), icd: 2.5, actions: [{ do: 'autoCast', skill: 'el_chain_lightning', scale: 0.85 }] }] },
+  { id: 'auto_frost_nova', name: 'Frostweave', passiveAuto: true, desc: 'Taking damage passively auto-casts Frost Nova around you at {v} power (5s cooldown).', range: [0.8, 1.3], format: 'pct', slots: ['chest', 'legs', 'boots', 'offhand'],
+    effects: (v) => [{ kind: 'trigger', on: 'hurt', icd: 5, actions: [{ do: 'autoCast', skill: 'el_frost_nova', scale: v }] }] },
+  { id: 'auto_flame_arc', name: 'Flame-Echoing', passiveAuto: true, desc: 'Basic skill hits have a {v} chance to passively auto-cast Flame Arc (2.2s cooldown).', range: [0.25, 0.5], format: 'pct', slots: ['weapon', 'gloves', 'amulet'],
+    effects: (v) => [{ kind: 'trigger', on: 'hit', tag: 'basic', chance: Math.min(1, v), icd: 2.2, actions: [{ do: 'autoCast', skill: 'sw_flame_arc', scale: 0.85 }] }] },
+  { id: 'auto_judgment', name: 'Judgment-Calling', passiveAuto: true, desc: 'Your hits have a {v} chance to passively call down Pillar of Light on the target (4s cooldown).', range: [0.2, 0.4], format: 'pct', slots: ['weapon', 'helm', 'amulet', 'ring'],
+    effects: (v) => [{ kind: 'trigger', on: 'hit', chance: Math.min(1, v), icd: 4, actions: [{ do: 'autoCast', skill: 'cl_judgment', scale: 0.9 }] }] },
+  { id: 'auto_skeleton', name: 'Grave-Calling', passiveAuto: true, desc: 'Killing an enemy has a {v} chance to passively auto-cast Raise Skeleton (4s cooldown).', range: [0.35, 0.7], format: 'pct', slots: ['helm', 'chest', 'offhand', 'amulet'],
+    effects: (v) => [{ kind: 'trigger', on: 'kill', chance: Math.min(1, v), icd: 4, actions: [{ do: 'autoCast', skill: 'ne_raise_skeleton' }] }] },
+  { id: 'auto_meteor', name: 'Meteor-Caller’s', passiveAuto: true, desc: 'Casting a Core skill has a {v} chance to passively drop Meteor Strike on your target (5s cooldown).', range: [0.25, 0.45], format: 'pct', slots: ['weapon', 'amulet', 'gloves', 'ring'],
+    effects: (v) => [{ kind: 'trigger', on: 'cast', tag: 'core', chance: Math.min(1, v), icd: 5, actions: [{ do: 'autoCast', skill: 'el_meteor', scale: 0.85 }] }] },
 ];
 export const ASPECT: Record<string, AspectDef> = Object.fromEntries(ASPECTS.map((a) => [a.id, a]));
 
@@ -215,39 +228,47 @@ export interface UniqueDef {
   classes?: ClassId[];
   flavor: string;
   affixes: string[];
+  grantSkill?: string;
   power: AspectDef;
   minIlvl: number;
 }
 
 export const UNIQUES: UniqueDef[] = [
   { id: 'hearthkeeper', name: 'Hearthkeeper’s Ward', base: 'shield', classes: ['swordsman', 'cleric'], minIlvl: 8, affixes: ['might', 'life', 'armorPct'],
+    grantSkill: 'u_hearth_slam',
     flavor: 'Hung over a door in Hearthmere for a hundred winters.',
-    power: { id: 'u_hearthkeeper', name: '', desc: 'Steel Slash strikes twice and grants {v} damage reduction.', range: [0.1, 0.2], format: 'pct', slots: GEAR,
-      effects: (v) => [param('sw_slash', 'hits', 'set', 2), stat('damageTaken', -v, true)] } },
+    power: { id: 'u_hearthkeeper', name: '', desc: 'Steel Slash strikes twice and grants {v} damage reduction. Unlocks Unique Skill: Hearthquake Slam.', range: [0.1, 0.2], format: 'pct', slots: GEAR,
+      effects: (v) => [param('sw_slash', 'hits', 'set', 2), stat('damageTaken', -v, true), { kind: 'grantSkill', skill: 'u_hearth_slam' }] } },
   { id: 'ashenstaff', name: 'The Ashen Staff', base: 'staff', classes: ['elementalist'], minIlvl: 8, affixes: ['mind', 'dmgFire', 'critChance'],
+    grantSkill: 'u_cinder_nova',
     flavor: 'It is warm to hold, even in the snow.',
-    power: { id: 'u_ashenstaff', name: '', desc: 'Enemies you kill burst into embers for {v} weapon damage.', range: [0.8, 1.4], format: 'pct', slots: GEAR,
-      effects: (v) => [{ kind: 'trigger', on: 'kill', actions: [{ do: 'explode', radius: 2.6, coef: v, element: 'fire' }] }] } },
+    power: { id: 'u_ashenstaff', name: '', desc: 'Enemies you kill burst into embers for {v} weapon damage. Unlocks Unique Skill: Cinder Detonation.', range: [0.8, 1.4], format: 'pct', slots: GEAR,
+      effects: (v) => [{ kind: 'trigger', on: 'kill', actions: [{ do: 'explode', radius: 2.6, coef: v, element: 'fire' }] }, { kind: 'grantSkill', skill: 'u_cinder_nova' }] } },
   { id: 'sunmace', name: 'Dawnbreaker Mace', base: 'mace', classes: ['cleric'], minIlvl: 8, affixes: ['mind', 'dmgHoly', 'healing'],
+    grantSkill: 'u_dawn_sanctuary',
     flavor: 'Its light never dims, even in the deepest crypt.',
-    power: { id: 'u_sunmace', name: '', desc: 'Your hits apply Sunder (DEF down) and Holy damage deals {v} more (×).', range: [0.22, 0.4], format: 'pct', slots: GEAR,
-      effects: (v) => [{ kind: 'onHit', status: 'sunder', duration: 6, potency: 0.2 }, stat('dmgHoly', v, true)] } },
+    power: { id: 'u_sunmace', name: '', desc: 'Your hits apply Sunder (DEF down) and Holy damage deals {v} more (×). Unlocks Unique Skill: Dawn Consecration.', range: [0.22, 0.4], format: 'pct', slots: GEAR,
+      effects: (v) => [{ kind: 'onHit', status: 'sunder', duration: 6, potency: 0.2 }, stat('dmgHoly', v, true), { kind: 'grantSkill', skill: 'u_dawn_sanctuary' }] } },
   { id: 'bonecrown', name: 'Crown of the Bone King', base: 'hood', classes: ['necromancer'], minIlvl: 8, affixes: ['mind', 'dmgSummon', 'summonHp'],
+    grantSkill: 'u_bone_nova',
     flavor: 'Whispering bones kneel before its wearer.',
-    power: { id: 'u_bonecrown', name: '', desc: '+{v} max Summons and Unholy Frenzy lasts 5s longer.', range: [1, 2], format: 'int', slots: GEAR,
-      effects: (v) => [stat('summonCap', Math.round(v)), param('ne_frenzy', 'duration', 'add', 5)] } },
+    power: { id: 'u_bonecrown', name: '', desc: '+{v} max Summons and Unholy Frenzy lasts 5s longer. Unlocks Unique Skill: Bone Resonance.', range: [1, 2], format: 'int', slots: GEAR,
+      effects: (v) => [stat('summonCap', Math.round(v)), param('ne_frenzy', 'duration', 'add', 5), { kind: 'grantSkill', skill: 'u_bone_nova' }] } },
   { id: 'wayboots', name: 'Boots of the Long Road', base: 'boots', minIlvl: 5, affixes: ['vigor', 'moveSpeed', 'dodge'],
+    grantSkill: 'u_mirage_blink',
     flavor: 'Resoled more times than anyone can count.',
-    power: { id: 'u_wayboots', name: '', desc: 'After you Evade, your next attack deals {v} more damage (×).', range: [0.4, 0.7], format: 'pct', slots: GEAR,
-      effects: (v) => [onCast('evade', selfStatus('ambush', 3, v, 1))] } },
+    power: { id: 'u_wayboots', name: '', desc: 'After you Evade, your next attack deals {v} more damage (×). Unlocks Unique Skill: Mirage Blink.', range: [0.4, 0.7], format: 'pct', slots: GEAR,
+      effects: (v) => [onCast('evade', selfStatus('ambush', 3, v, 1)), { kind: 'grantSkill', skill: 'u_mirage_blink' }] } },
   { id: 'starglass', name: 'Starglass Ring', base: 'ring', minIlvl: 12, affixes: ['critChance', 'critDamage', 'grace'],
+    grantSkill: 'u_starfall_barrage',
     flavor: 'A sliver of night sky, set in brass.',
-    power: { id: 'u_starglass', name: '', desc: 'Critical strikes take {v} off your cooldowns.', range: [0.2, 0.4], format: 'sec', slots: GEAR,
-      effects: (v) => [{ kind: 'trigger', on: 'crit', icd: 0.4, actions: [{ do: 'cooldowns', seconds: v }] }] } },
+    power: { id: 'u_starglass', name: '', desc: 'Critical strikes take {v} off your cooldowns. Unlocks Unique Skill: Starfall Barrage.', range: [0.2, 0.4], format: 'sec', slots: GEAR,
+      effects: (v) => [{ kind: 'trigger', on: 'crit', icd: 0.4, actions: [{ do: 'cooldowns', seconds: v }] }, { kind: 'grantSkill', skill: 'u_starfall_barrage' }] } },
   { id: 'longwalk', name: 'Crown of the Long Walk', base: 'hood', minIlvl: 20, affixes: ['allAttrs', 'xpPct', 'lifePct'],
+    grantSkill: 'u_prism_burst',
     flavor: 'Woven from a thread of every country.',
-    power: { id: 'u_longwalk', name: '', desc: '+{v} to every skill you know.', range: [1, 1], format: 'int', slots: GEAR,
-      effects: (v) => [{ kind: 'ranks', value: Math.round(v) }] } },
+    power: { id: 'u_longwalk', name: '', desc: '+{v} to every skill you know. Unlocks Unique Skill: Prismatic Convergence.', range: [1, 1], format: 'int', slots: GEAR,
+      effects: (v) => [{ kind: 'ranks', value: Math.round(v) }, { kind: 'grantSkill', skill: 'u_prism_burst' }] } },
 ];
 export const UNIQUE: Record<string, UniqueDef> = Object.fromEntries(UNIQUES.map((u) => [u.id, u]));
 
@@ -271,6 +292,7 @@ export const MATERIALS: MaterialDef[] = [
   { id: 'scrap', name: 'Iron Scrap', desc: 'What is left of plain and magic gear. The smith wants it.', value: 2, color: [150, 142, 132] },
   { id: 'thread', name: 'Gilded Thread', desc: 'Picked out of rare gear. Used to enchant.', value: 6, color: [226, 176, 52] },
   { id: 'inkstone', name: 'Inkstone', desc: 'A drop of the dark, set hard. Left by legendary gear.', value: 20, color: [74, 77, 94] },
+  { id: 'nullink', name: 'Nullink Crystal', desc: 'Salvaged from legendary & unique gear. Used at the smith to revoke an unwanted affix line and concentrate remaining stats.', value: 35, color: [164, 108, 224] },
 ];
 export const MATERIAL: Record<string, MaterialDef> = Object.fromEntries(MATERIALS.map((m) => [m.id, m]));
 

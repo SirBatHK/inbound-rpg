@@ -122,43 +122,49 @@ export const ASPECT_ZH: Record<string, { name: string; desc: string }> = {
   sanctified: { name: '聖化之', desc: '「治癒禱言」治療量提高 {v}，並賦予「神聖祝福」（提升攻擊力）。' },
   necrolord: { name: '死靈領主之', desc: '最大召喚物上限 +{v}，且召喚物傷害 +20%。' },
   bonecall: { name: '喚骨之', desc: '所有召喚物造成的傷害提高 {v}（乘算）。' },
+  auto_chain: { name: '天雷感應之', desc: '⚡ 被動施放：暴擊時有 {v} 機率免費自動施放「連鎖閃電」（冷卻 2.5 秒）。' },
+  auto_frost_nova: { name: '霜織反擊之', desc: '⚡ 被動施放：受到攻擊時自動在周圍施放 {v} 威力的「寒冰新星」凍結敵人（冷卻 5 秒）。' },
+  auto_flame_arc: { name: '熾焰劍意之', desc: '⚡ 被動施放：基礎技能命中時有 {v} 機率自動揮出「烈焰劍氣」（冷卻 2.2 秒）。' },
+  auto_judgment: { name: '天罰代行之', desc: '⚡ 被動施放：攻擊命中時有 {v} 機率自動對敵人降下「天罰聖柱」（冷卻 4 秒）。' },
+  auto_skeleton: { name: '喚靈迴響之', desc: '⚡ 被動施放：擊殺敵人時有 {v} 機率自動施放「召喚骷髏戰士」（冷卻 4 秒）。' },
+  auto_meteor: { name: '墜星迴響之', desc: '⚡ 被動施放：施放核心技能時有 {v} 機率自動對目標降下「隕石墜擊」（冷卻 5 秒）。' },
 };
 
 export const UNIQUE_ZH: Record<string, { name: string; flavor: string; desc: string }> = {
   hearthkeeper: {
     name: '守爐者之盾',
     flavor: '曾高懸於爐湖鎮門楣之上，歷經百冬風霜。',
-    desc: '「疾風斬」會連續斬出兩下，且你受到的傷害降低 {v}。',
+    desc: '「疾風斬」連續斬出兩下，且你受到的傷害降低 {v}。解鎖獨特技能：爐火審判震擊。',
   },
   ashenstaff: {
     name: '灰燼法杖',
     flavor: '即便身處暴雪之中，握在手裡依然溫熱。',
-    desc: '你擊殺的敵人會炸裂成餘燼，對周圍造成 {v} 武器火焰傷害。',
+    desc: '你擊殺的敵人會炸裂成餘燼，對周圍造成 {v} 武器火焰傷害。解鎖獨特技能：餘燼連爆新星。',
   },
   sunmace: {
     name: '破曉聖錘',
     flavor: '哪怕在最幽深的地窖裡，它的光芒也從未黯淡。',
-    desc: '你的攻擊附加「破甲」（降低防禦），且神聖傷害提高 {v}（乘算）。',
+    desc: '你的攻擊附加「破甲」（降低防禦），且神聖傷害提高 {v}（乘算）。解鎖獨特技能：破曉審判陣。',
   },
   bonecrown: {
     name: '白骨君王之冠',
     flavor: '低語的白骨皆向其佩戴者俯首稱臣。',
-    desc: '召喚物上限 +{v}，且「亡靈狂熱」持續時間延長 5 秒。',
+    desc: '召喚物上限 +{v}，且「亡靈狂熱」持續時間延長 5 秒。解鎖獨特技能：骸骨共鳴爆裂。',
   },
   wayboots: {
     name: '長途行者戰靴',
     flavor: '靴底不知翻修過多少回，仍能走遍天涯。',
-    desc: '閃避翻滾後，你的下一次攻擊傷害提高 {v}（乘算）。',
+    desc: '閃避翻滾後，你的下一次攻擊傷害提高 {v}（乘算）。解鎖獨特技能：殘影瞬閃。',
   },
   starglass: {
     name: '星璃戒',
     flavor: '一縷夜空星光，鑲嵌於黃銅之中。',
-    desc: '暴擊時縮短所有技能冷卻 {v}。',
+    desc: '暴擊時縮短所有技能冷卻 {v}。解鎖獨特技能：星辰殞落陣。',
   },
   longwalk: {
     name: '行遍萬里之冠',
     flavor: '由每一片國土的絲線交織而成。',
-    desc: '你學會的所有技能等級 +{v}。',
+    desc: '你學會的所有技能等級 +{v}。解鎖獨特技能：萬象共鳴。',
   },
 };
 
@@ -170,8 +176,9 @@ export const MATERIAL_ZH: Record<string, { name: string; desc: string }> = {
   crag_shard: { name: '岩核碎片', desc: '敲擊時會發出低沉嗡鳴。' },
   snap_claw: { name: '巨蟹鉗爪', desc: '小心別被夾到手指。' },
   scrap: { name: '鐵塊廢料', desc: '分解普通與魔法裝備所得，鐵匠正需要它。' },
-  thread: { name: '鎏金絲線', desc: '從稀有裝備中抽出的絲線，用於裝備附魔重鑄。' },
+  thread: { name: '鎏金絲線', desc: '從稀有裝備中抽出的絲線，用於裝備附魔重鑄與銘刻詞綴。' },
   inkstone: { name: '墨魂石', desc: '凝結成石的一滴深墨，分解傳說裝備時獲得。' },
+  nullink: { name: '洗墨結晶', desc: '分解傳說或獨特裝備提煉出的稀有結晶，可在鐵匠處「抹除（Revoke）」指定詞綴並凝練剩餘屬性。' },
 };
 
 export const RARE_FIRST_ZH: Record<string, string> = {

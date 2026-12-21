@@ -53,6 +53,16 @@ describe('saves', () => {
     expect(fixed.pet.autoSalvage.common).toBe(false);
   });
 
+  it('preserves Unique-granted active skills on the bar when worn and strips unequipped ones', () => {
+    const c = newCharacter('elementalist', 'Ash', 12);
+    c.equipment.boots = { uid: 'u-boots', base: 'boots', rarity: 'unique', ilvl: 12, unique: 'wayboots', affixes: [] };
+    c.bar[4] = 'u_mirage_blink';
+    c.bar[5] = 'u_cinder_nova'; // not equipped
+    const fixed = sanitizeCharacter(c)!;
+    expect(fixed.bar[4]).toBe('u_mirage_blink');
+    expect(fixed.bar[5]).toBeNull();
+  });
+
   it('exports and imports everything', () => {
     const a = new SaveStore(new Memory()), b = new SaveStore(new Memory());
     const acc = a.loadAccount();

@@ -2,8 +2,21 @@ import type { EquipSlot } from '../types';
 import type { Character } from '../state/character';
 import { BASE, slotsFor } from '../content/items';
 import { CLASSES } from '../content/classes';
-import { canEquip, itemPower, rarityRank, type ItemInstance } from './items';
+import { canEquip, grantedSkillsOfEquipment, itemPower, rarityRank, uniqueGrantedSkill, type ItemInstance } from './items';
 import { t } from '../../i18n';
+
+function syncUniqueBar(char: Character, addedItem?: ItemInstance | null): void {
+  const granted = grantedSkillsOfEquipment(char.equipment);
+  for (let i = 0; i < char.bar.length; i++) {
+    const id = char.bar[i];
+    if (id && !char.tree[id] && !granted.has(id)) char.bar[i] = null;
+  }
+  const sk = uniqueGrantedSkill(addedItem);
+  if (sk && !char.bar.includes(sk)) {
+    const free = char.bar.indexOf(null);
+    if (free >= 0) char.bar[free] = sk;
+  }
+}
 
 export interface Outcome { ok: boolean; reason?: string }
 const fail = (reason: string): Outcome => ({ ok: false, reason });
@@ -50,6 +63,7 @@ export function equipFromBag(char: Character, index: number, slot?: EquipSlot): 
     delete char.equipment[evict];
     addToBag(char, other);
   }
+  syncUniqueBar(char, item);
   return OK;
 }
 
@@ -60,6 +74,7 @@ export function unequip(char: Character, slot: EquipSlot, toIndex?: number): Out
   if (i < 0) return fail(t('背包已滿。', 'Your bag is full.'));
   char.bag[i] = item;
   delete char.equipment[slot];
+  syncUniqueBar(char);
   return OK;
 }
 

@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { Rng } from '../../engine/rng';
 import { newCharacter } from '../state/character';
 import { CLASSES, CLASS_LIST } from '../content/classes';
-import { AFFIX, AFFIXES, ASPECTS, BASE, affixValue } from '../content/items';
+import { AFFIX, AFFIXES, ASPECT, ASPECTS, BASE, UNIQUE, UNIQUES, affixValue } from '../content/items';
 import { Totals, derive, damageBuckets, damageStats, xpToNext, attrPointsEarned, attrPointsSpent } from './stats';
 import { resolveHit, armorMitigation, type AttackerView, type DefenderView } from './damage';
-import { generateItem, itemEffects, canEquip, sellValue, salvageYield, displayName, affixLines, powerText, type ItemInstance } from './items';
+import { generateItem, itemEffects, canEquip, sellValue, salvageYield, displayName, affixLines, powerText, revokeItemAffix, uniqueGrantedSkill, type ItemInstance } from './items';
 import { setLang } from '../../i18n';
 import { buildTree, canAllocate, canRefund, lockedNodes, pointsEarned, pointsSpent } from './tree';
 import { compileBuild } from './build';
@@ -314,3 +314,63 @@ describe('pet auto-salvage', () => {
     expect(c.materials.thread).toBeGreaterThan(0);
   });
 });
+
+describe('legendary auto-cast, unique skills, and nullink revoke', () => {
+  it('defines passive auto-cast Legendary Aspects emitting autoCast triggers', () => {
+    const autoIds = ['auto_chain', 'auto_frost_nova', 'auto_flame_arc', 'auto_judgment', 'auto_skeleton', 'auto_meteor'];
+    for (const id of autoIds) {
+      const asp = ASPECT[id];
+      expect(asp, `missing aspect ${id}`).toBeTruthy();
+      expect(asp.passiveAuto).toBe(true);
+      const effs = asp.effects(asp.range[0]);
+      const trig = effs.find((e) => e.kind === 'trigger');
+      expect(trig && trig.kind === 'trigger' && trig.actions.some((a) => a.do === 'autoCast')).toBe(true);
+    }
+  });
+
+  it('grants Unique-exclusive active skills on equip, compiles them, and cleans bar on unequip', () => {
+    for (const u of UNIQUES) {
+      expect(u.grantSkill, `${u.id} missing grantSkill`).toBeTruthy();
+      expect(u.power.effects(u.power.range[0]).some((e) => e.kind === 'grantSkill' && e.skill === u.grantSkill)).toBe(true);
+    }
+
+    const c = newCharacter('elementalist', 'Ash', 20);
+    c.level = 20;
+    const boots: ItemInstance = { uid: 'ub1', base: 'boots', rarity: 'unique', ilvl: 12, unique: 'wayboots', affixes: [] };
+    expect(uniqueGrantedSkill(boots)).toBe('u_mirage_blink');
+    addToBag(c, boots);
+    expect(equipFromBag(c, 0).ok).toBe(true);
+    expect(c.bar.includes('u_mirage_blink')).toBe(true);
+
+    const b = compileBuild({ char: c });
+    const granted = b.skills.get('u_mirage_blink');
+    expect(granted).toBeTruthy();
+    expect(granted?.granted).toBe(true);
+
+    expect(unequip(c, 'boots').ok).toBe(true);
+    expect(c.bar.includes('u_mirage_blink')).toBe(false);
+    expect(compileBuild({ char: c }).skills.has('u_mirage_blink')).toBe(false);
+  });
+
+  it('yields Nullink Crystal on Legendary/Unique salvage and revokes chosen affixes while concentrating remaining rolls', () => {
+    const leg: ItemInstance = { uid: 'l', base: 'sword', rarity: 'legendary', ilvl: 20, affixes: [{ id: 'might', roll: 0.4 }, { id: 'life', roll: 0.9 }, { id: 'armor', roll: 0.2 }], aspect: { id: 'auto_flame_arc', roll: 0.5 } };
+    const uniq: ItemInstance = { uid: 'u', base: 'boots', rarity: 'unique', ilvl: 20, unique: 'wayboots', affixes: [{ id: 'moveSpeed', roll: 0.5 }, { id: 'dodge', roll: 0.5 }] };
+    const rare: ItemInstance = { uid: 'r', base: 'sword', rarity: 'rare', ilvl: 20, affixes: [{ id: 'might', roll: 0.5 }] };
+
+    expect(salvageYield(rare).find((m) => m.id === 'nullink')).toBeUndefined();
+    expect(salvageYield(leg).find((m) => m.id === 'nullink')?.n).toBe(1);
+    expect(salvageYield(uniq).find((m) => m.id === 'nullink')?.n).toBe(2);
+
+    const removed = revokeItemAffix(leg, 0);
+    expect(removed).toBe(true);
+    expect(leg.affixes.length).toBe(2);
+    expect(leg.affixes[0].id).toBe('life');
+    expect(leg.revoked).toBe(1);
+    expect(leg.affixes[0].roll).toBe(1); // 0.9 + 0.15 clamped to 1
+    expect(leg.affixes[1].roll).toBeCloseTo(0.35); // 0.2 + 0.15
+
+    // Verify UNIQUE lookup matches UNIQUES
+    expect(UNIQUE.wayboots.grantSkill).toBe('u_mirage_blink');
+  });
+});
+

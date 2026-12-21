@@ -82,14 +82,14 @@ export function SkillTree() {
       () => {
         for (const k of Object.keys(a)) delete a[k];
         for (const id of primaryCls.start) a[id] = 1;
-        c.bar = c.bar.map((s) => (s && a[s] ? s : null));
+        c.bar = c.bar.map((s) => (s && (a[s] || p.build.skills.get(s)?.granted) ? s : null));
         primaryCls.start.forEach((id, i) => { if (!c.bar.includes(id) && i < BAR_SIZE && !c.bar[i]) c.bar[i] = id; });
         changed();
       },
     );
   };
   const assign = (slot: number, id: string) => {
-    if (!rankOf(a, id)) { log(t('請先學習該技能。', 'Learn the skill first.')); g.bus.emit('deny'); return; }
+    if (!rankOf(a, id) && !p.build.skills.has(id)) { log(t('請先學習該技能。', 'Learn the skill first.')); g.bus.emit('deny'); return; }
     const was = c.bar.indexOf(id);
     if (was >= 0) c.bar[was] = c.bar[slot];
     c.bar[slot] = id;
@@ -104,6 +104,8 @@ export function SkillTree() {
   };
 
   const orderedClasses = [primaryCls, ...CLASS_LIST.filter((cl) => cl.id !== primaryCls.id)];
+  const grantedSkills = [...p.build.skills.values()].filter((s) => s.granted);
+  const resNm = lang.value === 'zh' ? (p.build.cls.resource.nameZh ?? p.build.cls.resource.name) : p.build.cls.resource.name;
 
   return (
     <section class="overlay plate skilltree" role="dialog" aria-label={LABELS.skillTree()} onKeyDown={onKey}>
@@ -134,6 +136,43 @@ export function SkillTree() {
         })}
       </div>
       {isSub && <p class="dim small sub-banner">{LABELS.subClassHint()}</p>}
+      {grantedSkills.length > 0 && (
+        <section class="unique-skills-bar" aria-label={t('獨特裝備技能', 'Unique Gear Skills')}>
+          <div class="label">{t('★ 獨特裝備賦予主動技（點擊按鈕直接配置至快捷列 1–6）', '★ Unique Gear Active Skills (click a slot to equip on hotbar)')}</div>
+          <div class="unique-skills-grid">
+            {grantedSkills.map((gs) => {
+              const nm = lang.value === 'zh' ? (gs.def.nameZh ?? gs.def.name) : gs.def.name;
+              return (
+                <div class="unique-skill-card" key={gs.def.id}>
+                  <div class="usk-top">
+                    <Icon svg={skillIcon(gs.def.icon, gs.def.element)} class="usk-ico" />
+                    <div>
+                      <strong>{nm}</strong>
+                      <div class="dim small">
+                        {trElement(gs.def.element)}
+                        {gs.params.cooldown ? ` · ${t(`冷卻 ${gs.params.cooldown.toFixed(1)}s`, `CD ${gs.params.cooldown.toFixed(1)}s`)}` : ''}
+                        {gs.params.cost ? ` · ${gs.params.cost} ${resNm}` : ''}
+                      </div>
+                    </div>
+                  </div>
+                  <p class="small">{skillText(gs.def, gs.params)}</p>
+                  <div class="usk-slots">
+                    {Array.from({ length: BAR_SIZE }, (_, i) => (
+                      <button
+                        type="button"
+                        class={`btn small ${c.bar[i] === gs.def.id ? 'primary' : ''}`}
+                        onClick={() => assign(i, gs.def.id)}
+                      >
+                        {bindingLabel(SLOT_ACTIONS[i])}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
       <div class="tree-layout">
         <div class="branches">
           {CLUSTERS.map((cl) => {

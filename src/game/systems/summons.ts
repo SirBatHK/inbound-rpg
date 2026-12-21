@@ -153,6 +153,23 @@ export class SummonsSystem {
     return true;
   }
 
+  pulseAll(radius: number, coef: number, element: Element): number {
+    const g = this.game;
+    let count = 0;
+    for (const s of this.list) {
+      if (s.dead || s.gone) continue;
+      count++;
+      const y = g.world.surface(s.x, s.z);
+      g.bus.emit('blast', { x: s.x, y, z: s.z, r: radius, element, heavy: true });
+      const base = g.combat.weaponRoll() * coef;
+      for (const m of g.monsters) {
+        if (m.dead || Math.hypot(m.x - s.x, m.z - s.z) > radius + m.radius) continue;
+        g.combat.heroHit(m, { skill: null, base, element, tags: ['summon', 'area', element], fromX: s.x, fromZ: s.z, noTriggers: true });
+      }
+    }
+    return count;
+  }
+
   update(dt: number): void {
     const g = this.game, p = g.player;
     const hasFrenzy = p.statuses.some((st) => st.id === 'frenzy');

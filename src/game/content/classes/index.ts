@@ -4,6 +4,7 @@ import { SWORDSMAN } from './swordsman';
 import { ELEMENTALIST } from './elementalist';
 import { CLERIC } from './cleric';
 import { NECROMANCER } from './necromancer';
+import { UNIQUE_SKILLS } from '../uniqueSkills';
 
 export const CLASSES: Record<ClassId, ClassDef> = {
   swordsman: SWORDSMAN,
@@ -19,6 +20,10 @@ for (const c of CLASS_LIST) for (const s of c.skills) {
   if (skillIndex.has(s.id)) throw new Error(`Skill id "${s.id}" is used twice`);
   skillIndex.set(s.id, s);
   skillOwnerIndex.set(s.id, c.id);
+}
+for (const s of UNIQUE_SKILLS) {
+  if (skillIndex.has(s.id)) throw new Error(`Skill id "${s.id}" is used twice`);
+  skillIndex.set(s.id, s);
 }
 
 export const skillDef = (id: SkillId): SkillDef | undefined => skillIndex.get(id);

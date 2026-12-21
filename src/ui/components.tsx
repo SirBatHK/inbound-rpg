@@ -2,17 +2,29 @@ import type { ComponentChildren, JSX } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { ui, closePanel, type PanelId, getGame } from './store';
 import type { ItemInstance } from '../game/rules/items';
-import { affixLines, armorOf, canEquip, displayName, itemPower, powerText, requiredLevel, sellValue, typeLine, weaponOf } from '../game/rules/items';
-import { BASE, UNIQUE } from '../game/content/items';
-import { CLASSES } from '../game/content/classes';
+import { affixLines, armorOf, canEquip, displayName, itemPower, powerText, requiredLevel, sellValue, typeLine, uniqueGrantedSkill, weaponOf } from '../game/rules/items';
+import { ASPECT, BASE, UNIQUE } from '../game/content/items';
+import { CLASSES, skillDef } from '../game/content/classes';
+import type { SkillDef } from '../game/content/skills';
 import { compareItem, fmtDelta } from './compare';
 import { compareTarget } from '../game/rules/inventory';
-import { glyph } from './icons';
+import { glyph, skillIcon } from './icons';
 import { itemArt } from './art';
 import { RARITY_COLORS } from '../settings/settings';
 import type { Rarity } from '../game/types';
-import { lang, t, trRarity } from '../i18n';
+import { lang, t, trElement, trRarity } from '../i18n';
 import { UNIQUE_ZH } from '../i18n/content';
+
+const TIP_PCT_KEYS = new Set(['stunChance', 'sunderChance', 'potency', 'pct', 'healPct', 'barrierPct', 'chill', 'slow', 'burn', 'bleed', 'poison', 'explodeCoef', 'zoneCoef', 'novaCoef', 'echo', 'crit', 'vulnChance', 'hasteSelf', 'falloff', 'implodeCoef', 'frenzyPot']);
+function formatUniqueSkillDesc(def: SkillDef): string {
+  const tpl = lang.value === 'zh' ? (def.descZh ?? def.desc) : def.desc;
+  return tpl.replace(/\{(\w+)\}/g, (_, k: string) => {
+    const v = def.params[k];
+    if (v === undefined) return '?';
+    if (k.startsWith('coef') || TIP_PCT_KEYS.has(k)) return `${Math.round(v * 100)}%`;
+    return `${+v.toFixed(1)}`;
+  });
+}
 
 export const Icon = ({ svg, class: cls }: { svg: string; class?: string }) =>
   <span class={`ico ${cls ?? ''}`} aria-hidden="true" dangerouslySetInnerHTML={{ __html: svg }} />;
@@ -96,6 +108,10 @@ export function ItemTooltip({ item, compare = true, worn = false }: { item: Item
   const deltas = compare && !worn && can.ok ? compareItem(c, item) : [];
   const unique = item.unique ? UNIQUE[item.unique] : null;
   const flavor = unique ? (lang.value === 'zh' ? (UNIQUE_ZH[item.unique!]?.flavor ?? unique.flavor) : unique.flavor) : null;
+  const isPassiveAuto = !!(item.aspect && ASPECT[item.aspect.id]?.passiveAuto);
+  const grantedId = uniqueGrantedSkill(item);
+  const grantedDef = grantedId ? skillDef(grantedId) : null;
+  const grantedName = grantedDef ? (lang.value === 'zh' ? (grantedDef.nameZh ?? grantedDef.name) : grantedDef.name) : null;
   return (
     <div class="itip" style={{ '--rc': rarityColor(item.rarity) } as JSX.CSSProperties}>
       <div class="itip-head">
@@ -111,7 +127,26 @@ export function ItemTooltip({ item, compare = true, worn = false }: { item: Item
       {lines.length > 0 && <ul class="itip-affixes">
         {lines.map((l) => <li class={l.implicit ? 'implicit' : l.greater ? 'greater' : ''}>{l.text}{ranges && l.range ? <span class="dim"> [{l.range}]</span> : null}{l.greater ? <span class="sr"> {t('（近乎滿值）', '(a near-perfect roll)')}</span> : null}</li>)}
       </ul>}
+      {item.revoked && item.revoked > 0 ? <div class="itip-revoked">{t(`✦ 已以洗墨結晶抹除 ${item.revoked} 條詞綴（餘詞已凝練）`, `✦ ${item.revoked} affix revoked with Nullink (remaining rolls concentrated)`)}</div> : null}
+      {isPassiveAuto && <div class="itip-auto-badge">{t('⚡ 傳說被動自動施放', '⚡ Legendary Passive Auto-Cast')}</div>}
       {power && <p class="itip-legend">{power}</p>}
+      {grantedDef && grantedName && (
+        <div class="itip-unique-skill">
+          <div class="itip-usk-head">
+            <Icon svg={skillIcon(grantedDef.icon, grantedDef.element)} class="usk-ico" />
+            <div>
+              <strong>{t(`★ 獨特主動技：${grantedName}`, `★ Unique Skill: ${grantedName}`)}</strong>
+              <div class="dim small">
+                {trElement(grantedDef.element)}
+                {grantedDef.params.cooldown ? ` · ${t(`冷卻 ${grantedDef.params.cooldown}s`, `CD ${grantedDef.params.cooldown}s`)}` : ''}
+                {grantedDef.params.cost ? ` · ${t(`消耗 ${grantedDef.params.cost}`, `Cost ${grantedDef.params.cost}`)}` : ''}
+              </div>
+            </div>
+          </div>
+          <p>{formatUniqueSkillDesc(grantedDef)}</p>
+          <div class="dim small">{t('裝備後自動配置空位，或按 K 於技能樹指派至快捷列 1–6。', 'Auto-slots on equip, or assign to slots 1–6 in the Skill Tree (K).')}</div>
+        </div>
+      )}
       {flavor && <p class="itip-flavor">「{flavor}」</p>}
       <div class="itip-foot">
         <span class={can.ok ? 'dim' : 'bad'}>{can.ok ? t(`需要等級 ${requiredLevel(item)}`, `Requires level ${requiredLevel(item)}`) : can.reason}</span>

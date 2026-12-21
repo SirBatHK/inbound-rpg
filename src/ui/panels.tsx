@@ -5,7 +5,7 @@ import { glyph } from './icons';
 import type { EquipSlot, PetKind, Rarity } from '../game/types';
 import { ATTRS, RARITIES } from '../game/types';
 import type { ItemInstance } from '../game/rules/items';
-import { affixText, displayName, sellValue, salvageYield } from '../game/rules/items';
+import { affixText, displayName, maxAffixesFor, sellValue, salvageYield, uniqueGrantedSkill } from '../game/rules/items';
 import { equipFromBag, unequip, sortBag, freeSlots, type Outcome } from '../game/rules/inventory';
 import { applyAutoSalvagePreset, salvageBagByPetRules } from '../game/rules/pet';
 import { PET_LIST, petDisplayName } from '../game/systems/pet';
@@ -162,6 +162,7 @@ export function InventoryPanel() {
           <div class="btns">
             {sel.where === 'bag' && !stash && <button type="button" class="btn primary" onClick={() => useBag(sel.i)}>{t('裝備', 'Wear')}</button>}
             {sel.where === 'worn' && <button type="button" class="btn" onClick={() => useWorn(sel.slot)}>{t('卸下', 'Take off')}</button>}
+            {sel.where === 'worn' && uniqueGrantedSkill(item) && <button type="button" class="btn primary" onClick={() => openPanel('skills')}>★ {t('配置獨特技', 'Unique skill')}</button>}
             {sel.where === 'bag' && stash && <button type="button" class="btn primary" onClick={() => { act(g.vendors.deposit(sel.i, tab)); setSel(null); }}>{t('存入倉庫', 'Put in stash')}</button>}
             {sel.where === 'bag' && vendor && <button type="button" class="btn" onClick={() => sell(sel.i)}>{t(`賣出 · ${sellValue(item)}`, `Sell · ${sellValue(item)}`)}</button>}
             {sel.where === 'bag' && vendor && vendor.role !== 'alchemist' && <button type="button" class="btn" onClick={() => salvage(sel.i)}>{t('分解', 'Salvage')}</button>}
@@ -185,7 +186,7 @@ function Materials() {
     <div class="mats" aria-label={t('材料', 'Materials')}>
       {ids.map((id) => {
         const m = MATERIAL[id];
-        return <span class="mat" title={trMaterialDesc(id, m?.desc)}><Icon svg={glyph(id === 'scrap' || id === 'thread' || id === 'inkstone' ? 'gem' : 'pouch', `rgb(${(m?.color ?? [200, 200, 200]).join(',')})`)} />{trMaterialName(id, m?.name ?? id)} ×{c.materials[id]}</span>;
+        return <span class="mat" title={trMaterialDesc(id, m?.desc)}><Icon svg={glyph(id === 'scrap' || id === 'thread' || id === 'inkstone' || id === 'nullink' ? 'gem' : 'pouch', `rgb(${(m?.color ?? [200, 200, 200]).join(',')})`)} />{trMaterialName(id, m?.name ?? id)} ×{c.materials[id]}</span>;
       })}
     </div>
   );
@@ -312,7 +313,7 @@ export function VendorPanel() {
   const alch = npc.role === 'alchemist' || npc.role === 'tinker';
   const next = g.vendors.nextTonic();
   const say = (out: Outcome, ok?: string) => { if (!out.ok) { log(out.reason ?? t('無法執行。', 'No.')); g.bus.emit('deny'); } else if (ok) log(ok); };
-  const sellableMats = Object.keys(c.materials).filter((id) => !['scrap', 'thread', 'inkstone'].includes(id)).reduce((n, id) => n + (MATERIAL[id]?.value ?? 0) * c.materials[id], 0);
+  const sellableMats = Object.keys(c.materials).filter((id) => !['scrap', 'thread', 'inkstone', 'nullink'].includes(id)).reduce((n, id) => n + (MATERIAL[id]?.value ?? 0) * c.materials[id], 0);
   const greeting = npc.role === 'smith'
     ? t('把用不上的裝備拿來吧，我能幫你鍛出好東西。', 'Bring me what you do not want. I can make something of it.')
     : npc.role === 'alchemist'
@@ -340,7 +341,7 @@ export function VendorPanel() {
           : <p class="dim">{t('你的藥水已升級至最高階。', 'Your tonics are as strong as they can be brewed.')}</p>}
         <div class="offer">
           <strong>{t('售出魔物材料', 'Sell materials')}</strong>
-          <small>{t('售出擊殺怪物掉落的材料，會保留鐵塊、鎏金絲線與墨魂石。', 'Everything creatures carried. The smith’s scrap, thread and inkstone are kept.')}</small>
+          <small>{t('售出擊殺怪物掉落的材料，會保留鐵塊、鎏金絲線、墨魂石與洗墨結晶。', 'Everything creatures carried. Scrap, thread, inkstone and nullink are kept.')}</small>
           <button type="button" class="btn" disabled={!sellableMats} onClick={() => { const n = g.vendors.sellMaterials(); if (n) log(t(`已售出材料，獲得 <em>${trGlint(n)}</em>。`, `Sold materials for <em>${n} glint</em>.`)); }}>{t(`賣出 · ${sellableMats}`, `Sell · ${sellableMats}`)}</button>
         </div>
       </>}
@@ -356,34 +357,104 @@ export function VendorPanel() {
   );
 }
 
+type ForgeTarget = { where: 'slot'; slot: EquipSlot } | { where: 'bag'; i: number };
+
 function Enchant() {
   lang.value;
   const g = getGame(), c = g.player.char;
-  const [slot, setSlot] = useState<EquipSlot | null>(null);
-  const worn = (Object.keys(c.equipment) as EquipSlot[]).filter((s) => c.equipment[s] && c.equipment[s]!.rarity !== 'unique' && c.equipment[s]!.affixes.length);
-  const it = slot ? c.equipment[slot] : null;
+  const [target, setTarget] = useState<ForgeTarget | null>(null);
+  const candidates: { key: string; target: ForgeTarget; it: ItemInstance; worn: boolean }[] = [];
+  for (const s of Object.keys(c.equipment) as EquipSlot[]) {
+    const it = c.equipment[s];
+    if (it && (it.affixes.length > 0 || (it.rarity !== 'common' && it.rarity !== 'unique' && it.affixes.length < maxAffixesFor(it)))) {
+      candidates.push({ key: `s:${s}`, target: { where: 'slot', slot: s }, it, worn: true });
+    }
+  }
+  c.bag.forEach((it, i) => {
+    if (it && (it.affixes.length > 0 || (it.rarity !== 'common' && it.rarity !== 'unique' && it.affixes.length < maxAffixesFor(it)))) {
+      candidates.push({ key: `b:${i}`, target: { where: 'bag', i }, it, worn: false });
+    }
+  });
+  const activeKey = target ? (target.where === 'slot' ? `s:${target.slot}` : `b:${target.i}`) : null;
+  const cur = candidates.find((x) => x.key === activeKey) ?? null;
+  const it = cur?.it ?? null;
+  const whereArg = cur ? (cur.target.where === 'slot' ? { slot: cur.target.slot } : { bag: cur.target.i }) : null;
+  const canInscribe = !!it && it.rarity !== 'unique' && it.rarity !== 'common' && it.affixes.length < maxAffixesFor(it);
+  const run = (out: Outcome) => { if (!out.ok) { log(out.reason!); g.bus.emit('deny'); } };
+
   return (
     <div class="enchant">
-      <div class="label">{t('附魔重鑄 · 替換已裝備物品的一條詞綴', 'Enchant · change one line on something you wear')}</div>
-      <div class="gamble">{worn.map((s) => <button type="button" class={`btn small ${s === slot ? 'on' : ''}`} style={{ color: rarityColor(c.equipment[s]!.rarity) }} aria-pressed={s === slot} onClick={() => setSlot(s)}>{displayName(c.equipment[s]!)}</button>)}</div>
-      {it && slot && <>
+      <div class="label">{t('附魔重鑄與詞綴抹除（Revoke）', 'Enchant & Revoke Affixes')}</div>
+      <p class="dim small">{t(
+        `鎏金絲線：${c.materials.thread ?? 0}（重鑄／銘刻） · 洗墨結晶：${c.materials.nullink ?? 0}（抹除詞綴並凝練剩餘屬性 +15%，分解傳說／獨特獲得）`,
+        `Gilded Thread: ${c.materials.thread ?? 0} (Reroll / Inscribe) · Nullink Crystal: ${c.materials.nullink ?? 0} (Revoke affix & boost remaining +15%; salvage Legendary/Unique)`,
+      )}</p>
+      <div class="gamble">
+        {candidates.map((x) => (
+          <button
+            type="button"
+            class={`btn small ${x.key === activeKey ? 'on' : ''}`}
+            style={{ color: rarityColor(x.it.rarity) }}
+            aria-pressed={x.key === activeKey}
+            onClick={() => setTarget(x.target)}
+          >
+            {x.worn ? '' : t('[包] ', '[Bag] ')}{displayName(x.it)}
+          </button>
+        ))}
+      </div>
+      {it && whereArg && <>
         <p class="dim small">{t(
-          `花費 ${g.vendors.enchantCost(it).glint} 金幣與 ${g.vendors.enchantCost(it).thread} 個鎏金絲線（目前持有 ${c.materials.thread ?? 0} 個）。選擇要重鑄的詞綴：`,
-          `Costs ${g.vendors.enchantCost(it).glint} glint and ${g.vendors.enchantCost(it).thread} Gilded Thread (you have ${c.materials.thread ?? 0}). Choose the line to change:`,
+          `重鑄：${g.vendors.enchantCost(it).glint} 金幣 + ${g.vendors.enchantCost(it).thread} 鎏金絲線 ｜ 抹除（Revoke）：${g.vendors.revokeCost(it).glint} 金幣 + ${g.vendors.revokeCost(it).nullink} 洗墨結晶`,
+          `Reroll: ${g.vendors.enchantCost(it).glint} glint + ${g.vendors.enchantCost(it).thread} Thread | Revoke: ${g.vendors.revokeCost(it).glint} glint + ${g.vendors.revokeCost(it).nullink} Nullink Crystal`,
         )}</p>
-        {it.affixes.map((_, i) => <EnchantLine item={it} index={i} onDo={() => { const out = g.vendors.enchant({ slot }, i); if (!out.ok) { log(out.reason!); g.bus.emit('deny'); } }} />)}
+        {it.affixes.map((_, i) => (
+          <EnchantLine
+            item={it}
+            index={i}
+            worn={cur!.worn}
+            canReroll={it.rarity !== 'unique'}
+            onReroll={() => run(g.vendors.enchant(whereArg, i))}
+            onRevoke={() => {
+              const go = () => run(g.vendors.revokeAffix(whereArg, i));
+              if (it.rarity === 'unique' || it.rarity === 'legendary') {
+                confirmThen(
+                  t('確定抹除此詞綴？', 'Revoke this affix?'),
+                  t('消耗 1 個洗墨結晶永久抹除該行詞綴，並將剩餘詞綴品質凝練提升 +15%！', 'Spend 1 Nullink Crystal to permanently remove this affix and concentrate remaining affixes (+15% roll)!'),
+                  t('確認抹除', 'Revoke'),
+                  go,
+                );
+              } else go();
+            }}
+          />
+        ))}
+        {canInscribe && (
+          <button type="button" class="btn primary line" onClick={() => run(g.vendors.inscribeAffix(whereArg))}>
+            {t(
+              `＋ 銘刻新詞綴（${g.vendors.inscribeCost(it).glint} 金幣 · ${g.vendors.inscribeCost(it).thread} 鎏金絲線）`,
+              `+ Inscribe new affix (${g.vendors.inscribeCost(it).glint} glint · ${g.vendors.inscribeCost(it).thread} Thread)`,
+            )}
+          </button>
+        )}
       </>}
-      {!worn.length && <p class="dim small">{t('請先穿戴帶有詞綴的裝備才能進行附魔。', 'Wear something with affixes to enchant it.')}</p>}
+      {!candidates.length && <p class="dim small">{t('身上或背包內沒有可附魔／抹除詞綴的裝備。', 'Equip or carry gear with affixes to enchant or revoke them.')}</p>}
     </div>
   );
 }
 
-function EnchantLine({ item, index, onDo }: { item: ItemInstance; index: number; onDo: () => void }) {
+function EnchantLine({ item, index, worn, canReroll, onReroll, onRevoke }: { item: ItemInstance; index: number; worn: boolean; canReroll: boolean; onReroll: () => void; onRevoke: () => void }) {
   lang.value;
-  const tip = useTip(() => <ItemTooltip item={item} compare={false} worn />, true);
+  const tip = useTip(() => <ItemTooltip item={item} compare={false} worn={worn} />, true);
   const r = item.affixes[index], a = AFFIX[r.id];
   const text = a ? affixText(a, affixValue(a, r.roll, item.ilvl), r.skill) : r.id;
-  return <button type="button" class="btn line" {...tip} onClick={onDo}>{t(`重鑄「${text}」`, `Change “${text}”`)}</button>;
+  return (
+    <div class="forge-line" {...tip}>
+      <span class="forge-affix">{text}</span>
+      <div class="forge-btns">
+        {canReroll && <button type="button" class="btn small" onClick={onReroll}>{t('重鑄', 'Reroll')}</button>}
+        <button type="button" class="btn small revoke-btn" onClick={onRevoke}>{t('抹除', 'Revoke')}</button>
+      </div>
+    </div>
+  );
 }
 
 export function StashPanel() {

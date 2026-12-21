@@ -104,12 +104,28 @@ export const BEHAVIORS: Record<BehaviorId, Behavior> = {
       const r = P.radius ?? 3;
       const pulse = (mult: number) => {
         g.fx.nova(p.x, p.y, p.z, r, P.glitch ? CYBER.MAGENTA : ctx.def.element === 'physical' ? FX_COLORS.WHITE : ELEMENT_COLOR[ctx.def.element]);
+        if (P.triElement) {
+          g.fx.nova(p.x, p.y + 0.15, p.z, r * 0.85, ELEMENT_COLOR.fire);
+          g.fx.nova(p.x, p.y + 0.3, p.z, r * 0.7, ELEMENT_COLOR.frost);
+        }
         if (P.glitch) g.fx.glitch(p.x, p.y, p.z, r);
         if (ctx.def.tags.includes('melee')) g.bus.emit('swing', { entity: p, radius: r, color: FX_COLORS.GOLD, heavy: true });
         if (P.heavy) g.shake(0.4);
-        for (const m of near(sk, p.x, p.z, r)) {
+        const victims = near(sk, p.x, p.z, r);
+        for (const m of victims) {
+          const wasBurning = !!P.consumeBurn && m.statuses.some((s) => s.id === 'burn' && s.left > 0);
           sk.hit(ctx, m, 'coef', mult);
           if (P.glitch) g.fx.bits(m.x, m.y + m.height * 0.6, m.z, 4, CYBER.MAGENTA, 3);
+          if (P.triElement && !m.dead) {
+            g.status.applyDot(m, 'burn', g.combat.weaponRoll(), 0.45, 4);
+            g.status.apply(m, 'chill', 4, 0.35);
+            g.status.apply(m, 'vulnerable', P.vuln ?? 5);
+          }
+          if (wasBurning) {
+            m.statuses = m.statuses.filter((s) => s.id !== 'burn');
+            g.bus.emit('blast', { x: m.x, y: m.y, z: m.z, r: 3.2, element: 'fire', heavy: true });
+            for (const o of near(sk, m.x, m.z, 3.2)) sk.hit(ctx, o, 'explodeCoef', mult, m.x, m.z, true);
+          }
         }
       };
       pulse(1);
@@ -221,6 +237,10 @@ export const BEHAVIORS: Record<BehaviorId, Behavior> = {
         if (z.slow) g.status.apply(m, 'slow', 0.6, z.slow);
         if (z.element === 'fire' && z.ctx.def.behavior !== 'zone') g.status.apply(m, 'burn', 1.5, g.player.build.derived.weapon.max * 0.3);
       }
+      if (z.ctx.P.healPct && Math.hypot(p.x - z.x, p.z - z.z) <= z.r + 1) {
+        g.combat.healHero(p.maxHp * z.ctx.P.healPct, true);
+        g.summons.healAll(z.ctx.P.healPct);
+      }
     },
     end(sk, z) {
       const g = sk.game, P = z.ctx.P;
@@ -237,11 +257,18 @@ export const BEHAVIORS: Record<BehaviorId, Behavior> = {
     instant: true,
     fire(sk, ctx) {
       const g = sk.game, p = g.player, P = ctx.P;
+      const ox = p.x, oy = p.y, oz = p.z;
       const dist = P.distance ?? 6, speed = P.speed ?? 26;
-      p.dash = { x: ctx.aim.dirX, z: ctx.aim.dirZ, speed, t: dist / speed, skill: ctx.def.id, hit: new Set(), coef: P.coef ?? 0, width: P.width ?? 1.2 };
+      p.dash = { x: ctx.aim.dirX, z: ctx.aim.dirZ, speed, t: dist / speed, skill: ctx.def.id, hit: new Set(), coef: P.decoyBlast ? 0 : (P.coef ?? 0), width: P.width ?? 1.2 };
       sk.dashCtx = ctx;
       p.moveTo = null;
       g.bus.emit('dash', { x: p.x, y: p.y, z: p.z });
+      if (P.decoyBlast) {
+        const r = P.radius ?? 3.4;
+        g.bus.emit('blast', { x: ox, y: oy, z: oz, r, element: ctx.def.element, heavy: true });
+        for (const m of near(sk, ox, oz, r)) sk.hit(ctx, m, 'coef', 1, ox, oz);
+        g.status.apply(p, 'ambush', 3.5, 0.45, 1);
+      }
       if (P.zoneDur) {
         sk.zones.push({
           x: p.x, z: p.z, r: P.radius ?? 2.2, left: P.zoneDur, tick: 0.4, next: 0.05, ctx, coef: 0, follow: false, slow: P.zoneSlow ?? 0.4, volley: false, element: 'physical',
@@ -299,6 +326,10 @@ export const BEHAVIORS: Record<BehaviorId, Behavior> = {
       }
       if (P.detonate && g.summons.activeCount > 0) {
         g.summons.detonateOldest(P.radius ?? 4.2, P.coef ?? 2.2, ctx.def.element);
+      }
+      if (P.pulseSummons) {
+        if (g.summons.activeCount === 0) g.summons.spawn('skeleton', ctx);
+        g.summons.pulseAll(P.radius ?? 4.2, P.coef ?? 1.75, ctx.def.element);
       }
     },
   },

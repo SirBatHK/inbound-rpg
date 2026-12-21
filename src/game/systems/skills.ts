@@ -6,6 +6,7 @@ import type { TriggerOn } from '../content/effects';
 import type { Particle } from '../fx';
 import { CYBER, ELEMENT_COLOR, FX_COLORS } from '../fx';
 import { STATUSES } from '../content/statuses';
+import { skillDef } from '../content/classes';
 import { baseEntity, yawFromDir, dirFromYaw } from '../entities';
 import { BEHAVIORS } from './behaviors';
 
@@ -46,6 +47,7 @@ export class Skills {
   dashCtx: CastCtx | null = null;
   onDashEnd: (() => void) | null = null;
   private readonly icd = new Map<number, number>();
+  private autoDepth = 0;
   private lastDeny = '';
   private denyTimer = 0;
 
@@ -253,8 +255,38 @@ export class Skills {
           }
           break;
         }
+        case 'autoCast':
+          this.autoCast(a.skill, target, a.scale ?? 1);
+          break;
       }
     }
+  }
+
+  autoCast(skillId: SkillId, target: Monster | null, scale = 1): boolean {
+    const g = this.game, p = g.player;
+    if (p.dead || this.autoDepth > 0) return false;
+    const existing = p.build.skills.get(skillId);
+    const def = existing?.def ?? skillDef(skillId);
+    if (!def) return false;
+    const baseParams = existing ? { ...existing.params } : { ...def.params };
+    if (scale !== 1) {
+      for (const k of Object.keys(baseParams)) {
+        if (k.startsWith('coef') || k === 'zoneCoef' || k === 'explodeCoef') baseParams[k] *= scale;
+      }
+    }
+    const skill: SkillState = existing ? { ...existing, params: baseParams } : { def, rank: 1, params: baseParams };
+    const aim = this.aim(def, target);
+    const ctx: CastCtx = { skill, def, P: baseParams, aim, more: 0, critBonus: 0 };
+    const behave = BEHAVIORS[def.behavior];
+    if (!behave) return false;
+    this.autoDepth++;
+    try {
+      behave.fire(this, ctx);
+      g.fx.sparkle(p.x, p.y + 1.1, p.z, ELEMENT_COLOR[def.element], 4);
+    } finally {
+      this.autoDepth--;
+    }
+    return true;
   }
 
   launch(ctx: CastCtx, x: number, z: number, dirX: number, dirZ: number, o: { mult?: number; plain?: boolean; y?: number } = {}): Shot {

@@ -24,6 +24,7 @@ export interface ItemInstance {
   aspect?: { id: string; roll: number };
   unique?: string;
   classId?: ClassId;
+  revoked?: number;
   junk?: boolean;
   fresh?: boolean;
 }
@@ -181,8 +182,35 @@ export function salvageYield(it: ItemInstance): { id: string; n: number }[] {
     case 'common': return [{ id: 'scrap', n }];
     case 'magic': return [{ id: 'scrap', n: n + 1 }];
     case 'rare': return [{ id: 'scrap', n: n + 1 }, { id: 'thread', n }];
-    default: return [{ id: 'thread', n: n + 1 }, { id: 'inkstone', n: 1 }];
+    case 'legendary': return [{ id: 'thread', n: n + 1 }, { id: 'inkstone', n: 1 }, { id: 'nullink', n: 1 }];
+    case 'unique': return [{ id: 'thread', n: n + 2 }, { id: 'inkstone', n: 1 }, { id: 'nullink', n: 2 }];
   }
+}
+
+export function uniqueGrantedSkill(it: ItemInstance | null | undefined): SkillId | null {
+  if (!it?.unique) return null;
+  return UNIQUE[it.unique]?.grantSkill ?? null;
+}
+
+export function grantedSkillsOfEquipment(eq: Partial<Record<string, ItemInstance>>): Set<SkillId> {
+  const out = new Set<SkillId>();
+  for (const it of Object.values(eq)) {
+    const sk = uniqueGrantedSkill(it);
+    if (sk) out.add(sk);
+  }
+  return out;
+}
+
+export function maxAffixesFor(it: ItemInstance): number {
+  return RARITY_INFO[it.rarity].affixes[1];
+}
+
+export function revokeItemAffix(it: ItemInstance, affixIndex: number): boolean {
+  if (affixIndex < 0 || affixIndex >= it.affixes.length) return false;
+  it.affixes.splice(affixIndex, 1);
+  it.revoked = (it.revoked ?? 0) + 1;
+  for (const a of it.affixes) a.roll = Math.min(1, a.roll + 0.15);
+  return true;
 }
 
 export function canEquip(cls: ClassDef, it: ItemInstance, level: number): { ok: boolean; reason?: string } {

@@ -1,8 +1,8 @@
 import type { Game } from '../game';
 import type { EquipSlot } from '../types';
 import type { ItemInstance } from '../rules/items';
-import { AFFIX, AFFIXES, BASES, MATERIAL } from '../content/items';
-import { generateItem, rollRarity, salvageYield, sellValue, usableBy } from '../rules/items';
+import { AFFIX, AFFIXES, BASES, MATERIAL, affixValue } from '../content/items';
+import { affixText, displayName, generateItem, maxAffixesFor, revokeItemAffix, rollRarity, salvageYield, sellValue, usableBy } from '../rules/items';
 import { addMaterial, addToBag, firstFree, fromStash, materialCount, spendMaterial, toStash, type Outcome } from '../rules/inventory';
 import { t } from '../../i18n';
 import { trMaterialName, trTonicName } from '../../i18n/content';
@@ -69,7 +69,7 @@ export class Vendors {
     const c = this.game.player.char;
     let total = 0;
     for (const id of Object.keys(c.materials)) {
-      if (['scrap', 'thread', 'inkstone'].includes(id)) continue;
+      if (['scrap', 'thread', 'inkstone', 'nullink'].includes(id)) continue;
       total += (MATERIAL[id]?.value ?? 1) * c.materials[id];
       delete c.materials[id];
     }
@@ -145,8 +145,68 @@ export class Vendors {
     c.gold -= cost.glint;
     spendMaterial(c, 'thread', cost.thread);
     it.affixes[affixIndex] = fresh;
-    if (where.slot) g.player.dirty = true;
+    if (where.slot) { g.player.dirty = true; g.playerSystem.recompile(true); }
     g.bus.emit('trade', { made: 'enchant' });
+    this.changed();
+    return { ok: true };
+  }
+
+  revokeCost(it: ItemInstance): { glint: number; nullink: number } {
+    return { glint: Math.round(50 + it.ilvl * 10), nullink: 1 };
+  }
+
+  revokeAffix(where: { bag?: number; slot?: EquipSlot }, affixIndex: number): Outcome {
+    const g = this.game, c = g.player.char;
+    const it = where.bag !== undefined ? c.bag[where.bag] : where.slot ? c.equipment[where.slot] : null;
+    if (!it) return fail(t('該欄位沒有物品。', 'Nothing there.'));
+    const cur = it.affixes[affixIndex];
+    if (!cur) return fail(t('找不到該條詞綴。', 'No such affix.'));
+    const cost = this.revokeCost(it);
+    if (c.gold < cost.glint) return fail(t('金幣不足。', 'Not enough glint.'));
+    if (materialCount(c, 'nullink') < cost.nullink) return fail(t(`需要 ${cost.nullink} 個洗墨結晶（分解傳說或獨特裝備獲得）。`, `You need ${cost.nullink} Nullink Crystal (salvage Legendary or Unique gear).`));
+    const def = AFFIX[cur.id];
+    const removedText = def ? affixText(def, affixValue(def, cur.roll, it.ilvl), cur.skill) : cur.id;
+    c.gold -= cost.glint;
+    spendMaterial(c, 'nullink', cost.nullink);
+    revokeItemAffix(it, affixIndex);
+    if (where.slot) { g.player.dirty = true; g.playerSystem.recompile(true); }
+    g.bus.emit('trade', { made: 'enchant' });
+    g.bus.emit('log', {
+      text: t(
+        `✦ 已從「${displayName(it)}」抹除詞綴「${removedText}」${it.affixes.length ? '，並凝練了剩餘詞綴！' : '。'}`,
+        `✦ Revoked “${removedText}” from ${displayName(it)}${it.affixes.length ? ' and concentrated remaining affixes!' : '.'}`,
+      ),
+    });
+    this.changed();
+    return { ok: true };
+  }
+
+  inscribeCost(it: ItemInstance): { glint: number; thread: number } {
+    return { glint: Math.round(60 + it.ilvl * 12), thread: it.rarity === 'legendary' ? 2 : 1 };
+  }
+
+  inscribeAffix(where: { bag?: number; slot?: EquipSlot }): Outcome {
+    const g = this.game, c = g.player.char;
+    const it = where.bag !== undefined ? c.bag[where.bag] : where.slot ? c.equipment[where.slot] : null;
+    if (!it) return fail(t('該欄位沒有物品。', 'Nothing there.'));
+    if (it.rarity === 'unique' || it.rarity === 'common') return fail(t('此裝備無法銘刻新詞綴。', 'Cannot inscribe a new affix on this item.'));
+    if (it.affixes.length >= maxAffixesFor(it)) return fail(t('詞綴數量已達上限。', 'Affix slots are already full.'));
+    const cost = this.inscribeCost(it);
+    if (c.gold < cost.glint) return fail(t('金幣不足。', 'Not enough glint.'));
+    if (materialCount(c, 'thread') < cost.thread) return fail(t(`需要 ${cost.thread} 個鎏金絲線。`, `You need ${cost.thread} Gilded Thread.`));
+    const roll = generateItem(g.rng, { ilvl: it.ilvl, rarity: 'rare', base: it.base, classId: c.classId });
+    const taken = new Set(it.affixes.map((a) => a.id));
+    const groups = new Set(it.affixes.map((a) => AFFIX[a.id]?.group).filter(Boolean));
+    const fresh = roll.affixes.find((a) => !taken.has(a.id) && !(AFFIX[a.id]?.group && groups.has(AFFIX[a.id].group)))
+      ?? { id: AFFIXES[0].id, roll: g.rng.next() };
+    c.gold -= cost.glint;
+    spendMaterial(c, 'thread', cost.thread);
+    it.affixes.push(fresh);
+    if (where.slot) { g.player.dirty = true; g.playerSystem.recompile(true); }
+    const def = AFFIX[fresh.id];
+    const addedText = def ? affixText(def, affixValue(def, fresh.roll, it.ilvl), fresh.skill) : fresh.id;
+    g.bus.emit('trade', { made: 'enchant' });
+    g.bus.emit('log', { text: t(`✦ 已於「${displayName(it)}」銘刻新詞綴：${addedText}`, `✦ Inscribed new affix on ${displayName(it)}: ${addedText}`) });
     this.changed();
     return { ok: true };
   }

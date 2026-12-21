@@ -4,14 +4,14 @@ import type { Character } from '../state/character';
 import type { Effect, TriggerAction, TriggerOn, When } from '../content/effects';
 import type { ClassDef, SkillDef, SkillParams } from '../content/skills';
 import { PASSIVE_RANK_STEP } from '../content/skills';
-import { CLASS_LIST, CLASSES } from '../content/classes';
+import { CLASS_LIST, CLASSES, skillDef } from '../content/classes';
 import { STATUSES } from '../content/statuses';
 import { BOONS } from '../content/boons';
 import { buildTree, rankOf } from './tree';
 import { itemEffects, weaponOf } from './items';
 import { Totals, derive, type Derived } from './stats';
 
-export interface SkillState { def: SkillDef; rank: number; params: SkillParams }
+export interface SkillState { def: SkillDef; rank: number; params: SkillParams; granted?: boolean }
 
 export interface OnHitRule { skill?: SkillId; tag?: SkillTag; status: StatusId; chance: number; duration: number; potency: number; stacks: number }
 
@@ -78,6 +78,7 @@ export function compileBuild(input: BuildInput): Build {
   const triggers: TriggerRule[] = [];
   const paramFx: Extract<Effect, { kind: 'param' }>[] = [];
   const rankFx: Extract<Effect, { kind: 'ranks' }>[] = [];
+  const grantedSkills = new Map<SkillId, number>();
 
   for (const [e, times] of effects) {
     switch (e.kind) {
@@ -94,10 +95,33 @@ export function compileBuild(input: BuildInput): Build {
         if (e.when) conds.add(e.when);
         triggers.push({ id: triggers.length, on: e.on, skill: e.skill, tag: e.tag, chance: e.chance ?? 1, icd: e.icd ?? 0, when: e.when, actions: e.actions });
         break;
+      case 'grantSkill':
+        grantedSkills.set(e.skill, Math.max(grantedSkills.get(e.skill) ?? 0, e.rank ?? 1));
+        break;
     }
   }
 
   const derived = derive(totals, cls, char.level, weaponOf(char.equipment.mainhand), char.attrs);
+
+  const compileSkill = (def: SkillDef, base: number, granted = false): SkillState => {
+    let rank = base;
+    for (const r of rankFx) {
+      if ((r.skill === undefined || r.skill === def.id) && (r.category === undefined || r.category === def.category)) rank += r.value;
+    }
+    const params: SkillParams = { ...def.params };
+    for (const op of ['set', 'add', 'mul'] as const) {
+      for (const p of paramFx) {
+        if (p.op !== op || !matches(def, p.skill, p.tag)) continue;
+        const cur = params[p.key] ?? (op === 'mul' ? 1 : 0);
+        params[p.key] = op === 'set' ? p.value : op === 'add' ? cur + p.value : cur * p.value;
+      }
+    }
+    const grow = 1 + PASSIVE_RANK_STEP * (rank - 1);
+    for (const k of Object.keys(params)) if (k.startsWith('coef') || k === 'zoneCoef' || k === 'explodeCoef') params[k] *= grow;
+    if (params.cooldown) params.cooldown = Math.max(0.5, params.cooldown * (1 - derived.cdr));
+    if (params.cost) params.cost = Math.round(params.cost * derived.costMul);
+    return { def, rank, params, granted };
+  };
 
   const skills = new Map<SkillId, SkillState>();
   for (const c of CLASS_LIST) {
@@ -105,24 +129,13 @@ export function compileBuild(input: BuildInput): Build {
     for (const def of c.skills) {
       const base = rankOf(char.tree, def.id);
       if (base <= 0 || !tree.nodes.has(def.id)) continue;
-      let rank = base;
-      for (const r of rankFx) {
-        if ((r.skill === undefined || r.skill === def.id) && (r.category === undefined || r.category === def.category)) rank += r.value;
-      }
-      const params: SkillParams = { ...def.params };
-      for (const op of ['set', 'add', 'mul'] as const) {
-        for (const p of paramFx) {
-          if (p.op !== op || !matches(def, p.skill, p.tag)) continue;
-          const cur = params[p.key] ?? (op === 'mul' ? 1 : 0);
-          params[p.key] = op === 'set' ? p.value : op === 'add' ? cur + p.value : cur * p.value;
-        }
-      }
-      const grow = 1 + PASSIVE_RANK_STEP * (rank - 1);
-      for (const k of Object.keys(params)) if (k.startsWith('coef') || k === 'zoneCoef' || k === 'explodeCoef') params[k] *= grow;
-      if (params.cooldown) params.cooldown = Math.max(0.5, params.cooldown * (1 - derived.cdr));
-      if (params.cost) params.cost = Math.round(params.cost * derived.costMul);
-      skills.set(def.id, { def, rank, params });
+      skills.set(def.id, compileSkill(def, base, false));
     }
+  }
+  for (const [id, baseRank] of grantedSkills) {
+    if (skills.has(id)) continue;
+    const def = skillDef(id);
+    if (def) skills.set(id, compileSkill(def, baseRank, true));
   }
 
   return { cls, totals, derived, skills, onHit, triggers, conds, when };
