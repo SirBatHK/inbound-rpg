@@ -16,6 +16,7 @@ import './archetypes/critters.js';
 import './archetypes/missiles.js';
 import './archetypes/cyborg.js';
 import './archetypes/summons.js';
+import './archetypes/pets.js';
 
 export class Renderer {
   constructor(canvas, world, opts = {}) {

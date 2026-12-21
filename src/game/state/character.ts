@@ -1,4 +1,4 @@
-import type { Attr, ClassId, Difficulty, EquipSlot, SkillId } from '../types';
+import type { Attr, ClassId, Difficulty, EquipSlot, PetKind, Rarity, SkillId } from '../types';
 import type { ItemInstance } from '../rules/items';
 import { generateItem, starterItem } from '../rules/items';
 import { buildTree, pointsEarned, pointsSpent } from '../rules/tree';
@@ -27,6 +27,28 @@ export interface Bounty {
 export interface QuestProgress {
   step: number;
   have: number;
+}
+
+export interface PetConfig {
+  enabled: boolean;
+  kind: PetKind;
+  name: string;
+  pickupGold: boolean;
+  pickupMaterials: boolean;
+  pickupItems: boolean;
+  autoSalvage: Record<Rarity, boolean>;
+}
+
+export function defaultPet(): PetConfig {
+  return {
+    enabled: true,
+    kind: 'fox',
+    name: '',
+    pickupGold: true,
+    pickupMaterials: true,
+    pickupItems: true,
+    autoSalvage: { common: false, magic: false, rare: false, legendary: false, unique: false },
+  };
 }
 
 export interface Journey {
@@ -66,6 +88,7 @@ export interface Character {
   difficulty: Difficulty;
   journey: Journey;
   quests: Record<string, QuestProgress>;
+  pet: PetConfig;
   zone: ZoneRef;
   pos: { x: number; z: number };
   hour: number;
@@ -116,6 +139,7 @@ export function newCharacter(classId: ClassId, name: string, seed = Date.now()):
     difficulty: 'normal',
     journey: newJourney(),
     quests: {},
+    pet: defaultPet(),
     zone: { kind: 'overworld' },
     pos: { x: 3.5, z: 6.5 },
     hour: 9.5,

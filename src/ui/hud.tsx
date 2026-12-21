@@ -12,8 +12,10 @@ import { xpToNext, LEVEL_CAP, attrPointsEarned, attrPointsSpent } from '../game/
 import { pointsEarned, pointsSpent, rankOf } from '../game/rules/tree';
 import { BAR_SIZE } from '../game/state/character';
 import type { Monster } from '../game/types';
-import { LABELS, lang, t } from '../i18n';
+import { LABELS, lang, t, trRarity } from '../i18n';
 import { trBiomeName, trBoonName, trEliteAffixName, trSiteName } from '../i18n/content';
+import { petDisplayName } from '../game/systems/pet';
+import { activeAutoSalvageRarities } from '../game/rules/pet';
 
 const HOURS: [number, string, string][] = [[5, '黎明', 'Dawn'], [8, '清晨', 'Morning'], [12, '正午', 'Midday'], [17, '午後', 'Afternoon'], [20, '黃昏', 'Dusk'], [24, '深夜', 'Night']];
 const SLOTS: ActionId[] = ['slot1', 'slot2', 'slot3', 'slot4', 'slot5', 'slot6'];
@@ -39,6 +41,11 @@ function Status() {
   const activeSummons = g.summons.activeCount;
   const showSummons = activeSummons > 0 || c.classId === 'necromancer';
   const showOrbs = !!p.build.cls.passiveAttack || rankOf(c.tree, 'c_radiant_orbs') > 0;
+  const petCfg = c.pet;
+  const salvageRarities = petCfg ? activeAutoSalvageRarities(petCfg) : [];
+  const petLabel = petCfg?.enabled
+    ? `🐾 ${petDisplayName(petCfg.kind, petCfg.name)}${salvageRarities.length ? t(` · 分解:${salvageRarities.map(trRarity).join('/')}`, ` · Salvage:${salvageRarities.map(trRarity).join('/')}`) : ''}`
+    : t('🐾 寵物休眠', '🐾 Pet off');
   return (
     <section id="status" class="plate" aria-label={t('你的英雄', 'Your hero')}>
       <div class="badge" title={t('等級', 'Level')}>{c.level}</div>
@@ -62,12 +69,11 @@ function Status() {
           <b>{Math.floor(p.resource)} {resNm}</b>
         </div>
         <div class="bar xp" role="meter" aria-label={t('經驗值', 'Experience')} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(xpFrac * 100)}><i style={{ transform: pct(xpFrac) }} /></div>
-        {(showSummons || showOrbs) && (
-          <div class="status-pills">
-            {showSummons && <span class="pill summon-pill">{LABELS.summonsActive(activeSummons, p.build.derived.summonCap)}</span>}
-            {showOrbs && <span class="pill holy-pill">{LABELS.passiveActive()}</span>}
-          </div>
-        )}
+        <div class="status-pills">
+          <button type="button" class={`pill pet-pill ${petCfg?.enabled ? 'on' : ''}`} title={t('開啟寵物與自動分解設定 (P)', 'Pet & auto-salvage settings (P)')} onClick={() => togglePanel('pet')}>{petLabel}</button>
+          {showSummons && <span class="pill summon-pill">{LABELS.summonsActive(activeSummons, p.build.derived.summonCap)}</span>}
+          {showOrbs && <span class="pill holy-pill">{LABELS.passiveActive()}</span>}
+        </div>
         {statuses.length > 0 && <ul class="buffs" aria-label={t('身上狀態', 'Effects on you')}>
           {statuses.map((s) => {
             const def = STATUSES[s.id];
@@ -243,6 +249,7 @@ function Menu() {
     ['inventory', LABELS.inventory(), bindingLabel('inventory'), c.bag.some((i) => i?.fresh)],
     ['skills', LABELS.skillTree(), bindingLabel('skills'), points > 0],
     ['journal', LABELS.journal(), bindingLabel('journal'), false],
+    ['pet', LABELS.pet(), bindingLabel('pet'), false],
     ['menu', LABELS.menu(), 'Esc', false],
   ];
   return (

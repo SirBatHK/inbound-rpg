@@ -5,7 +5,7 @@ import type { GameEvents } from '../game/events';
 import { announce } from './announce';
 
 export type Screen = 'title' | 'heroes' | 'create' | 'game';
-export type PanelId = 'inventory' | 'character' | 'skills' | 'map' | 'journal' | 'view' | 'vendor' | 'stash' | 'bounty' | 'settings' | 'menu' | 'help';
+export type PanelId = 'inventory' | 'character' | 'skills' | 'pet' | 'map' | 'journal' | 'view' | 'vendor' | 'stash' | 'bounty' | 'settings' | 'menu' | 'help';
 
 export interface Toast { id: number; title: string; sub?: string; seconds: number }
 export interface LogLine { id: number; html: string; old: boolean }
@@ -90,7 +90,7 @@ export function bindGame(g: Game): void {
   game = g;
   const bus = g.bus;
   announce(g);
-  for (const ev of ['inventory:changed', 'equipment:changed', 'tree:changed', 'build:changed', 'levelup', 'trade', 'bounty:changed', 'xp',
+  for (const ev of ['inventory:changed', 'equipment:changed', 'pet:changed', 'tree:changed', 'build:changed', 'levelup', 'trade', 'bounty:changed', 'xp',
     'attune', 'found', 'boon', 'pickup', 'drink', 'land', 'dungeon:cleared', 'zone:enter', 'character:loaded', 'settings:changed', 'travel:arrive'] as const) {
     bus.on(ev, bump);
   }

@@ -10,6 +10,7 @@ import { setLang } from '../../i18n';
 import { buildTree, canAllocate, canRefund, lockedNodes, pointsEarned, pointsSpent } from './tree';
 import { compileBuild } from './build';
 import { addToBag, equipFromBag, sortBag, unequip } from './inventory';
+import { applyAutoSalvagePreset, processItemPickup, salvageBagByPetRules, shouldAutoSalvage } from './pet';
 import { rollDrops } from './loot';
 
 const noCirc = { vsElite: false, vulnerable: false, cc: false, burning: false, chilled: false, poisoned: false, bleeding: false, marked: false, close: false, distant: false, injured: false, healthy: false, dot: false };
@@ -266,5 +267,50 @@ describe('loot', () => {
       const first = drops.find((d) => d.type === 'item');
       expect(first && first.type === 'item' && ['legendary', 'unique'].includes(first.item.rarity)).toBe(true);
     }
+  });
+});
+
+describe('pet auto-salvage', () => {
+  it('applies rarity presets and auto-salvages matching drops even when the bag is full', () => {
+    const c = newCharacter('swordsman', 'PetTester', 5);
+    applyAutoSalvagePreset(c.pet, 'magic');
+    expect(c.pet.autoSalvage.common).toBe(true);
+    expect(c.pet.autoSalvage.magic).toBe(true);
+    expect(c.pet.autoSalvage.rare).toBe(false);
+
+    // Fill the entire bag with rare rings
+    for (let i = 0; i < c.bag.length; i++) {
+      c.bag[i] = { uid: 'f' + i, base: 'ring', rarity: 'rare', ilvl: 5, affixes: [] };
+    }
+    const magicSword: ItemInstance = { uid: 'm1', base: 'sword', rarity: 'magic', ilvl: 10, affixes: [] };
+    const rareSword: ItemInstance = { uid: 'r1', base: 'sword', rarity: 'rare', ilvl: 10, affixes: [] };
+
+    expect(shouldAutoSalvage(c.pet, magicSword)).toBe(true);
+    const res = processItemPickup(c, magicSword, true);
+    expect(res.action).toBe('salvaged');
+    expect(c.materials.scrap).toBeGreaterThan(0);
+
+    // Non-matching rarity when bag is full should return 'full'
+    expect(processItemPickup(c, rareSword, true).action).toBe('full');
+
+    // Manual discard re-pickup (allowAutoSalvage = false) should not salvage
+    c.bag[0] = null;
+    expect(processItemPickup(c, magicSword, false).action).toBe('bagged');
+  });
+
+  it('batch-salvages matching items in the bag and leaves higher rarities untouched', () => {
+    const c = newCharacter('elementalist', 'BatchTester', 8);
+    applyAutoSalvagePreset(c.pet, 'rare');
+    c.bag[0] = { uid: 'a', base: 'hood', rarity: 'common', ilvl: 5, affixes: [] };
+    c.bag[1] = { uid: 'b', base: 'staff', rarity: 'rare', ilvl: 15, affixes: [] };
+    c.bag[2] = { uid: 'c', base: 'robe', rarity: 'legendary', ilvl: 20, affixes: [] };
+
+    const out = salvageBagByPetRules(c);
+    expect(out.count).toBe(2);
+    expect(c.bag[0]).toBeNull();
+    expect(c.bag[1]).toBeNull();
+    expect(c.bag[2]?.rarity).toBe('legendary');
+    expect(c.materials.scrap).toBeGreaterThan(0);
+    expect(c.materials.thread).toBeGreaterThan(0);
   });
 });

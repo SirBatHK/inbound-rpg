@@ -181,6 +181,7 @@ export function PauseMenu({ session }: { session: Session }) {
       <button ref={first} type="button" class="btn primary" onClick={() => closeAll()}>{LABELS.resume()}</button>
       <button type="button" class="btn" onClick={() => openPanel('skills')}>{LABELS.skillTree()}</button>
       <button type="button" class="btn" onClick={() => openPanel('character')}>{LABELS.character()}</button>
+      <button type="button" class="btn" onClick={() => openPanel('pet')}>{LABELS.pet()}</button>
       <button type="button" class="btn" onClick={() => openPanel('settings')}>{LABELS.settings()}</button>
       <button type="button" class="btn" onClick={() => openPanel('help')}>{LABELS.howToPlay()}</button>
       <button type="button" class="btn" onClick={() => { closeAll(); getGame().bus.emit('guide:restart'); }}>{LABELS.guideRestart()}</button>
@@ -206,7 +207,7 @@ export function Help() {
     [k('potion'), t('喝治療藥水，在傳送石可免費補滿。', 'Drink a tonic. Waystones refill them.')],
     ['W A S D', t('手動方向行走。', 'Walk manually.')],
     [t('右鍵拖曳 / Q E / 滾輪', 'Right drag / Q E / wheel'), t('旋轉、俯仰與縮放視角。', 'Turn, tilt and zoom the camera.')],
-    [`${k('inventory')} · ${k('character')} · ${k('skills')}`, t('開啟背包裝備、角色自由配點、主副職技能樹。', 'Inventory, character free stat points, skill & sub-class tree.')],
+    [`${k('inventory')} · ${k('character')} · ${k('skills')} · ${k('pet')}`, t('開啟背包裝備、角色自由配點、主副職技能樹、寵物自動拾取與分解。', 'Inventory, character stats, skill tree, and pet auto-loot / auto-salvage.')],
     [`${k('map')} · ${k('journal')} · Esc`, t('世界地圖傳送、冒險日誌、主選單。', 'Map & waystones, journal, menu.')],
   ];
   return (

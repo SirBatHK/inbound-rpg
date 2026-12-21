@@ -1,6 +1,6 @@
-import type { Attr, ClassId } from '../types';
-import { ATTRS, EQUIP_SLOTS } from '../types';
-import { BAG_SIZE, BAR_SIZE, newCharacter, newJourney, type Character, type Bounty } from '../state/character';
+import type { Attr, ClassId, PetKind } from '../types';
+import { ATTRS, EQUIP_SLOTS, RARITIES } from '../types';
+import { BAG_SIZE, BAR_SIZE, defaultPet, newCharacter, newJourney, type Character, type Bounty } from '../state/character';
 import { CLASS_LIST, CLASSES } from '../content/classes';
 import { buildTree } from '../rules/tree';
 import { LEVEL_CAP } from '../rules/stats';
@@ -65,6 +65,20 @@ export function sanitizeCharacter(raw: unknown): Character | null {
   c.tally = { ...base.tally, ...(r.tally ?? {}) };
   c.materials = { ...(r.materials ?? {}) };
   c.quests = { ...(r.quests ?? {}) };
+  const dp = defaultPet();
+  const rp = r.pet;
+  const kind: PetKind = rp?.kind === 'fox' || rp?.kind === 'owl' || rp?.kind === 'slime' ? rp.kind : dp.kind;
+  const autoSalvage = { ...dp.autoSalvage };
+  for (const rar of RARITIES) autoSalvage[rar] = !!rp?.autoSalvage?.[rar];
+  c.pet = {
+    enabled: rp?.enabled !== undefined ? !!rp.enabled : dp.enabled,
+    kind,
+    name: typeof rp?.name === 'string' ? rp.name.slice(0, 16) : '',
+    pickupGold: rp?.pickupGold !== undefined ? !!rp.pickupGold : dp.pickupGold,
+    pickupMaterials: rp?.pickupMaterials !== undefined ? !!rp.pickupMaterials : dp.pickupMaterials,
+    pickupItems: rp?.pickupItems !== undefined ? !!rp.pickupItems : dp.pickupItems,
+    autoSalvage,
+  };
   c.attrs = { might: 0, grace: 0, vigor: 0, mind: 0 };
   for (const a of ATTRS) c.attrs[a as Attr] = Math.max(0, Math.round(r.attrs?.[a] ?? 0));
   c.bag = Array.from({ length: BAG_SIZE }, (_, i) => r.bag?.[i] ?? null);

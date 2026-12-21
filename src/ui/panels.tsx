@@ -1,12 +1,14 @@
 import { useState } from 'preact/hooks';
 import { ui, getGame, log, toast, closePanel, openPanel } from './store';
-import { Panel, ItemCell, Icon, rarityColor, confirmThen, useTip, ItemTooltip, Choice } from './components';
+import { Panel, ItemCell, Icon, rarityColor, confirmThen, useTip, ItemTooltip, Choice, Toggle } from './components';
 import { glyph } from './icons';
-import type { EquipSlot } from '../game/types';
-import { ATTRS } from '../game/types';
+import type { EquipSlot, PetKind, Rarity } from '../game/types';
+import { ATTRS, RARITIES } from '../game/types';
 import type { ItemInstance } from '../game/rules/items';
 import { affixText, displayName, sellValue, salvageYield } from '../game/rules/items';
 import { equipFromBag, unequip, sortBag, freeSlots, type Outcome } from '../game/rules/inventory';
+import { applyAutoSalvagePreset, salvageBagByPetRules } from '../game/rules/pet';
+import { PET_LIST, petDisplayName } from '../game/systems/pet';
 import { AFFIX, MATERIAL, affixValue } from '../game/content/items';
 import { ATTRIBUTE_INFO, attrPointsEarned, attrPointsSpent, xpToNext, LEVEL_CAP, RESIST_CAP } from '../game/rules/stats';
 import { DIFFICULTY } from '../game/content/monsters';
@@ -123,7 +125,7 @@ export function InventoryPanel() {
 
   const tonicLabel = trTonicName(c.potionTier, TONIC_TIERS[c.potionTier].name);
   return (
-    <Panel id="inventory" title={LABELS.inventory()} side="right" wide actions={<button type="button" class="btn small" onClick={() => { sortBag(c); setSel(null); g.bus.emit('inventory:changed'); }}>{t('整理', 'Sort')}</button>}>
+    <Panel id="inventory" title={LABELS.inventory()} side="right" wide actions={<><button type="button" class="btn small" onClick={() => openPanel('pet')}>🐾 {t('寵物', 'Pet')}</button><button type="button" class="btn small" onClick={() => { sortBag(c); setSel(null); g.bus.emit('inventory:changed'); }}>{t('整理', 'Sort')}</button></>}>
       <div class="doll-row">
         <div class="doll" aria-label={t('已穿戴裝備', 'Worn')}>
           {DOLL.map(([slot, ghost]) => (
@@ -521,6 +523,164 @@ export function ViewPanel() {
       <div class="pair">{b(t('拉近', 'Closer'), () => cam.zoom(0.84))}{b(t('拉遠', 'Farther'), () => cam.zoom(1.19))}</div>
       {document.fullscreenEnabled && <div class="pair">{b(t('切換全螢幕', 'Full screen on or off'), () => { (d.fullscreenElement ? d.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {}); })}</div>}
       <p class="dim">{g.touch ? t('也可以直接拖曳畫面旋轉視角，或雙指縮放。', 'You can also drag the picture to turn it and pinch to zoom.') : t('也可以按住滑鼠右鍵拖曳旋轉、用 Q / E 轉向，並用滾輪縮放。', 'You can also drag with the right mouse button, turn with Q and E, and zoom with the wheel.')}</p>
+    </Panel>
+  );
+}
+
+export function PetPanel() {
+  ui.rev.value;
+  lang.value;
+  const g = getGame(), c = g.player.char, pet = c.pet;
+
+  const commit = (syncEntity = false) => {
+    if (syncEntity) g.pet.sync(false);
+    g.bus.emit('pet:changed');
+    g.bus.emit('ui:click');
+  };
+
+  const setKind = (k: PetKind) => {
+    pet.kind = k;
+    commit(true);
+  };
+
+  const toggleRarity = (r: Rarity) => {
+    pet.autoSalvage[r] = !pet.autoSalvage[r];
+    commit(false);
+  };
+
+  const setPreset = (max: Rarity | 'none') => {
+    applyAutoSalvagePreset(pet, max);
+    commit(false);
+  };
+
+  const matchingInBag = c.bag.filter((it): it is ItemInstance => !!it && !!pet.autoSalvage[it.rarity]).length;
+  const hasHighRaritySalvage = !!pet.autoSalvage.legendary || !!pet.autoSalvage.unique;
+
+  const salvageBagNow = () => {
+    const go = () => {
+      const res = salvageBagByPetRules(c);
+      if (!res.count) return;
+      const matsText = Object.entries(res.materials)
+        .map(([id, n]) => `${trMaterialName(id, MATERIAL[id]?.name ?? id)} ×${n}`)
+        .join(t('、', ', '));
+      const nm = petDisplayName(pet.kind, pet.name);
+      log(t(
+        `🐾 ${nm}一口氣分解了背包內 ${res.count} 件裝備 → ${matsText}`,
+        `🐾 ${nm} salvaged ${res.count} bag item${res.count === 1 ? '' : 's'} → ${matsText}`,
+      ));
+      g.bus.emit('trade', { made: 'salvage' });
+      g.bus.emit('inventory:changed');
+      g.bus.emit('pet:changed');
+    };
+    if (hasHighRaritySalvage && matchingInBag > 0) {
+      confirmThen(
+        t('包含傳說／獨特裝備！', 'Includes Legendary / Unique gear!'),
+        t(`即將分解背包中符合條件的 ${matchingInBag} 件裝備（含傳說或獨特品級），確定執行？`, `This will salvage ${matchingInBag} matching item(s), which may include Legendary or Unique gear. Continue?`),
+        t('確認分解', 'Salvage all'),
+        go,
+        true,
+      );
+    } else go();
+  };
+
+  const curSpec = PET_LIST.find((s) => s.kind === pet.kind) ?? PET_LIST[0];
+
+  return (
+    <Panel id="pet" title={LABELS.pet()} side="left">
+      <Toggle
+        label={t('召喚寵物隨行', 'Summon pet companion')}
+        hint={t('寵物會自動巡迴身邊撿取金幣、材料與裝備，戰鬥中不會受傷。', 'Runs around collecting gold, materials, and gear. Never takes damage.')}
+        value={pet.enabled}
+        onChange={(v) => { pet.enabled = v; commit(true); }}
+      />
+
+      <div class="label">{t('寵物外觀', 'Companion species')}</div>
+      <div class="pet-species-grid" role="radiogroup" aria-label={t('選擇寵物外觀', 'Choose pet species')}>
+        {PET_LIST.map((sp) => (
+          <button
+            type="button"
+            role="radio"
+            aria-checked={pet.kind === sp.kind}
+            class={`btn small pet-card ${pet.kind === sp.kind ? 'on' : ''}`}
+            onClick={() => setKind(sp.kind)}
+          >
+            <strong>{t(sp.nameZh, sp.nameEn)}</strong>
+          </button>
+        ))}
+      </div>
+      <p class="dim small">{t(curSpec.descZh, curSpec.descEn)}</p>
+
+      <label class="pet-name-row">
+        <span>{t('寵物暱稱', 'Pet name')}</span>
+        <input
+          type="text"
+          maxLength={16}
+          value={pet.name}
+          placeholder={t(curSpec.nameZh, curSpec.nameEn)}
+          onInput={(e) => {
+            pet.name = (e.currentTarget as HTMLInputElement).value;
+            g.pet.sync(false);
+            g.bus.emit('pet:changed');
+          }}
+        />
+      </label>
+
+      <div class="label">{t('自動拾取設定', 'Auto-pickup')}</div>
+      <Toggle
+        label={t('自動拾取金幣', 'Pick up glint (gold)')}
+        hint={t('自動跑去撿起怪物與寶箱掉落的所有金幣。', 'Automatically runs to collect dropped gold.')}
+        value={pet.pickupGold}
+        onChange={(v) => { pet.pickupGold = v; commit(false); }}
+      />
+      <Toggle
+        label={t('自動拾取材料與藥水', 'Pick up materials & tonics')}
+        hint={t('自動收集魔物材料、鍛造素材與缺少時的紅藥水。', 'Collects crafting materials and refills missing tonics.')}
+        value={pet.pickupMaterials}
+        onChange={(v) => { pet.pickupMaterials = v; commit(false); }}
+      />
+      <Toggle
+        label={t('自動拾取裝備', 'Pick up equipment')}
+        hint={t('自動撿取地面裝備；符合下方品級規則時會直接分解（背包滿亦可分解）。', 'Collects gear; auto-salvages matching rarities even when your bag is full.')}
+        value={pet.pickupItems}
+        onChange={(v) => { pet.pickupItems = v; commit(false); }}
+      />
+
+      <div class="label">{t('自動分解裝備品級', 'Auto-salvage gear by rarity')}</div>
+      <p class="dim small">{t('勾選的品級在拾取時會直接由寵物分解為鐵塊廢料、鎏金絲線或墨魂石：', 'Checked rarities are automatically salvaged into crafting materials on pickup:')}</p>
+      <div class="pet-presets">
+        <button type="button" class="btn small" onClick={() => setPreset('none')}>{t('全部關閉', 'None')}</button>
+        <button type="button" class="btn small" onClick={() => setPreset('common')}>{t('僅普通', 'Common')}</button>
+        <button type="button" class="btn small" onClick={() => setPreset('magic')}>{t('魔法以下', '≤ Magic')}</button>
+        <button type="button" class="btn small" onClick={() => setPreset('rare')}>{t('稀有以下', '≤ Rare')}</button>
+      </div>
+      <div class="pet-rarities" role="group" aria-label={t('自動分解稀有度', 'Auto-salvage rarities')}>
+        {RARITIES.map((r) => {
+          const on = !!pet.autoSalvage[r];
+          return (
+            <button
+              type="button"
+              aria-pressed={on}
+              class={`chip pet-rarity-chip ${on ? 'on' : ''}`}
+              style={{ '--rc': rarityColor(r) } as Record<string, string>}
+              onClick={() => toggleRarity(r)}
+            >
+              <i class="r-dot" aria-hidden="true" />
+              {trRarity(r)}
+            </button>
+          );
+        })}
+      </div>
+      {hasHighRaritySalvage && (
+        <p class="bad small">{t('⚠ 注意：已勾選傳說或獨特裝備自動分解，撿起時將直接化成材料！', '⚠ Warning: Legendary or Unique auto-salvage is ON—drops will be salvaged immediately!')}</p>
+      )}
+
+      <div class="offer" style={{ marginTop: '10px' }}>
+        <strong>{t('整理背包符合裝備', 'Salvage matching bag items')}</strong>
+        <small>{matchingInBag > 0 ? t(`背包中共有 ${matchingInBag} 件裝備符合目前自動分解品級。`, `${matchingInBag} item(s) in your bag match your auto-salvage filter.`) : t('背包內目前沒有符合自動分解條件的裝備。', 'No items in your bag match your current filter.')}</small>
+        <button type="button" class="btn primary" disabled={matchingInBag === 0} onClick={salvageBagNow}>
+          {t(`立即分解 (${matchingInBag})`, `Salvage (${matchingInBag})`)}
+        </button>
+      </div>
     </Panel>
   );
 }

@@ -72,6 +72,7 @@ export const MENU_ICONS: Record<string, string> = {
   inventory: svg(`<path d="M9 16h22l2 17a3 3 0 0 1-3 3H10a3 3 0 0 1-3-3z" fill="#e2bc82"/><path d="M14 16v-3a6 6 0 0 1 12 0v3"/>`),
   skills: svg(`<path d="M20 35V20M20 20l-9-9M20 20l9-9M20 27l-7-4M20 27l7-4" stroke-width="2.2"/><circle cx="11" cy="10" r="4" fill="#f4be3e"/><circle cx="29" cy="10" r="4" fill="#f4be3e"/><circle cx="20" cy="20" r="4" fill="#d64634"/>`),
   journal: svg(`<path d="M9 6h20a2 2 0 0 1 2 2v26H11a2 2 0 0 1-2-2z" fill="#e2bc82"/><path d="M14 13h12M14 19h12M14 25h8" stroke-width="1.6"/>`),
+  pet: svg(`<ellipse cx="20" cy="26" rx="8.5" ry="6.5" fill="#f09e4a"/><circle cx="11" cy="17" r="3.4" fill="#f09e4a"/><circle cx="17" cy="12" r="3.4" fill="#f09e4a"/><circle cx="24" cy="12" r="3.4" fill="#f09e4a"/><circle cx="29.5" cy="17" r="3.4" fill="#f09e4a"/>`),
   menu: svg(`<path d="M8 12h24M8 20h24M8 28h24" stroke-width="3"/>`),
 };
 

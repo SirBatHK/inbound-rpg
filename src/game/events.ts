@@ -51,6 +51,7 @@ export interface GameEvents {
   pickup: XYZ & { item: string; n: number; rare: boolean; name?: string; rarity?: string };
   'inventory:changed': void;
   'equipment:changed': void;
+  'pet:changed': void;
   'tree:changed': void;
   'item:legendary': { item: ItemInstance };
   trade: { sold?: string; total?: number; bought?: string; made?: string; n?: number };

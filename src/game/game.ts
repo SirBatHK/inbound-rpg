@@ -34,6 +34,7 @@ import { Vendors } from './systems/vendors';
 import { Faces } from './systems/faces';
 import { SummonsSystem } from './systems/summons';
 import { PassiveAttackSystem } from './systems/passiveAttack';
+import { PetSystem } from './systems/pet';
 
 const HOLD_MAX = 0.14;
 const HOLD_RATE = 0.06;
@@ -106,6 +107,7 @@ export class Game {
   readonly faces: Faces;
   readonly summons: SummonsSystem;
   readonly passiveAttack: PassiveAttackSystem;
+  readonly pet: PetSystem;
   private readonly systems: System[];
 
   constructor(canvas: HTMLCanvasElement, o: GameOptions) {
@@ -145,8 +147,9 @@ export class Game {
     this.faces = new Faces(this);
     this.summons = new SummonsSystem(this);
     this.passiveAttack = new PassiveAttackSystem(this);
+    this.pet = new PetSystem(this);
     this.systems = [
-      this.controls, this.playerSystem, this.summons, this.passiveAttack, new MonsterAI(this), this.hazards, this.skills, this.status, this.loot,
+      this.controls, this.playerSystem, this.summons, this.passiveAttack, this.pet, new MonsterAI(this), this.hazards, this.skills, this.status, this.loot,
       this.spawner, this.discover, this.zones, this.bounties, this.stakes, this.tutorial, this.faces, this.fx,
     ];
 

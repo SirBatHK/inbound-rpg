@@ -46,6 +46,7 @@ export const LABELS = {
   character: () => t('角色與配點', 'Character & Stats'),
   inventory: () => t('背包與裝備', 'Inventory'),
   journal: () => t('冒險日誌', 'Journal'),
+  pet: () => t('寵物夥伴', 'Pet Companion'),
   map: () => t('世界地圖', 'Map'),
   menu: () => t('選單', 'Menu'),
   refundAll: () => t('免費重設全部', 'Free reset all'),

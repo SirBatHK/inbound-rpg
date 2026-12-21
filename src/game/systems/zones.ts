@@ -272,6 +272,7 @@ export class Zones {
     const g = this.game, p = g.player;
     g.entities.clear((e) => e === p);
     g.monsters = [];
+    g.pet.despawn();
     g.loot.reset();
     g.skills.reset();
     g.hazards.clear();

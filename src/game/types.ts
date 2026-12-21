@@ -32,8 +32,9 @@ export type StatusId =
   | 'overflow' | 'ambush' | 'poised' | 'mending' | 'warded' | 'hawkeye'
   | 'blessing' | 'elem_blade' | 'frenzy' | 'sanctuary';
 
-export type EntityKind = 'player' | 'monster' | 'npc' | 'drop' | 'missile' | 'summon';
+export type EntityKind = 'player' | 'monster' | 'npc' | 'drop' | 'missile' | 'summon' | 'pet';
 export type SummonKind = 'skeleton' | 'wraith' | 'golem';
+export type PetKind = 'fox' | 'owl' | 'slime';
 
 export interface EntityBase {
   id: number;
@@ -187,7 +188,14 @@ export interface Drop extends EntityBase {
   warned?: boolean;
 }
 
+export interface PetEntity extends EntityBase {
+  kind: 'pet';
+  petKind: PetKind;
+  targetDrop: Drop | null;
+  hopPhase: number;
+}
+
 export interface Missile extends EntityBase { kind: 'missile' }
 
-export type AnyEntity = Player | Monster | Summon | Npc | Drop | Missile;
+export type AnyEntity = Player | Monster | Summon | PetEntity | Npc | Drop | Missile;
 export type Fighter = Player | Monster | Summon;

@@ -5,9 +5,12 @@ import { baseEntity } from '../entities';
 import { BASE, MATERIAL } from '../content/items';
 import { rollDrops, type DropContext } from '../rules/loot';
 import { displayName, type ItemInstance } from '../rules/items';
-import { addMaterial, addToBag } from '../rules/inventory';
+import { addMaterial } from '../rules/inventory';
+import { processItemPickup } from '../rules/pet';
+import { RARITY_COLORS } from '../../settings/settings';
 import { t } from '../../i18n';
 import { trGlint, trMaterialName, trTonicName } from '../../i18n/content';
+import { petDisplayName } from './pet';
 
 const SUN: Vec3 = [244 / 255, 190 / 255, 62 / 255];
 const TONIC: Vec3 = [198 / 255, 62 / 255, 58 / 255];
@@ -115,6 +118,14 @@ export class Loot {
     if (b) { this.game.fx.release(b); this.beams.delete(d.id); }
   }
 
+  collectDrop(d: Drop): boolean {
+    if (d.gone) return false;
+    if (!this.take(d)) return false;
+    d.gone = true;
+    this.unbeam(d);
+    return true;
+  }
+
   take(d: Drop): boolean {
     const g = this.game, c = g.player.char, loot = d.loot;
     let label = d.name, rare = false;
@@ -127,12 +138,28 @@ export class Loot {
       rare = true;
       label = `${trMaterialName(loot.id, MATERIAL[loot.id]?.name ?? loot.id)}${loot.n > 1 ? ` ×${loot.n}` : ''}`;
     } else {
-      if (addToBag(c, loot.item) < 0) {
+      const res = processItemPickup(c, loot.item, !d.keep);
+      if (res.action === 'salvaged') {
+        const mats = res.materials ?? [];
+        const matsText = mats.map((m) => `${trMaterialName(m.id, MATERIAL[m.id]?.name ?? m.id)} ×${m.n}`).join(t('、', ', '));
+        const color = RARITY_COLORS[g.settings.colorVision][loot.item.rarity];
+        const petNm = petDisplayName(c.pet.kind, c.pet.name);
+        g.fx.sparkle(d.x, d.y + 0.45, d.z, g.fx.rarityPencil(loot.item.rarity), 6);
+        g.bus.emit('log', {
+          text: t(
+            `🐾 ${petNm}自動分解 <em style="color:${color}">${displayName(loot.item)}</em> → ${matsText}`,
+            `🐾 ${petNm} auto-salvaged <em style="color:${color}">${displayName(loot.item)}</em> → ${matsText}`,
+          ),
+        });
+        g.bus.emit('trade', { made: 'salvage' });
+        g.bus.emit('inventory:changed');
+        return true;
+      }
+      if (res.action === 'full') {
         if (!d.warned) { d.warned = true; g.bus.emit('log', { text: t('背包已滿。', 'Your bag is full.') }); g.bus.emit('deny'); }
         return false;
       }
       rare = loot.item.rarity !== 'common';
-      if (loot.item.rarity === 'legendary' || loot.item.rarity === 'unique') c.tally.legendaries++;
       label = displayName(loot.item);
       g.bus.emit('inventory:changed');
     }

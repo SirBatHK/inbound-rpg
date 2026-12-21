@@ -122,6 +122,7 @@ export class View {
     }
     for (const e of g.entities.list) {
       if (e.kind === 'npc') mm.add(e.x, e.z, 1, 2.6);
+      else if (e.kind === 'pet') mm.add(e.x, e.z, 2, 2.3);
       else if (e.kind === 'summon' && !e.dead) mm.add(e.x, e.z, 5, 2.2);
       else if (e.kind === 'monster' && !e.dead) {
         const m = e as Monster;
