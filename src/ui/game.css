@@ -6,8 +6,8 @@
 
 body.font-legible { --hand: 'Atkinson Hyperlegible', system-ui, -apple-system, 'Segoe UI', sans-serif; }
 body.font-legible .title-card h1 { font-family: 'Atkinson Hyperlegible', sans-serif; }
-body.contrast { --paper: #ffffff; --page: #ffffff; --ink: #000000; --pen: #000000; --dim: #2b2b2b; --faint: rgba(0, 0, 0, 0.8); --red-ink: #9a1c08; --blue-ink: #133f8f; }
-body.contrast .plate, body.contrast .slot, body.contrast .btn, body.contrast .cell { border-width: 2.2px; box-shadow: none; }
+body.contrast { --paper: #ffffff; --page: #ffffff; --hud-bg: #ffffff; --hud-bg-strong: #ffffff; --hud-pen: #000000; --ink: #000000; --pen: #000000; --dim: #2b2b2b; --faint: rgba(0, 0, 0, 0.8); --red-ink: #9a1c08; --blue-ink: #133f8f; }
+body.contrast .plate, body.contrast .slot, body.contrast .btn, body.contrast .cell { border-width: 2.6px; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
 body.contrast .np { background: #fff; border-width: 2px; color: #000; }
 body.calm *, body.calm *::before, body.calm *::after { transition-duration: 0.01s !important; animation: none !important; }
 
@@ -255,12 +255,15 @@ body.touch #log, body.touch #toast, body.touch #guide { zoom: calc(var(--ui-scal
 #ui section, #ui nav { opacity: var(--hud-opacity); }
 #ui #toast:not(.show) { opacity: 0; }
 
-body:not(.touch) { --hl: 330px; --hr: 200px; --dock: 236px; }
+body:not(.touch) { --hl: 336px; --hr: 224px; --dock: 236px; }
 body:not(.touch) .hud-col, body:not(.touch) .hud-dock { position: absolute; z-index: 2; zoom: var(--ui-scale); display: flex; flex-direction: column; gap: 10px; }
 body:not(.touch) .hud-left { left: 16px; top: 16px; bottom: var(--dock); width: var(--hl); }
 body:not(.touch) .hud-right { right: 16px; top: 16px; bottom: var(--dock); width: var(--hr); align-items: flex-end; }
 body:not(.touch) .hud-center { top: 16px; left: 50%; transform: translateX(-50%); width: min(420px, calc(100vw - 2 * (max(var(--hl), var(--hr)) + 44px))); align-items: center; }
 body:not(.touch) .hud-dock { left: 16px; right: 16px; bottom: 16px; align-items: center; justify-content: flex-end; }
+body:not(.touch).onehand-right .hud-dock { align-items: flex-end; }
+body:not(.touch).onehand-left .hud-dock { align-items: flex-start; }
+body:not(.touch).onehand .hud-row { gap: 10px; }
 body:not(.touch) .hud-row { display: flex; align-items: flex-end; justify-content: center; gap: 18px; flex-wrap: wrap-reverse; max-width: 100%; }
 body:not(.touch) #log, body:not(.touch) #toast, body:not(.touch) #guide { zoom: var(--ts); }
 body:not(.touch) #status { width: 100%; }
@@ -268,15 +271,15 @@ body:not(.touch) #target, body:not(.touch) #toast { width: 100%; }
 body:not(.touch) #toast strong { font-size: 27px; }
 body:not(.touch) #log { flex: 1 1 auto; min-height: 0; overflow: hidden; }
 body:not(.touch) #compass { width: auto; }
-body:not(.touch) #map-ring { width: calc(var(--hr) - 24px); height: calc(var(--hr) - 24px); }
+body:not(.touch) #map-ring { width: calc(var(--hr) - 20px); height: calc(var(--hr) - 20px); }
 body:not(.touch) #place { max-width: var(--hr); }
 body:not(.touch) #tracker { width: 100%; }
 body:not(.touch) #menu { flex-direction: row; gap: 7px; padding-bottom: 2px; }
 body:not(.touch) #menu button { width: 44px; height: 44px; }
 body:not(.touch) #guide { max-width: min(600px, 100%); }
-@media (max-width: 1080px) { body:not(.touch) { --hl: 268px; --hr: 168px; } }
-@media (max-width: 880px) { body:not(.touch) { --hl: 236px; --hr: 150px; --dock: 290px; } body:not(.touch) #hotbar .slot { width: 46px; height: 46px; } }
-@media (max-height: 640px) { body:not(.touch) { --hr: 150px; } }
+@media (max-width: 1080px) { body:not(.touch) { --hl: 276px; --hr: 184px; } }
+@media (max-width: 880px) { body:not(.touch) { --hl: 244px; --hr: 162px; --dock: 290px; } body:not(.touch) #hotbar .slot { width: 46px; height: 46px; } }
+@media (max-height: 640px) { body:not(.touch) { --hr: 162px; } }
 
 body:not(.touch) .panel { top: 16px; transform: none; max-height: calc(100vh - 32px); }
 body:not(.touch) .panel.left { left: 16px; right: auto; width: min(400px, calc(50vw - 24px)); }

@@ -17,7 +17,11 @@ export function applyToPage(s: Settings): void {
   body.classList.toggle('font-legible', s.font === 'legible');
   body.classList.toggle('contrast', s.highContrast);
   body.classList.toggle('calm', wantsLessMotion(s));
+  body.classList.toggle('onehand', s.oneHanded !== 'off');
+  body.classList.toggle('onehand-right', s.oneHanded === 'right');
+  body.classList.toggle('onehand-left', s.oneHanded === 'left');
   body.dataset.vision = s.colorVision;
+  body.dataset.onehand = s.oneHanded;
 }
 
 export function initSettings(s: Settings, g: Game | null): void {

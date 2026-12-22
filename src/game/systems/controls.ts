@@ -2,6 +2,7 @@ import type { Game } from '../game';
 import type { AnyEntity, Monster } from '../types';
 import type { ActionId } from '../../engine/bindings';
 import { BAR_SIZE } from '../state/character';
+import { pickAutoSkillSlot } from '../rules/autoSkill';
 
 const SLOT_ACTIONS: ActionId[] = ['slot1', 'slot2', 'slot3', 'slot4', 'slot5', 'slot6'];
 const MENU_ACTIONS: [ActionId, string][] = [['inventory', 'inventory'], ['character', 'character'], ['skills', 'skills'], ['pet', 'pet'], ['map', 'map'], ['journal', 'journal'], ['view', 'view']];
@@ -13,11 +14,12 @@ export class Controls {
   hover: AnyEntity | null = null;
   ground: { x: number; y: number; z: number } | null = null;
   private steerTime = 0;
+  private autoSkillTimer = 0;
   showLabels = false;
 
   constructor(game: Game) { this.game = game; }
 
-  reset(): void { this.hover = null; this.ground = null; this.steerTime = 0; }
+  reset(): void { this.hover = null; this.ground = null; this.steerTime = 0; this.autoSkillTimer = 0; }
 
   menuKeys(): void {
     const g = this.game, input = g.input;
@@ -109,6 +111,40 @@ export class Controls {
       if (t && t.kind === 'monster' && !t.dead) { p.pursue = true; p.queued ??= { slot: 0 }; }
       else if (!t || t.dead) { const m = g.skills.assistTarget(9); if (m) this.engage(m, 0); }
     }
+    this.runAutoSkill(dt);
+  }
+
+  private runAutoSkill(dt: number): void {
+    const g = this.game, p = g.player;
+    if (!g.settings.autoSkill || p.dead || p.dash || p.cast || g.status.stopped(p)) return;
+    this.autoSkillTimer -= dt;
+    if (this.autoSkillTimer > 0) return;
+
+    const cur = p.target && p.target.kind === 'monster' && !p.target.dead ? p.target as Monster : null;
+    const curDist = cur ? Math.hypot(cur.x - p.x, cur.z - p.z) : 1e9;
+    const m = (cur && curDist <= 13.5 ? cur : null) ?? g.skills.assistTarget(11.5);
+    if (!m) { this.autoSkillTimer = 0.25; return; }
+
+    const dist = Math.hypot(m.x - p.x, m.z - p.z);
+    const slots = Array.from({ length: BAR_SIZE }, (_, i) => g.skills.skillInSlot(i));
+    const idx = pickAutoSkillSlot({
+      slots,
+      ready: (sk) => (p.cooldowns[sk.def.id] ?? 0) <= 0 && g.skills.canAfford(sk),
+      hpFrac: p.maxHp > 0 ? p.hp / p.maxHp : 1,
+      targetDist: dist,
+      targetRadius: m.radius,
+      activeSummons: g.summons.activeCount,
+      summonCap: p.build.derived.summonCap,
+    });
+    if (idx === null) { this.autoSkillTimer = 0.16; return; }
+
+    if (!cur || cur.dead) {
+      p.target = m;
+      g.bus.emit('target', m);
+    }
+    const sk = slots[idx];
+    if (sk && g.skills.cast(sk, m, true)) this.autoSkillTimer = 0.2;
+    else this.autoSkillTimer = 0.16;
   }
 
   useSlot(i: number): void {

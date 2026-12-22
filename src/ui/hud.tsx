@@ -16,10 +16,13 @@ import { LABELS, lang, t, trRarity } from '../i18n';
 import { trBiomeName, trBoonName, trEliteAffixName, trSiteName } from '../i18n/content';
 import { petDisplayName } from '../game/systems/pet';
 import { activeAutoSalvageRarities } from '../game/rules/pet';
+import { updateSettings } from '../settings/apply';
+import type { OneHandedMode } from '../settings/settings';
 
 const HOURS: [number, string, string][] = [[5, '黎明', 'Dawn'], [8, '清晨', 'Morning'], [12, '正午', 'Midday'], [17, '午後', 'Afternoon'], [20, '黃昏', 'Dusk'], [24, '深夜', 'Night']];
 const SLOTS: ActionId[] = ['slot1', 'slot2', 'slot3', 'slot4', 'slot5', 'slot6'];
 const pct = (v: number) => `scaleX(${Math.max(0, Math.min(1, v)).toFixed(3)})`;
+const NEXT_ONEHAND: Record<OneHandedMode, OneHandedMode> = { off: 'right', right: 'left', left: 'off' };
 
 export function bindingLabel(action: ActionId): string {
   const g = getGame();
@@ -51,6 +54,21 @@ function Status() {
   const petLabel = petCfg?.enabled
     ? `🐾 ${petDisplayName(petCfg.kind, petCfg.name)}${salvageRarities.length ? t(` · 分解:${salvageRarities.map(trRarity).join('/')}`, ` · Salvage:${salvageRarities.map(trRarity).join('/')}`) : ''}`
     : t('🐾 寵物休眠', '🐾 Pet off');
+  const autoOn = g.settings.autoSkill;
+  const oneHand = g.settings.oneHanded;
+  const oneHandLabel = oneHand === 'right'
+    ? t('✋ 單手·右', '✋ 1H Right')
+    : oneHand === 'left'
+      ? t('✋ 單手·左', '✋ 1H Left')
+      : t('✋ 單手', '✋ 1H');
+  const toggleAuto = () => {
+    updateSettings({ autoSkill: !autoOn });
+    g.bus.emit('ui:click');
+  };
+  const cycleOneHand = () => {
+    updateSettings({ oneHanded: NEXT_ONEHAND[oneHand] });
+    g.bus.emit('ui:click');
+  };
   return (
     <section id="status" class="plate" aria-label={t('你的英雄', 'Your hero')}>
       <div class="badge" title={t('等級', 'Level')}>{c.level}</div>
@@ -75,6 +93,12 @@ function Status() {
         </div>
         <div class="bar xp" title={xpTitle} role="meter" aria-label={t('經驗值', 'Experience')} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(xpFrac * 100)}><i style={{ transform: pct(xpFrac) }} /></div>
         <div class="status-pills">
+          <button type="button" class={`pill auto-pill ${autoOn ? 'on' : ''}`} aria-pressed={autoOn} title={t('切換自動施放技能', 'Toggle Auto-Skill combat')} onClick={toggleAuto}>
+            {autoOn ? t('⚡ 自動技 ON', '⚡ Auto ON') : t('⚡ 自動技', '⚡ Auto')}
+          </button>
+          <button type="button" class={`pill hand-pill ${oneHand !== 'off' ? 'on' : ''}`} aria-pressed={oneHand !== 'off'} title={t('切換單手操作模式（關閉／右手／左手）', 'Cycle One-Handed mode (Off / Right / Left)')} onClick={cycleOneHand}>
+            {oneHandLabel}
+          </button>
           <button type="button" class={`pill pet-pill ${petCfg?.enabled ? 'on' : ''}`} title={t('開啟寵物與自動分解設定 (P)', 'Pet & auto-salvage settings (P)')} onClick={() => togglePanel('pet')}>{petLabel}</button>
           {showSummons && <span class="pill summon-pill">{LABELS.summonsActive(activeSummons, p.build.derived.summonCap)}</span>}
           {showOrbs && <span class="pill holy-pill">{LABELS.passiveActive()}</span>}
@@ -241,6 +265,21 @@ function Hotbar() {
       <Slot cls="d1" icon={ACT_ICONS.evade} keyLabel={bindingLabel('evade')} title={t('閃避翻滾', 'Evade')} onUse={() => g.skills.evade(p.intent.moveX, p.intent.moveZ)} cooldown={p.evadeCd / 4} cooldownLeft={p.evadeCd} />
       {g.touch && <ActButton talk={talk} idle={!act} />}
       {g.touch && <Slot cls="next" icon={ACT_ICONS.next} keyLabel="Tab" title={t('切換目標', 'Next target')} onUse={() => g.controls.cycleTarget()} />}
+      {g.touch && (
+        <button
+          type="button"
+          class={`slot auto-btn ${g.settings.autoSkill ? 'on' : ''}`}
+          aria-pressed={g.settings.autoSkill}
+          title={t('切換自動技能', 'Toggle Auto-Skill')}
+          onClick={(e) => {
+            updateSettings({ autoSkill: !g.settings.autoSkill });
+            g.bus.emit('ui:click');
+            if (e.detail) (e.currentTarget as HTMLElement).blur();
+          }}
+        >
+          <span class="auto-txt">{g.settings.autoSkill ? t('自動\nON', 'AUTO\nON') : t('自動', 'AUTO')}</span>
+        </button>
+      )}
     </section>
   );
 }

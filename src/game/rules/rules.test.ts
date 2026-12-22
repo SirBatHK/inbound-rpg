@@ -11,6 +11,8 @@ import { buildTree, canAllocate, canRefund, lockedNodes, pointsEarned, pointsSpe
 import { compileBuild } from './build';
 import { addToBag, equipFromBag, sortBag, unequip } from './inventory';
 import { applyAutoSalvagePreset, processItemPickup, salvageBagByPetRules, shouldAutoSalvage } from './pet';
+import { pickAutoSkillSlot } from './autoSkill';
+import { DEFAULT_SETTINGS, loadSettings } from '../../settings/settings';
 import { rollDrops } from './loot';
 
 const noCirc = { vsElite: false, vulnerable: false, cc: false, burning: false, chilled: false, poisoned: false, bleeding: false, marked: false, close: false, distant: false, injured: false, healthy: false, dot: false };
@@ -386,6 +388,53 @@ describe('legendary auto-cast, unique skills, and nullink revoke', () => {
     nec.equipment.chest = { uid: 'leg-c', base: 'robe', rarity: 'legendary', ilvl: 15, affixes: [], aspect: { id: 'legion_a', roll: 0 } };
     nec.equipment.amulet = { uid: 'leg-a', base: 'amulet', rarity: 'legendary', ilvl: 15, affixes: [], aspect: { id: 'necrolord', roll: 1 } };
     expect(compileBuild({ char: nec }).derived.summonCap).toBe(4 + 1 + 2);
+  });
+});
+
+describe('auto-skill and one-handed settings', () => {
+  it('prioritizes emergency heal, summon maintenance, offensive skills, skips dashes, and falls back to slot 0', () => {
+    const c = newCharacter('necromancer', 'AutoTester', 9);
+    c.tree.ne_raise_skeleton = 1;
+    c.tree.el_chain_lightning = 1;
+    c.tree.ne_shadow_step = 1;
+    c.tree.cl_heal = 1;
+    const b = compileBuild({ char: c });
+    const slots = [
+      b.skills.get('ne_soul_bolt')!,
+      b.skills.get('ne_shadow_step')!, // dash — should be skipped
+      b.skills.get('ne_raise_skeleton')!, // summon
+      b.skills.get('el_chain_lightning')!, // offensive
+      b.skills.get('cl_heal')!, // heal
+      null,
+    ];
+
+    // Low HP → emergency heal (slot 4) first
+    expect(pickAutoSkillSlot({
+      slots, ready: () => true, hpFrac: 0.45, targetDist: 5, targetRadius: 0.6, activeSummons: 0, summonCap: 4,
+    })).toBe(4);
+
+    // Healthy & below summon cap → summon skill (slot 2)
+    expect(pickAutoSkillSlot({
+      slots, ready: () => true, hpFrac: 0.95, targetDist: 6, targetRadius: 0.6, activeSummons: 2, summonCap: 4,
+    })).toBe(2);
+
+    // Healthy & summons full → skips dash (slot 1) & heal (slot 4), casts offensive skill (slot 3)
+    expect(pickAutoSkillSlot({
+      slots, ready: () => true, hpFrac: 0.95, targetDist: 6, targetRadius: 0.6, activeSummons: 4, summonCap: 4,
+    })).toBe(3);
+
+    // Offensive on cooldown → falls back to slot 0 basic attack
+    expect(pickAutoSkillSlot({
+      slots, ready: (s) => s.def.id !== 'el_chain_lightning', hpFrac: 0.95, targetDist: 6, targetRadius: 0.6, activeSummons: 4, summonCap: 4,
+    })).toBe(0);
+  });
+
+  it('defaults and loads autoSkill and oneHanded settings cleanly', () => {
+    expect(DEFAULT_SETTINGS.autoSkill).toBe(false);
+    expect(DEFAULT_SETTINGS.oneHanded).toBe('off');
+    const loaded = loadSettings({ getItem: () => JSON.stringify({ autoSkill: true, oneHanded: 'right' }) });
+    expect(loaded.autoSkill).toBe(true);
+    expect(loaded.oneHanded).toBe('right');
   });
 });
 

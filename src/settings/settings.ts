@@ -3,6 +3,7 @@ import { DEFAULT_KEYS, DEFAULT_PAD, type KeyBindings, type PadBindings } from '.
 export type ColorVision = 'none' | 'protanopia' | 'deuteranopia' | 'tritanopia';
 export type DangerColor = 'mustard' | 'magenta' | 'white';
 export type Language = 'zh' | 'en';
+export type OneHandedMode = 'off' | 'right' | 'left';
 
 export interface Settings {
   version: 1;
@@ -47,6 +48,8 @@ export interface Settings {
   invertCamY: boolean;
   vibration: boolean;
   autoAttack: boolean;
+  autoSkill: boolean;
+  oneHanded: OneHandedMode;
   quality: 'auto' | 'high' | 'low';
   fpsCap: 0 | 30 | 60;
   showFps: boolean;
@@ -95,6 +98,8 @@ export const DEFAULT_SETTINGS: Settings = {
   invertCamY: false,
   vibration: true,
   autoAttack: true,
+  autoSkill: false,
+  oneHanded: 'off',
   quality: 'auto',
   fpsCap: 0,
   showFps: false,

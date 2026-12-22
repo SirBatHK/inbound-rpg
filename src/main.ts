@@ -147,6 +147,7 @@ try {
   addEventListener('resize', layout);
   new ResizeObserver(layout).observe(canvas);
   game.bus.on('frame', () => { if (ui.frame.value % 30 === 0) layout(); });
+  game.bus.on('settings:changed', () => { setTimeout(layout, 24); });
 
   import('./audio/audio.js')
     .then((m) => { m.createAudio(game); bindGameSettings(game); })
