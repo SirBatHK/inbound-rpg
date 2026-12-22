@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { getGame, closePanel, log, toast } from './store';
 import { Tabs, Toggle, Slider, Choice, confirmThen } from './components';
 import { settings, updateSettings } from '../settings/apply';
@@ -76,6 +76,13 @@ export function SettingsScreen(props: SettingsProps) {
   const [tab, setTab] = useState<Tab>('gameplay');
   const set = (patch: Partial<Settings>) => updateSettings(patch);
   const close = () => (props.onClose ? props.onClose() : closePanel('settings'));
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') close();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
   const tabs: [Tab, string][] = [
     ['gameplay', t('遊戲玩法', 'Gameplay')],
     ['access', t('無障礙與顯示', 'Accessibility')],
@@ -89,7 +96,9 @@ export function SettingsScreen(props: SettingsProps) {
       <header>
         <h2>{t('設定', 'Settings')}</h2>
         <div class="head-actions">
-          <button type="button" class="x" aria-label={t('關閉設定', 'Close settings')} onClick={close}>×</button>
+          <button type="button" class="btn settings-close-btn" aria-label={t('關閉設定', 'Close settings')} onClick={close}>
+            {t('✕ 返回', '✕ Back')}
+          </button>
         </div>
       </header>
       <div class="settings-layout">
@@ -152,6 +161,11 @@ export function SettingsScreen(props: SettingsProps) {
           {tab === 'data' && <SaveData store={props.store} account={props.account} />}
         </div>
       </div>
+      <footer class="settings-footer">
+        <button type="button" class="btn primary" onClick={close}>
+          {t('✓ 完成並返回', '✓ Done & Back')}
+        </button>
+      </footer>
     </section>
   );
 }
