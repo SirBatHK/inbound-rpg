@@ -11,6 +11,7 @@ import type { HeroSummary } from '../game/save/store';
 import { HAIRS, TUNICS, type Look } from '../game/content/looks';
 import { ATTR_NAME, DIFFICULTY_NAME, LABELS, lang, t } from '../i18n';
 import { updateSettings } from '../settings/apply';
+import { authPopupFallbackUrl, cloudAuthReady, cloudError, cloudSyncState, cloudUser, signInWithGoogle, signOutGoogle } from '../cloud/firebase';
 
 const DEFAULT_LOOK: Record<ClassId, Look> = {
   swordsman: { tunic: 0, hair: 0 },
@@ -33,6 +34,48 @@ function LangToggle() {
   );
 }
 
+export function AccountBar({ session }: { session: Session }) {
+  lang.value;
+  const user = cloudUser.value;
+  const ready = cloudAuthReady.value;
+  const state = cloudSyncState.value;
+  const fallback = authPopupFallbackUrl.value;
+  const err = cloudError.value;
+  if (!ready) return null;
+  return (
+    <div class="cloud-bar">
+      {user ? (
+        <div class="cloud-signed">
+          <span class="cloud-who">
+            <strong>{user.displayName || user.email?.split('@')[0] || t('冒險者', 'Hero')}</strong>
+            <small class={`cloud-badge s-${state}`}>
+              {state === 'syncing' ? t('☁️ 同步中…', '☁️ Syncing…')
+                : state === 'error' ? t('⚠ 同步異常', '⚠ Sync error')
+                  : t('☁️ 雲端已同步', '☁️ Cloud synced')}
+            </small>
+          </span>
+          <div class="cloud-actions">
+            <button type="button" class="btn small" onClick={() => session.syncCloud()}>{t('立即同步', 'Sync')}</button>
+            <button type="button" class="btn small" onClick={() => signOutGoogle()}>{t('登出', 'Sign out')}</button>
+          </div>
+        </div>
+      ) : (
+        <div class="cloud-guest">
+          <button type="button" class="btn small primary" onClick={() => signInWithGoogle()}>
+            {t('G Google 登入（雲端存檔 ＋ 連線組隊）', 'G Sign in with Google (Cloud Save & Co-op)')}
+          </button>
+          {fallback && (
+            <a class="btn small" href={fallback} target="_blank" rel="noopener noreferrer">
+              {t('在新瀏覽器分頁開啟登入', 'Open in Browser to Sign In')}
+            </a>
+          )}
+          {err && !fallback && <span class="bad small">{t(`登入失敗：${err}`, `Sign-in error: ${err}`)}</span>}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export interface Session {
   heroes(): HeroSummary[];
   play(id: string): void;
@@ -41,6 +84,7 @@ export interface Session {
   endPreview(): void;
   remove(id: string): void;
   quitToTitle(): void;
+  syncCloud(): Promise<void>;
 }
 
 export function Title({ session }: { session: Session }) {
@@ -56,6 +100,7 @@ export function Title({ session }: { session: Session }) {
         <div class="title-top"><LangToggle /></div>
         <h1>{LABELS.gameTitle()}</h1>
         <p class="tag">{LABELS.gameTag()}</p>
+        <AccountBar session={session} />
         <div class="title-actions">
           {last ? <button ref={first} type="button" class="primary" onClick={() => session.play(last.id)}>{LABELS.continueBtn(last.name, last.level, clsName(last.classId))}</button>
             : <button ref={first} type="button" class="primary" onClick={() => (ui.screen.value = 'create')}>{LABELS.beginJourney()}</button>}
@@ -178,7 +223,9 @@ export function PauseMenu({ session }: { session: Session }) {
   return (
     <section class="overlay plate menu" role="dialog" aria-label={LABELS.menu()}>
       <div class="row"><h2>{LABELS.paused()}</h2><LangToggle /></div>
+      <AccountBar session={session} />
       <button ref={first} type="button" class="btn primary" onClick={() => closeAll()}>{LABELS.resume()}</button>
+      <button type="button" class="btn" onClick={() => openPanel('party')}>{t('👥 多人派對房間', '👥 Party Room')}</button>
       <button type="button" class="btn" onClick={() => openPanel('skills')}>{LABELS.skillTree()}</button>
       <button type="button" class="btn" onClick={() => openPanel('character')}>{LABELS.character()}</button>
       <button type="button" class="btn" onClick={() => openPanel('pet')}>{LABELS.pet()}</button>

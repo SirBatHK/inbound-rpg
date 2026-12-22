@@ -1,0 +1,95 @@
+{
+  "entities": {
+    "PlayerAccount": {
+      "title": "Player Account",
+      "description": "Per-user cloud account storing world seed, shared stash, and hero list.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the account owner.",
+          "maxLength": 128
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Display name shown in party rooms.",
+          "maxLength": 64
+        },
+        "seed": {
+          "type": "integer",
+          "description": "Account world seed."
+        },
+        "stashJson": {
+          "type": "string",
+          "description": "Serialized shared stash tabs JSON.",
+          "maxLength": 120000
+        },
+        "heroIds": {
+          "type": "array",
+          "description": "Ordered list of hero IDs owned by this user."
+        },
+        "updatedAt": {
+          "type": "integer",
+          "description": "Last update epoch milliseconds."
+        }
+      },
+      "required": ["ownerId", "displayName", "seed", "stashJson", "heroIds", "updatedAt"]
+    },
+    "HeroSave": {
+      "title": "Hero Save",
+      "description": "Per-hero cloud character save under the owning user's account.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the hero owner.",
+          "maxLength": 128
+        },
+        "heroId": {
+          "type": "string",
+          "description": "Unique hero identifier.",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Hero display name.",
+          "maxLength": 32
+        },
+        "classId": {
+          "type": "string",
+          "description": "Primary class identifier.",
+          "enum": ["swordsman", "elementalist", "cleric", "necromancer"]
+        },
+        "level": {
+          "type": "integer",
+          "description": "Hero level (1-99)."
+        },
+        "played": {
+          "type": "number",
+          "description": "Seconds played."
+        },
+        "payloadJson": {
+          "type": "string",
+          "description": "Serialized Character state JSON.",
+          "maxLength": 150000
+        },
+        "updatedAt": {
+          "type": "integer",
+          "description": "Last update epoch milliseconds."
+        }
+      },
+      "required": ["ownerId", "heroId", "name", "classId", "level", "played", "payloadJson", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/accounts/{userId}": {
+      "schema": "PlayerAccount",
+      "description": "Owner-only cloud account document (seed, shared stash, hero ID list)."
+    },
+    "/accounts/{userId}/heroes/{heroId}": {
+      "schema": "HeroSave",
+      "description": "Owner-only cloud character save document."
+    }
+  }
+}

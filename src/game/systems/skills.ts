@@ -118,6 +118,18 @@ export class Skills {
     const ctx: CastCtx = { skill: s, def, P, aim, more, critBonus };
 
     if (def.targeting !== 'self' || def.behavior === 'nova') p.yaw = yawFromDir(aim.dirX, aim.dirZ);
+    if (g.coop.inRoom) {
+      g.coop.sendFx(def.behavior === 'heal' ? 'heal' : def.behavior === 'buff' ? 'buff' : 'cast', {
+        skillId: def.id, element: def.element, x: aim.x, y: p.y, z: aim.z, radius: P.radius ?? 2.2,
+      });
+      if (def.behavior === 'heal') {
+        const amt = p.maxHp * (P.pct ?? 0.35) * p.build.derived.healing;
+        g.coop.sendPartySupport({ kind: 'heal', amount: amt, x: p.x, z: p.z, radius: 12 });
+      } else if (def.behavior === 'buff' && def.status && (def.id === 'cl_blessing' || def.id === 'sw_battle_cry')) {
+        g.coop.sendPartySupport({ kind: 'buff', status: def.status, dur: P.duration ?? 8, potency: P.potency ?? 0.25, x: p.x, z: p.z, radius: 12 });
+        if (P.healPct) g.coop.sendPartySupport({ kind: 'heal', amount: p.maxHp * P.healPct, x: p.x, z: p.z, radius: 12 });
+      }
+    }
     const basic = def.category === 'basic';
     const speed = p.build.derived.attackSpeed * (basic ? p.build.derived.weapon.speed / 1.2 : 1);
     const dur = (P.castTime ?? 0.4) / Math.max(0.3, speed);

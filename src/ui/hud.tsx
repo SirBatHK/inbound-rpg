@@ -18,6 +18,7 @@ import { petDisplayName } from '../game/systems/pet';
 import { activeAutoSalvageRarities } from '../game/rules/pet';
 import { updateSettings } from '../settings/apply';
 import type { OneHandedMode } from '../settings/settings';
+import { coopState } from '../net/coopClient';
 
 const HOURS: [number, string, string][] = [[5, '黎明', 'Dawn'], [8, '清晨', 'Morning'], [12, '正午', 'Midday'], [17, '午後', 'Afternoon'], [20, '黃昏', 'Dusk'], [24, '深夜', 'Night']];
 const SLOTS: ActionId[] = ['slot1', 'slot2', 'slot3', 'slot4', 'slot5', 'slot6'];
@@ -37,6 +38,7 @@ export function bindingLabel(action: ActionId): string {
 function Status() {
   ui.frame.value;
   lang.value;
+  const coop = coopState.value;
   const g = getGame(), p = g.player, c = p.char, res = p.build.cls.resource;
   const resNm = lang.value === 'zh' ? (res.nameZh ?? res.name) : res.name;
   const xpNeed = xpToNext(c.level);
@@ -54,6 +56,12 @@ function Status() {
   const petLabel = petCfg?.enabled
     ? `🐾 ${petDisplayName(petCfg.kind, petCfg.name)}${salvageRarities.length ? t(` · 分解:${salvageRarities.map(trRarity).join('/')}`, ` · Salvage:${salvageRarities.map(trRarity).join('/')}`) : ''}`
     : t('🐾 寵物休眠', '🐾 Pet off');
+  const inParty = coop.status === 'connected' && !!coop.code;
+  const partyLabel = inParty
+    ? `👥 ${coop.code} (${coop.players.length}/${coop.maxPlayers})`
+    : coop.pendingInvite
+      ? t(`👥 加入邀請 ${coop.pendingInvite}`, `👥 Join ${coop.pendingInvite}`)
+      : t('👥 派對', '👥 Party');
   const autoOn = g.settings.autoSkill;
   const oneHand = g.settings.oneHanded;
   const oneHandLabel = oneHand === 'right'
@@ -93,6 +101,9 @@ function Status() {
         </div>
         <div class="bar xp" title={xpTitle} role="meter" aria-label={t('經驗值', 'Experience')} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(xpFrac * 100)}><i style={{ transform: pct(xpFrac) }} /></div>
         <div class="status-pills">
+          <button type="button" class={`pill party-pill ${inParty ? 'on' : ''} ${coop.pendingInvite && !inParty ? 'invite' : ''}`} title={t('開啟多人派對房間', 'Open Co-op Party Room')} onClick={() => togglePanel('party')}>
+            {partyLabel}
+          </button>
           <button type="button" class={`pill auto-pill ${autoOn ? 'on' : ''}`} aria-pressed={autoOn} title={t('切換自動施放技能', 'Toggle Auto-Skill combat')} onClick={toggleAuto}>
             {autoOn ? t('⚡ 自動技 ON', '⚡ Auto ON') : t('⚡ 自動技', '⚡ Auto')}
           </button>

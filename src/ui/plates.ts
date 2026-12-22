@@ -129,6 +129,7 @@ export class Plates {
       const dist = Math.hypot(e.x - p.x, e.z - p.z);
       let show = false;
       if (e.kind === 'npc') show = dist < 30;
+      else if (e.kind === 'remote') show = dist < 48;
       else if (e.kind === 'monster') show = this.wantsSlip(e, dist, p);
       else if (e.kind === 'drop') {
         const r = e.rarity ? RARITY_RANK[e.rarity] : -1;
@@ -138,7 +139,7 @@ export class Plates {
       const s = cam.project(e.x, e.y + e.height + 0.25 + e.lift, e.z);
       if (!s || s.x < -0.1 || s.x > 1.1 || s.y < -0.1 || s.y > 1.1) continue;
       const m = e as Monster;
-      const rank = e === p.target ? 0 : e.marked ? 0.5 : e.hover ? 1 : e.kind === 'monster' && m.boss ? 1.5 : e.kind === 'npc' ? 2 + dist * 0.01 : e.kind === 'drop' ? 200 + dist - (e.rarity ? RARITY_RANK[e.rarity] * 20 : 0) : (m.elite ? 5 : 10) + dist;
+      const rank = e === p.target ? 0 : e.marked ? 0.5 : e.hover ? 1 : e.kind === 'remote' ? 1.2 + dist * 0.01 : e.kind === 'monster' && m.boss ? 1.5 : e.kind === 'npc' ? 2 + dist * 0.01 : e.kind === 'drop' ? 200 + dist - (e.rarity ? RARITY_RANK[e.rarity] * 20 : 0) : (m.elite ? 5 : 10) + dist;
       want.push({ e, x: s.x * W, y: s.y * H, rank });
     }
     want.sort((a, b) => a.rank - b.rank);
@@ -155,6 +156,9 @@ export class Plates {
           el.className = 'np' + (m.boss ? ' boss' : m.elite ? ' elite' : '');
           const affixes = m.affixes.map((a) => trEliteAffixName(a, ELITE_AFFIXES[a]?.name)).filter(Boolean).join(' · ');
           el.innerHTML = `${esc(m.name)}<small>Lv ${m.level}</small>${affixes ? `<em>${esc(affixes)}</em>` : ''}<span class="mini"><i></i><b></b></span>`;
+        } else if (e.kind === 'remote') {
+          el.className = 'np ally';
+          el.innerHTML = `${e.isHost ? '👑 ' : ''}${esc(e.name)}<small>Lv ${e.level}</small><span class="mini ally-hp"><i></i></span>`;
         } else if (e.kind === 'npc') {
           const npc = e as Npc;
           el.className = 'np npc';
@@ -184,14 +188,13 @@ export class Plates {
       n.lift = lift;
       placed.push({ l, r, t: it.y - lift - n.h, b: it.y - lift });
       n.el.style.transform = `translate(${it.x.toFixed(1)}px, ${(it.y - n.lift).toFixed(1)}px) translate(-50%, -100%)`;
-      if (n.fill && e.kind === 'monster') {
-        const m = e as Monster;
-        const hp = m.hp + m.barrier * 1000;
+      if (n.fill && (e.kind === 'monster' || e.kind === 'remote')) {
+        const hp = e.hp + e.barrier * 1000;
         if (n.hp !== hp) {
           n.hp = hp;
-          n.fill.style.transform = `scaleX(${Math.max(0, m.hp / m.maxHp).toFixed(3)})`;
+          n.fill.style.transform = `scaleX(${Math.max(0, e.hp / Math.max(1, e.maxHp)).toFixed(3)})`;
           const ward = n.el.querySelector('b') as HTMLElement | null;
-          if (ward) ward.style.transform = `scaleX(${Math.min(1, m.barrier / m.maxHp).toFixed(3)})`;
+          if (ward) ward.style.transform = `scaleX(${Math.min(1, e.barrier / Math.max(1, e.maxHp)).toFixed(3)})`;
         }
       }
     }

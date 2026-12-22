@@ -23,6 +23,10 @@ export class MonsterAI {
     for (let i = 0; i < mons.length; i++) {
       const m = mons[i];
       m.flash = Math.max(0, m.flash - dt * 5);
+      if (m.remoteSynced) {
+        m.grow = Math.min(1, m.grow + dt * 3);
+        continue;
+      }
       if (m.dead) {
         m.deathT += dt;
         m.grow = Math.max(0, 1 - m.deathT * 3.2);

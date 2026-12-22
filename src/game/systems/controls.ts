@@ -199,7 +199,7 @@ export class Controls {
     const o = ray.origin, d = ray.dir;
     let best: AnyEntity | null = null, bt = 1e9;
     for (const e of this.game.entities.list) {
-      if (e.kind === 'player' || e.kind === 'missile' || e.kind === 'pet' || e.kind === 'summon' || e.dead || e.gone) continue;
+      if (e.kind === 'player' || e.kind === 'remote' || e.kind === 'missile' || e.kind === 'pet' || e.kind === 'summon' || e.dead || e.gone) continue;
       const r = Math.max(e.radius * 1.35, e.height * 0.5) * (e.kind === 'drop' ? 1.3 : 1) * fat;
       const cx = e.x - o[0], cy = e.y + e.height * 0.5 + e.lift - o[1], cz = e.z - o[2];
       const b = cx * d[0] + cy * d[1] + cz * d[2];

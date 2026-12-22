@@ -7,6 +7,7 @@ import { levelAt } from '../rules/stats';
 import { Combat } from './combat';
 import { trNpcRole } from '../../i18n';
 import { trMonsterDisplay } from '../../i18n/content';
+import { partyHpMultiplier } from '../../net/protocol';
 
 const NEAR = 26, FAR = 58, DESPAWN = 82;
 const NIGHT_ELDERS = 0.08;
@@ -56,7 +57,7 @@ export class Spawner {
     }
     for (const site of g.world.sites.inRange(p.x, p.z, 400)) if (site.denStocked && Math.hypot(site.x - p.x, site.z - p.z) > 200) site.denStocked = false;
 
-    if (g.monsters.length >= GAME.MAX_MONSTERS || g.paused) return;
+    if (g.coop.isGuestInRoom || g.monsters.length >= GAME.MAX_MONSTERS || g.paused) return;
     const a = g.rng.angle(), r = NEAR + g.rng.next() * (FAR - NEAR);
     const x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r;
     if (!this.clear(x, z)) return;
@@ -89,6 +90,8 @@ export class Spawner {
     const g = this.game, def = MONSTERS[id] ?? MONSTERS.sproutling, rank = o.rank ?? 'normal';
     const affixes = o.affixes ?? [];
     const s = scaleMonster(def, level, rank, g.player.char.difficulty);
+    const hpMul = g.coop.isGuestInRoom ? 1 : partyHpMultiplier(g.coop.partySize);
+    const maxHp = Math.round(s.maxHp * hpMul);
     const aff = Combat.affixNumbers(affixes);
     const variant = g.world.biome(x, z).variant as { prefix: string; pencil: [number, number, number] } | undefined;
     const hide = o.hide ?? (variant ? variant.pencil : def.colors[0]);
@@ -106,9 +109,9 @@ export class Spawner {
       scale: def.scale * size * (0.94 + g.rng.next() * 0.12), grow: 0,
       radius: def.radius * (elite ? 1.4 : 1) * (rank === 'boss' ? 1.25 : 1), height: def.height * size,
       colors: pencils([coat, def.colors[1], def.colors[2]]),
-      name, level, hp: s.maxHp, maxHp: s.maxHp, atk: s.atk, xp: s.xp, armor: s.armor,
+      name, level, hp: maxHp, maxHp, atk: s.atk, xp: s.xp, armor: s.armor,
       dr: 1 - aff.taken + (rank === 'boss' ? 0.1 : 0),
-      statuses: [], barrier: affixes.includes('warded') ? s.maxHp * 0.3 : 0, invuln: 0,
+      statuses: [], barrier: affixes.includes('warded') ? maxHp * 0.3 : 0, invuln: 0,
       def, defId: def.id, rank, elite, affixes, boss: rank === 'boss', resident: o.resident, deathT: 0,
       ai: { state: 'idle', hx: x, hz: z, gx: x, gz: z, going: false, timer: g.rng.next() * 3, cd: 0, target: null, provoked: false, pushX: 0, pushZ: 0, struck: false, stun: 0 },
     };

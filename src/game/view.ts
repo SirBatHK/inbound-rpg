@@ -1,7 +1,7 @@
 import { RENDER, WORLD } from '../config.js';
 import { INSTANCE_FLOATS } from '../gfx/passes/entities.js';
 import type { Game } from './game';
-import type { AnyEntity, Monster, Player } from './types';
+import type { AnyEntity, Monster, Player, RemotePlayer } from './types';
 import { BASE } from './content/items';
 import type { Particle } from './fx';
 
@@ -71,7 +71,7 @@ export class View {
       d[o + 12] = c[0][0] + (t ? (t[0] - c[0][0]) * k : 0); d[o + 13] = c[0][1] + (t ? (t[1] - c[0][1]) * k : 0); d[o + 14] = c[0][2] + (t ? (t[2] - c[0][2]) * k : 0);
       d[o + 15] = e.kind === 'drop' ? 0 : e.move;
       d[o + 16] = c[1][0]; d[o + 17] = c[1][1]; d[o + 18] = c[1][2]; d[o + 19] = e.extra;
-      d[o + 20] = c[2][0]; d[o + 21] = c[2][1]; d[o + 22] = c[2][2]; d[o + 23] = (e.kind === 'player' ? gearFlags(e) : 0) + 8 * (e.face ?? 0);
+      d[o + 20] = c[2][0]; d[o + 21] = c[2][1]; d[o + 22] = c[2][2]; d[o + 23] = (e.kind === 'player' ? gearFlags(e) : e.kind === 'remote' ? remoteGearFlags(e) : 0) + 8 * (e.face ?? 0);
       if (e.kind !== 'drop' && e.kind !== 'missile' && dist < 45) casters.push({ e, dist });
     }
 
@@ -122,6 +122,7 @@ export class View {
     }
     for (const e of g.entities.list) {
       if (e.kind === 'npc') mm.add(e.x, e.z, 1, 2.6);
+      else if (e.kind === 'remote' && !e.dead && e.grow > 0.2) mark(e.x, e.z, 2, 3.8);
       else if (e.kind === 'pet') mm.add(e.x, e.z, 2, 2.3);
       else if (e.kind === 'summon' && !e.dead) mm.add(e.x, e.z, 5, 2.2);
       else if (e.kind === 'monster' && !e.dead) {
@@ -171,6 +172,16 @@ export class View {
 function gearFlags(p: Player): number {
   const main = p.char.equipment.mainhand ? BASE[p.char.equipment.mainhand.base] : null;
   const off = p.char.equipment.offhand ? BASE[p.char.equipment.offhand.base] : null;
+  let f = 0;
+  if (off?.type === 'shield') f += 1;
+  if (main?.hands === 2 && (main.type === 'greatsword' || main.type === 'greataxe')) f += 2;
+  if (main?.type === 'dagger') f += 4;
+  return f;
+}
+
+function remoteGearFlags(e: RemotePlayer): number {
+  const main = e.weaponBase ? BASE[e.weaponBase] : null;
+  const off = e.offhandBase ? BASE[e.offhandBase] : null;
   let f = 0;
   if (off?.type === 'shield') f += 1;
   if (main?.hands === 2 && (main.type === 'greatsword' || main.type === 'greataxe')) f += 2;

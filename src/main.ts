@@ -19,6 +19,10 @@ import { watchTouch } from './ui/touch';
 import { startPadNav } from './ui/padnav';
 import type { Session } from './ui/screens';
 import { FACE } from './game/systems/faces';
+import { effect } from '@preact/signals';
+import { cloudUser } from './cloud/firebase';
+import { deleteCloudHero, pushCloudAccount, pushCloudHero, syncCloudWithLocal } from './cloud/cloudSave';
+import { t } from './i18n';
 
 const canvas = document.getElementById('view') as HTMLCanvasElement;
 
@@ -38,11 +42,60 @@ try {
   const lastId = account.heroes[0];
   const preview = (lastId && store.loadCharacter(lastId)) || newCharacter('swordsman', '旅人', account.seed);
 
+  let heroSyncTimer: ReturnType<typeof setTimeout> | null = null;
+  let accSyncTimer: ReturnType<typeof setTimeout> | null = null;
+  const queueHeroCloudSave = (c: Character) => {
+    if (!cloudUser.value) return;
+    if (heroSyncTimer) clearTimeout(heroSyncTimer);
+    heroSyncTimer = setTimeout(() => {
+      heroSyncTimer = null;
+      pushCloudHero(c, account).catch(() => {});
+    }, 1200);
+  };
+  const queueAccountCloudSave = () => {
+    if (!cloudUser.value) return;
+    if (accSyncTimer) clearTimeout(accSyncTimer);
+    accSyncTimer = setTimeout(() => {
+      accSyncTimer = null;
+      pushCloudAccount(account).catch(() => {});
+    }, 1200);
+  };
+
+  let syncedUid: string | null = null;
+  const runCloudSync = async (silent = false) => {
+    const u = cloudUser.value;
+    if (!u) return;
+    try {
+      const res = await syncCloudWithLocal(store, account);
+      ui.heroes.value++;
+      if (!silent || res.merged > 0 || res.uploaded > 0) {
+        toast(
+          t('雲端存檔已同步', 'Cloud Saves Synced'),
+          res.merged || res.uploaded
+            ? t(`已同步 ${res.merged} 名雲端角色，上傳 ${res.uploaded} 名本地角色`, `Synced ${res.merged} from cloud, uploaded ${res.uploaded} local`)
+            : t('帳號角色與倉庫皆為最新狀態', 'Heroes and stash are up to date'),
+          2.6,
+        );
+      }
+    } catch {
+      toast(t('雲端同步失敗', 'Cloud sync failed'), t('請稍後再試或檢查網路連線', 'Please try again later'), 3);
+    }
+  };
+  effect(() => {
+    const u = cloudUser.value;
+    if (u && u.uid !== syncedUid) {
+      syncedUid = u.uid;
+      void runCloudSync(true);
+    } else if (!u) {
+      syncedUid = null;
+    }
+  });
+
   const game = new Game(canvas, {
     seed: account.seed, touch: DEVICE.touch, settings, char: preview,
-    persist: (c) => store.saveCharacter(c, account),
+    persist: (c) => { store.saveCharacter(c, account); queueHeroCloudSave(c); },
     stash: account.stash,
-    persistAccount: () => store.saveAccount(account),
+    persistAccount: () => { store.saveAccount(account); queueAccountCloudSave(); },
   });
   (window as unknown as { __game: Game }).__game = game;
   initSettings(settings, game);
@@ -79,10 +132,16 @@ try {
       c.difficulty = difficulty;
       c.look = look;
       store.saveCharacter(c, account);
+      queueHeroCloudSave(c);
       ui.heroes.value++;
       enter(c);
     },
-    remove(id) { store.deleteCharacter(id, account); ui.heroes.value++; },
+    remove(id) {
+      store.deleteCharacter(id, account);
+      if (cloudUser.value) deleteCloudHero(id, account).catch(() => {});
+      ui.heroes.value++;
+    },
+    syncCloud: () => runCloudSync(false),
     preview(classId, look) {
       const c = newCharacter(classId, CLASSES[classId].name, account.seed);
       c.look = look;

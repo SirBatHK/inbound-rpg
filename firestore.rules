@@ -1,0 +1,125 @@
+rules_version = '2';
+
+// Assumed Data Model:
+// - Collection /accounts/{userId} (ID: Firebase Auth UID) -> fields:
+//     ownerId: string (required, immutable, == userId, size 1..128)
+//     displayName: string (required, size 1..64)
+//     seed: int (required)
+//     stashJson: string (required, size 0..120000)
+//     heroIds: list (required, size 0..16, unique entries)
+//     updatedAt: int (required, > 0)
+// - Subcollection /accounts/{userId}/heroes/{heroId} (ID: ^[a-zA-Z0-9_-]{1,64}$) -> fields:
+//     ownerId: string (required, immutable, == userId, size 1..128)
+//     heroId: string (required, immutable, == heroId, pattern ^[a-zA-Z0-9_-]{1,64}$)
+//     name: string (required, size 1..32)
+//     classId: string (required, enum ['swordsman', 'elementalist', 'cleric', 'necromancer'])
+//     level: int (required, 1..99)
+//     played: number (required, >= 0)
+//     payloadJson: string (required, size 2..150000)
+//     updatedAt: int (required, > 0)
+//
+// Access Matrix:
+// - /accounts/{userId}:
+//     get, delete: owner only (request.auth.uid == userId)
+//     list: denied (private per-user save data; no cross-user listing)
+//     create: owner only, ownerId == userId, strict schema & size validation
+//     update: owner only, ownerId immutable, strict schema & size validation
+// - /accounts/{userId}/heroes/{heroId}:
+//     get, list, delete: owner only (request.auth.uid == userId)
+//     create: owner only, ownerId == userId, heroId == path heroId, strict schema & size validation
+//     update: owner only, ownerId & heroId immutable, strict schema & size validation
+// - All other paths: denied by default.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function hasRequiredFields(data, fields) {
+      return data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(data, fields) {
+      return data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidAccount(data, userId) {
+      return hasRequiredFields(data, ['ownerId', 'displayName', 'seed', 'stashJson', 'heroIds', 'updatedAt'])
+        && hasOnlyAllowedFields(data, ['ownerId', 'displayName', 'seed', 'stashJson', 'heroIds', 'updatedAt'])
+        && data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId.size() >= 1
+        && data.ownerId.size() <= 128
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 64
+        && data.seed is int
+        && data.stashJson is string
+        && data.stashJson.size() <= 120000
+        && data.heroIds is list
+        && data.heroIds.size() <= 16
+        && data.heroIds.toSet().size() == data.heroIds.size()
+        && data.updatedAt is int
+        && data.updatedAt > 0;
+    }
+
+    function isValidHero(data, userId, heroId) {
+      return hasRequiredFields(data, ['ownerId', 'heroId', 'name', 'classId', 'level', 'played', 'payloadJson', 'updatedAt'])
+        && hasOnlyAllowedFields(data, ['ownerId', 'heroId', 'name', 'classId', 'level', 'played', 'payloadJson', 'updatedAt'])
+        && data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId.size() >= 1
+        && data.ownerId.size() <= 128
+        && data.heroId is string
+        && data.heroId == heroId
+        && data.heroId.matches('^[a-zA-Z0-9_-]{1,64}$')
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 32
+        && data.classId is string
+        && data.classId in ['swordsman', 'elementalist', 'cleric', 'necromancer']
+        && data.level is int
+        && data.level >= 1
+        && data.level <= 99
+        && data.played is number
+        && data.played >= 0
+        && data.payloadJson is string
+        && data.payloadJson.size() >= 2
+        && data.payloadJson.size() <= 150000
+        && data.updatedAt is int
+        && data.updatedAt > 0;
+    }
+
+    match /accounts/{userId} {
+      allow get, delete: if isOwner(userId);
+      allow list: if false;
+      allow create: if isOwner(userId)
+        && isValidAccount(request.resource.data, userId);
+      allow update: if isOwner(userId)
+        && areImmutableFieldsUnchanged(['ownerId'])
+        && isValidAccount(request.resource.data, userId);
+
+      match /heroes/{heroId} {
+        allow get, list, delete: if isOwner(userId);
+        allow create: if isOwner(userId)
+          && isValidHero(request.resource.data, userId, heroId);
+        allow update: if isOwner(userId)
+          && areImmutableFieldsUnchanged(['ownerId', 'heroId'])
+          && isValidHero(request.resource.data, userId, heroId);
+      }
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

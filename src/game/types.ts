@@ -32,7 +32,7 @@ export type StatusId =
   | 'overflow' | 'ambush' | 'poised' | 'mending' | 'warded' | 'hawkeye'
   | 'blessing' | 'elem_blade' | 'frenzy' | 'sanctuary';
 
-export type EntityKind = 'player' | 'monster' | 'npc' | 'drop' | 'missile' | 'summon' | 'pet';
+export type EntityKind = 'player' | 'remote' | 'monster' | 'npc' | 'drop' | 'missile' | 'summon' | 'pet';
 export type SummonKind = 'skeleton' | 'wraith' | 'golem';
 export type PetKind = 'fox' | 'owl' | 'slime';
 
@@ -140,6 +140,25 @@ export interface Monster extends Actor {
   resident?: boolean;
   boss?: boolean;
   calmT?: number;
+  netId?: string;
+  remoteSynced?: boolean;
+}
+
+export interface RemotePlayer extends EntityBase {
+  kind: 'remote';
+  uid: string;
+  classId: ClassId;
+  hp: number;
+  maxHp: number;
+  barrier: number;
+  tx: number;
+  ty: number;
+  tz: number;
+  tyaw: number;
+  isHost: boolean;
+  zone: string;
+  weaponBase?: string;
+  offhandBase?: string;
 }
 
 export interface Summon extends Actor {
@@ -197,5 +216,5 @@ export interface PetEntity extends EntityBase {
 
 export interface Missile extends EntityBase { kind: 'missile' }
 
-export type AnyEntity = Player | Monster | Summon | PetEntity | Npc | Drop | Missile;
+export type AnyEntity = Player | RemotePlayer | Monster | Summon | PetEntity | Npc | Drop | Missile;
 export type Fighter = Player | Monster | Summon;

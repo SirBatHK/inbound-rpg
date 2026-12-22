@@ -174,6 +174,12 @@ export class Combat {
   damage(target: Fighter, amount: number, source: Fighter | null, crit: boolean, element: Element, blocked = false, dot = false): void {
     const g = this.game;
     if (target.dead) return;
+    if (target.kind === 'monster' && target.remoteSynced) {
+      if (!dot) target.flash = 1;
+      g.bus.emit('damage', { target, amount, crit, source, element, blocked, dot });
+      g.coop.sendMobDamage(target, amount, crit, element);
+      return;
+    }
     if (target.kind === 'monster' && target.guard) amount = Math.max(1, Math.round(amount * 0.2));
     if (target.barrier > 0) {
       const soak = Math.min(target.barrier, amount);
@@ -215,6 +221,16 @@ export class Combat {
     }
   }
 
+  applyRemoteDamage(m: Monster, amount: number, crit: boolean, element: Element, statuses?: { id: StatusId; dur: number; potency: number; stacks?: number }[]): void {
+    if (m.dead || amount <= 0) return;
+    this.damage(m, amount, null, crit, element, false, false);
+    if (!m.dead && statuses) {
+      for (const st of statuses) {
+        this.game.status.apply(m, st.id, st.dur, st.potency, st.stacks ?? 1);
+      }
+    }
+  }
+
   healHero(amount: number, quiet = false): void {
     const p = this.game.player;
     if (p.dead || amount <= 0) return;
@@ -248,6 +264,7 @@ export class Combat {
     if (d.resourceOnKill) this.gain(d.resourceOnKill, false);
     if (!m.practice) g.loot.dropFrom(m);
     this.grantXp(gained);
+    if (!m.practice && g.coop.isHost) g.coop.sendMobKill(m, gained);
     g.bounties.onKill(m);
     g.zones.onKill(m);
     if (m.affixes.includes('blazing')) g.hazards.patch(m, 2.2, 3, 0.35, 'fire');

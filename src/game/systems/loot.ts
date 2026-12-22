@@ -38,6 +38,15 @@ export class Loot {
     this.scatter(rollDrops(g.rng, ctx), m.x, m.z);
   }
 
+  dropFromCoords(def: Monster['def'], level: number, rank: Monster['rank'], x: number, z: number): void {
+    const g = this.game, p = g.player;
+    const ctx: DropContext = {
+      rank, level, classId: p.char.classId, magicFind: p.build.derived.magicFind,
+      goldFind: p.build.derived.goldFind, difficulty: p.char.difficulty, night: g.stakes.night(), def,
+    };
+    this.scatter(rollDrops(g.rng, ctx), x, z);
+  }
+
   chest(x: number, z: number, level: number, rank: 'chest' | 'boss' = 'chest'): void {
     const g = this.game, p = g.player;
     this.scatter(rollDrops(g.rng, {
