@@ -65,13 +65,14 @@ export function InventoryPanel() {
   const sell = (i: number) => {
     const it = c.bag[i];
     if (!it) return;
+    const price = Math.round(sellValue(it) * g.vendors.sellMultiplier());
     const go = () => { if (act(g.vendors.sell(i))) setSel(null); };
     if (g.settings.confirmValuable && (it.rarity === 'legendary' || it.rarity === 'unique')) {
       confirmThen(
         t('確定要賣出嗎？', 'Sell this?'),
         t(
-          `「${displayName(it)}」是${trRarity(it.rarity)}裝備，可售得 ${sellValue(it)} 金幣，售出後無法買回。`,
-          `${displayName(it)} is ${trRarity(it.rarity).toLowerCase()}. It fetches ${sellValue(it)} glint and cannot be bought back.`,
+          `「${displayName(it)}」是${trRarity(it.rarity)}裝備，可售得 ${price} 金幣，售出後無法買回。`,
+          `${displayName(it)} is ${trRarity(it.rarity).toLowerCase()}. It fetches ${price} glint and cannot be bought back.`,
         ),
         t('賣出', 'Sell it'),
         go,
@@ -164,7 +165,7 @@ export function InventoryPanel() {
             {sel.where === 'worn' && <button type="button" class="btn" onClick={() => useWorn(sel.slot)}>{t('卸下', 'Take off')}</button>}
             {sel.where === 'worn' && uniqueGrantedSkill(item) && <button type="button" class="btn primary" onClick={() => openPanel('skills')}>★ {t('配置獨特技', 'Unique skill')}</button>}
             {sel.where === 'bag' && stash && <button type="button" class="btn primary" onClick={() => { act(g.vendors.deposit(sel.i, tab)); setSel(null); }}>{t('存入倉庫', 'Put in stash')}</button>}
-            {sel.where === 'bag' && vendor && <button type="button" class="btn" onClick={() => sell(sel.i)}>{t(`賣出 · ${sellValue(item)}`, `Sell · ${sellValue(item)}`)}</button>}
+            {sel.where === 'bag' && vendor && <button type="button" class="btn" onClick={() => sell(sel.i)}>{t(`賣出 · ${Math.round(sellValue(item) * g.vendors.sellMultiplier())}`, `Sell · ${Math.round(sellValue(item) * g.vendors.sellMultiplier())}`)}</button>}
             {sel.where === 'bag' && vendor && vendor.role !== 'alchemist' && <button type="button" class="btn" onClick={() => salvage(sel.i)}>{t('分解', 'Salvage')}</button>}
             {sel.where === 'bag' && <button type="button" class="btn" aria-pressed={!!item.junk} onClick={() => { item.junk = !item.junk; g.bus.emit('inventory:changed'); }}>{item.junk ? t('取消垃圾', 'Not junk') : t('標為垃圾', 'Junk')}</button>}
             {sel.where === 'bag' && <button type="button" class="btn" onClick={() => drop(sel.i)}>{t('丟棄', 'Drop')}</button>}

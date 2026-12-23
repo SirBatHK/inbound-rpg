@@ -271,7 +271,9 @@ function NodeDetail({ node, tree, isSub, onLearn, onRefund, onAssign, left }: {
         <p>{skillText(def, state?.params ?? null)}</p>
         <div class="sheet small">
           {state?.params.cost || def.params.cost ? <div><span>{t('消耗', 'Costs')}</span>{state?.params.cost ?? def.params.cost} {resNm}</div> : null}
+          {(state ? g.skills.goldCostOf(state) : def.params.goldCost) ? <div><span>{t('金幣花費', 'Gold Cost')}</span>💰 {state ? g.skills.goldCostOf(state) : def.params.goldCost}</div> : null}
           {state?.params.generate || def.params.generate ? <div><span>{t('回復', 'Generates')}</span>{state?.params.generate ?? def.params.generate} {resNm}</div> : null}
+          {(state?.params.goldGain ?? def.params.goldGain) ? <div><span>{t('獲得金幣', 'Gold Gain')}</span>💰 +{state?.params.goldGain ?? def.params.goldGain}</div> : null}
           {(state?.params.cooldown ?? def.params.cooldown) ? <div><span>{t('冷卻', 'Cooldown')}</span>{(state?.params.cooldown ?? def.params.cooldown).toFixed(1)}s</div> : null}
           {state && state.rank > r ? <div><span>{t('有效等級', 'Rank')}</span>{state.rank} (+{state.rank - r})</div> : null}
         </div>

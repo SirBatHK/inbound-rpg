@@ -59,7 +59,7 @@
         "classId": {
           "type": "string",
           "description": "Primary class identifier.",
-          "enum": ["swordsman", "elementalist", "cleric", "necromancer", "chef"]
+          "enum": ["swordsman", "elementalist", "cleric", "necromancer", "chef", "merchant"]
         },
         "level": {
           "type": "integer",

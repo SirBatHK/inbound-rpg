@@ -52,7 +52,7 @@ function Status() {
   const boon = c.journey.boon;
   const statuses = p.statuses.filter((s) => s.id !== 'warded' || p.barrier > 0);
   const activeSummons = g.summons.activeCount;
-  const showSummons = activeSummons > 0 || c.classId === 'necromancer';
+  const showSummons = activeSummons > 0 || c.classId === 'necromancer' || c.classId === 'merchant';
   const showOrbs = !!p.build.cls.passiveAttack || rankOf(c.tree, 'c_radiant_orbs') > 0;
   const petCfg = c.pet;
   const salvageRarities = petCfg ? activeAutoSalvageRarities(petCfg) : [];
@@ -347,9 +347,13 @@ function Hotbar() {
         const cd = s ? g.skills.cooldown(s.def.id) : { frac: 0, left: 0 };
         const state = !s ? 'locked' : !g.skills.canAfford(s) ? 'dry' : '';
         const sNm = s ? (lang.value === 'zh' ? (s.def.nameZh ?? s.def.name) : s.def.name) : '';
+        const gc = s ? g.skills.goldCostOf(s) : 0;
+        const costParts: string[] = [];
+        if (s?.params.cost) costParts.push(`${s.params.cost} ${resNm}`);
+        if (gc > 0) costParts.push(`💰${gc}`);
         return <Slot cls={`s${g.touch ? i - 1 : i}${s?.granted ? ' unique-slot' : ''}`} icon={s ? skillIcon(s.def.icon, s.def.element) : glyph('star', '#e8e2d4')} keyLabel={bindingLabel(SLOTS[i])}
-          title={s ? `${s.granted ? '★ ' : ''}${sNm}${s.params.cost ? ` (${s.params.cost} ${resNm})` : ''}` : t(`空技能槽 ${i + 1}：按 K 從主／副職技能樹配置`, `Empty slot ${i + 1}: assign from Skill Tree (K)`)}
-          onUse={() => (s ? fire(i) : togglePanel('skills'))} cooldown={cd.frac} cooldownLeft={cd.left} state={state} />;
+          title={s ? `${s.granted ? '★ ' : ''}${sNm}${costParts.length ? ` (${costParts.join(' · ')})` : ''}` : t(`空技能槽 ${i + 1}：按 K 從主／副職技能樹配置`, `Empty slot ${i + 1}: assign from Skill Tree (K)`)}
+          onUse={() => (s ? fire(i) : togglePanel('skills'))} cooldown={cd.frac} cooldownLeft={cd.left} state={state} count={gc > 0 ? gc : undefined} />;
       })}
       <div class="sep" />
       <Slot cls="d0" icon={glyph('flask', '#c63e3a')} keyLabel={bindingLabel('potion')} title={t('喝藥水', 'Drink tonic')} onUse={() => g.playerSystem.drink()} count={c.potions} cooldown={p.potionCd / 1.2} cooldownLeft={p.potionCd} state={c.potions ? '' : 'empty'} />

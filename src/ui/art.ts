@@ -691,6 +691,32 @@ const CLASS_ART: Record<ClassId, (k: Kit) => void> = {
     flame(k, 86, 78, 0.78);
     disc(k, 26, 24, 3.6, EMBER, 0, 1.2);
   },
+  merchant: (k) => {
+    // Merchant brass balance scales on left
+    shape(k, 'M30 82h20l-4 -6H34z', BRASS, 0.2, 1.8);
+    line(k, 'M40 76V26', 3.4, INK);
+    line(k, 'M40 76V26', 1.8, GOLD.base);
+    line(k, 'M20 32L60 28', 3.2, INK);
+    line(k, 'M20 32L60 28', 1.6, GOLD.base);
+    line(k, 'M20 32l-7 18M20 32l7 18M60 28l-7 18M60 28l7 18', 1.2, INK, 0.85);
+    shape(k, 'M11 50q9 9 18 0z', GOLD, 0.14, 1.6);
+    shape(k, 'M51 46q9 9 18 0z', GOLD, 0.14, 1.6);
+    // Plump crimson-and-gold coin pouch on right
+    shape(k, 'M74 34c-12 10-16 38 12 38s24-28 12-38z', RED, 0.22, 2.2);
+    shape(k, 'M76 34c3-6 1-11-3-14h26c-4 3-6 8-3 14z', LEATHER, 0.18, 1.9);
+    line(k, 'M73 35h26', 3.2, GOLD.base);
+    // Gleaming stacks of gold coins spilling in front
+    disc(k, 66, 74, 8.5, GOLD, 0.12, 1.8);
+    disc(k, 66, 74, 4.2, flat('#fff1b8'), 0, 1);
+    disc(k, 82, 78, 9.5, GOLD, 0.12, 1.8);
+    disc(k, 82, 78, 4.6, flat('#fff1b8'), 0, 1);
+    disc(k, 98, 72, 8.0, GOLD, 0.12, 1.8);
+    disc(k, 98, 72, 3.8, flat('#fff1b8'), 0, 1);
+    // Floating sparkle coins
+    disc(k, 28, 18, 4.0, GOLD, 0, 1.3);
+    disc(k, 104, 24, 3.6, GOLD, 0, 1.3);
+    disc(k, 56, 16, 3.0, flat('#fff1b8'), 0, 1.1);
+  },
 };
 
 export function classArt(id: ClassId, w: number): HTMLCanvasElement {

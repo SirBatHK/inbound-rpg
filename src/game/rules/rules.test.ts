@@ -183,7 +183,7 @@ describe('skill tree & cross-class', () => {
   });
 
   it('starts every class with valid starting skills on bar', () => {
-    expect(CLASS_LIST.length).toBe(5);
+    expect(CLASS_LIST.length).toBe(6);
     for (const cls of CLASS_LIST) {
       const c = newCharacter(cls.id, 'Test', 1);
       expect(c.level).toBe(1);
@@ -516,6 +516,51 @@ describe('Iron Chef class, monster ingredients, and cooking buffs', () => {
     });
     expect(drops.some((d) => d.type === 'material' && d.id === 'ing_pork')).toBe(true);
     expect(drops.some((d) => d.type === 'material' && d.id === 'ing_dragon_chili')).toBe(true);
+  });
+});
+
+describe('Gilded Merchant class (gold multipliers, ranged coin attacks, and monster hiring)', () => {
+  it('initializes Merchant with 200 starter gold, 3x innate goldFind, base 4 hire cap, and gold/bribe skills', async () => {
+    const { skillDef } = await import('../content/classes');
+    const { rollDrops } = await import('./loot');
+    const { MONSTERS } = await import('../content/monsters');
+
+    const merc = newCharacter('merchant', '黃金商人', 88);
+    expect(merc.classId).toBe('merchant');
+    expect(merc.gold).toBe(200);
+    expect(merc.bar.slice(0, 3)).toEqual(['me_strike', 'me_coin_toss', 'me_bribe']);
+
+    const baseBuild = compileBuild({ char: merc });
+    expect(baseBuild.derived.goldFind).toBeGreaterThanOrEqual(3);
+    expect(baseBuild.derived.summonCap).toBe(4);
+
+    // Check core skills: basic earns gold, coin volley & bribe spend gold
+    expect(skillDef('me_strike')!.params.goldOnHit).toBeGreaterThan(0);
+    expect(skillDef('me_coin_toss')!.params.goldCost).toBeGreaterThan(0);
+    expect(skillDef('me_coin_toss')!.params.goldCoin).toBe(1);
+    expect(skillDef('me_bribe')!.behavior).toBe('bribe');
+    expect(skillDef('me_bribe')!.params.goldCost).toBeGreaterThan(0);
+    expect(skillDef('me_mercenary_army')!.summonSquad?.length).toBe(4);
+
+    // Passives + Keystones scale goldFind & hire cap substantially
+    merc.tree.me_p_greed = 3; // +180% goldFind
+    merc.tree.me_p_headcount = 3; // +3 hire cap
+    merc.tree.me_k_syndicate = 1; // +2 hire cap
+    const scaledBuild = compileBuild({ char: merc });
+    expect(scaledBuild.derived.goldFind).toBeCloseTo(4.8, 1);
+    expect(scaledBuild.derived.summonCap).toBe(9);
+
+    // Multi-fold gold drops compared to a normal class
+    const normalGold = rollDrops(new Rng(99), {
+      rank: 'elite', level: 10, classId: 'swordsman', magicFind: 1, goldFind: 1, difficulty: 'normal', night: 0, def: MONSTERS.bristlehog,
+    }).find((d) => d.type === 'gold');
+    const mercGold = rollDrops(new Rng(99), {
+      rank: 'elite', level: 10, classId: 'merchant', magicFind: 1.25, goldFind: baseBuild.derived.goldFind, difficulty: 'normal', night: 0, def: MONSTERS.bristlehog,
+    }).find((d) => d.type === 'gold');
+    expect(normalGold && normalGold.type === 'gold' ? normalGold.n : 0).toBeGreaterThan(0);
+    expect(mercGold && mercGold.type === 'gold' ? mercGold.n : 0).toBeGreaterThan(
+      (normalGold && normalGold.type === 'gold' ? normalGold.n : 0) * 2.5,
+    );
   });
 });
 

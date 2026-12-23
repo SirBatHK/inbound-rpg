@@ -5,7 +5,7 @@ import type { ItemInstance } from './rules/items';
 export type Vec3 = [number, number, number];
 export type Pencils = [Vec3, Vec3, Vec3];
 
-export type ClassId = 'swordsman' | 'elementalist' | 'cleric' | 'necromancer' | 'chef';
+export type ClassId = 'swordsman' | 'elementalist' | 'cleric' | 'necromancer' | 'chef' | 'merchant';
 export const ATTRS = ['might', 'grace', 'vigor', 'mind'] as const;
 export type Attr = typeof ATTRS[number];
 export const ELEMENTS = ['physical', 'fire', 'frost', 'storm', 'poison', 'shadow', 'holy'] as const;
@@ -33,7 +33,7 @@ export type StatusId =
   | 'blessing' | 'elem_blade' | 'frenzy' | 'sanctuary';
 
 export type EntityKind = 'player' | 'remote' | 'monster' | 'npc' | 'drop' | 'missile' | 'summon' | 'pet';
-export type SummonKind = 'skeleton' | 'wraith' | 'golem';
+export type SummonKind = 'skeleton' | 'wraith' | 'golem' | 'merc_sprout' | 'merc_puff' | 'merc_hog' | 'merc_wisp' | 'merc_crab' | 'merc_crag';
 export type PetKind = 'fox' | 'owl' | 'slime';
 
 export interface EntityBase {

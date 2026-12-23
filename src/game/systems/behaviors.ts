@@ -145,7 +145,7 @@ export const BEHAVIORS: Record<BehaviorId, Behavior> = {
         if (scatter && (i > 0 || self)) { const a = g.rng.angle(), d = scatter * (0.35 + 0.65 * g.rng.next()); x += Math.cos(a) * d; z += Math.sin(a) * d; }
         const delay = (P.delay ?? 0.5) + (P.stagger ?? 0) * i;
         const y = g.world.surface(x, z);
-        const col = ctx.def.element === 'physical' ? FX_COLORS.WHITE : ELEMENT_COLOR[ctx.def.element];
+        const col = P.goldCoin ? FX_COLORS.GOLD : ctx.def.element === 'physical' ? FX_COLORS.WHITE : ELEMENT_COLOR[ctx.def.element];
         if (P.orbital) {
           g.fx.spawn('sigil', x, y + 0.1, z, { size: r * 1.1, life: delay + 0.25, color: CYBER.CYAN, ground: true });
           g.fx.laser(x, y + 18, z, x, y, z, CYBER.CYAN, P.orbital > 1 ? 0.14 : 0.05, delay, 'laser');
@@ -153,8 +153,8 @@ export const BEHAVIORS: Record<BehaviorId, Behavior> = {
           continue;
         }
         g.fx.spawn('zone', x, y + 0.08, z, { size: r, life: delay, color: col, ground: true, alpha: 0.9 });
-        const fall = ctx.def.element === 'fire' || ctx.def.icon === 'meteor'
-          ? g.fx.spawn('orb', x, y + 9, z, { size: 0.5 + r * 0.18, color: ctx.def.element === 'physical' ? FX_COLORS.DUST : col, hold: true })
+        const fall = P.goldCoin || ctx.def.element === 'fire' || ctx.def.icon === 'meteor'
+          ? g.fx.spawn('orb', x, y + 9, z, { size: 0.5 + r * 0.18, color: P.goldCoin ? FX_COLORS.GOLD : ctx.def.element === 'physical' ? FX_COLORS.DUST : col, hold: true })
           : null;
         sk.blasts.push({ x, z, r, t: 0, delay, ctx, mult: 1, echo: !!P.echo, fall });
       }
@@ -450,11 +450,26 @@ export const BEHAVIORS: Record<BehaviorId, Behavior> = {
   summon: {
     fire(sk, ctx) {
       const g = sk.game;
-      const kind = ctx.def.summonKind ?? 'skeleton';
-      g.summons.spawn(kind, ctx);
+      if (ctx.def.summonSquad?.length) {
+        g.summons.spawnSquad(ctx.def.summonSquad, ctx);
+      } else {
+        const kind = ctx.def.summonKind ?? 'skeleton';
+        g.summons.spawn(kind, ctx);
+      }
       if (ctx.P.frenzyDur) {
         g.status.apply(g.player, 'frenzy', ctx.P.frenzyDur, ctx.P.frenzyPot ?? 0.3);
-        g.summons.empowerAll(FX_COLORS.VIOLET);
+        g.summons.empowerAll(ctx.def.id.startsWith('me_') ? FX_COLORS.GOLD : FX_COLORS.VIOLET);
+      }
+    },
+  },
+
+  bribe: {
+    fire(sk, ctx) {
+      const g = sk.game;
+      g.summons.bribeTarget(ctx.aim.target, ctx);
+      if (ctx.P.frenzyDur) {
+        g.status.apply(g.player, 'frenzy', ctx.P.frenzyDur, ctx.P.frenzyPot ?? 0.25);
+        g.summons.empowerAll(FX_COLORS.GOLD);
       }
     },
   },

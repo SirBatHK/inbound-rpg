@@ -29,11 +29,18 @@ export class Vendors {
 
   private changed(): void { this.game.bus.emit('inventory:changed'); }
 
+  sellMultiplier(): number {
+    const c = this.game.player.char;
+    const base = c.classId === 'merchant' ? 2.5 : 1;
+    const appraise = c.tree.me_p_appraise ?? 0;
+    return base + appraise * 0.5;
+  }
+
   sell(index: number): Outcome {
     const c = this.game.player.char, it = c.bag[index];
     if (!it) return fail(t('該欄位沒有物品。', 'Nothing there.'));
     c.bag[index] = null;
-    const v = sellValue(it);
+    const v = Math.round(sellValue(it) * this.sellMultiplier());
     c.gold += v;
     this.game.bus.emit('trade', { sold: it.base, total: v });
     this.changed();
@@ -42,8 +49,9 @@ export class Vendors {
 
   sellJunk(): number {
     const c = this.game.player.char;
+    const mul = this.sellMultiplier();
     let total = 0;
-    c.bag.forEach((it, i) => { if (it?.junk) { total += sellValue(it); c.bag[i] = null; } });
+    c.bag.forEach((it, i) => { if (it?.junk) { total += Math.round(sellValue(it) * mul); c.bag[i] = null; } });
     if (total) { c.gold += total; this.game.bus.emit('trade', { total }); this.changed(); }
     return total;
   }
@@ -67,10 +75,11 @@ export class Vendors {
 
   sellMaterials(): number {
     const c = this.game.player.char;
+    const mul = this.sellMultiplier();
     let total = 0;
     for (const id of Object.keys(c.materials)) {
       if (['scrap', 'thread', 'inkstone', 'nullink'].includes(id)) continue;
-      total += (MATERIAL[id]?.value ?? 1) * c.materials[id];
+      total += Math.round((MATERIAL[id]?.value ?? 1) * c.materials[id] * mul);
       delete c.materials[id];
     }
     if (total) { c.gold += total; this.game.bus.emit('trade', { total }); this.changed(); }

@@ -83,7 +83,17 @@ export class Skills {
     return { left, frac: total > 0 ? Math.min(1, left / total) : 0 };
   }
 
-  canAfford(s: SkillState): boolean { return (s.params.cost ?? 0) <= this.game.player.resource + 1e-6; }
+  goldCostOf(s: SkillState): number {
+    const raw = s.params.goldCost ?? 0;
+    if (raw <= 0) return 0;
+    const disc = Math.min(0.55, (this.game.player.char.tree.me_p_payroll ?? 0) * 0.15);
+    return Math.max(1, Math.round(raw * (1 - disc)));
+  }
+
+  canAfford(s: SkillState): boolean {
+    const p = this.game.player;
+    return (s.params.cost ?? 0) <= p.resource + 1e-6 && this.goldCostOf(s) <= p.char.gold;
+  }
 
   useSlot(slot: number, opts: { target?: Monster | null; quiet?: boolean } = {}): boolean {
     const g = this.game, p = g.player;
@@ -97,10 +107,28 @@ export class Skills {
     const g = this.game, p = g.player, P = s.params, def = s.def;
     if (p.dead || g.status.stopped(p) || p.dash) return false;
     if ((p.cooldowns[def.id] ?? 0) > 0) return false;
-    if (!this.canAfford(s)) { if (!quiet) this.deny(`Not enough ${p.build.cls.resource.name}.`); return false; }
+    const gc = this.goldCostOf(s);
+    if (gc > p.char.gold) {
+      if (!quiet) this.deny(`金幣不足（需要 ${gc} 金幣） / Not enough Glint (${gc}).`);
+      return false;
+    }
+    if ((P.cost ?? 0) > p.resource + 1e-6) {
+      if (!quiet) this.deny(`Not enough ${p.build.cls.resource.name}.`);
+      return false;
+    }
 
     const aim = this.aim(def, target);
     p.resource -= P.cost ?? 0;
+    if (gc > 0) {
+      p.char.gold = Math.max(0, p.char.gold - gc);
+      g.fx.sparkle(p.x, p.y + 0.9, p.z, FX_COLORS.GOLD, 5);
+    }
+    if (P.goldGain) {
+      const bonus = Math.max(1, Math.round(P.goldGain * Math.max(1, p.build.derived.goldFind * 0.45)));
+      p.char.gold += bonus;
+      g.fx.sparkle(p.x, p.y + 1.0, p.z, FX_COLORS.GOLD, 8);
+      g.bus.emit('log', { text: `💰 +${bonus} 金幣！` });
+    }
     if (P.generate) g.combat.gain(P.generate);
     if (P.cooldown) p.cooldowns[def.id] = P.cooldown;
     p.calm = Math.min(p.calm, 2);
@@ -303,10 +331,11 @@ export class Skills {
 
   launch(ctx: CastCtx, x: number, z: number, dirX: number, dirZ: number, o: { mult?: number; plain?: boolean; y?: number } = {}): Shot {
     const g = this.game, P = ctx.P;
-    const arrow = ctx.def.tags.includes('physical') && ctx.def.tags.includes('ranged');
+    const arrow = ctx.def.tags.includes('physical') && ctx.def.tags.includes('ranged') && !P.goldCoin;
     const y = o.y ?? g.world.surface(x, z) + (arrow ? 1.25 : 0.95);
     const element = ctx.def.element;
     const life = P.life ?? 0.8;
+    const orbColor = P.goldCoin ? FX_COLORS.GOLD : ELEMENT_COLOR[element];
     const s: Shot = {
       x, y, z, vx: dirX * (P.speed ?? 18), vz: dirZ * (P.speed ?? 18), life, radius: P.radius ?? 0.45,
       y0: y, life0: life, arc: arrow ? 0.45 : 0, px: x, py: y, pz: z,
@@ -314,7 +343,7 @@ export class Skills {
       kind: arrow ? 'arrow' : 'orb',
       particle: arrow ? null : P.laser
         ? g.fx.spawn('laser', x, y, z, { size: 0.15, aspect: 6, rot: Math.atan2(dirX, dirZ), axial: true, color: CYBER.CYAN, hold: true })
-        : g.fx.spawn('orb', x, y, z, { size: element === 'storm' ? 0.4 : 0.55, color: ELEMENT_COLOR[element], hold: true }),
+        : g.fx.spawn('orb', x, y, z, { size: P.goldCoin ? 0.42 : element === 'storm' ? 0.4 : 0.55, color: orbColor, hold: true }),
       ent: arrow ? g.entities.add<Missile>({ ...baseEntity('missile', 'arrow'), kind: 'missile', x, y, z, yaw: yawFromDir(dirX, dirZ), radius: 0.12, height: 0.12, colors: [FX_COLORS.RED, FX_COLORS.RED, FX_COLORS.RED] }) : null,
     };
     if (arrow && !o.plain) g.fx.spawn('ring', x, y, z, { size: 0.28, life: 0.14, color: FX_COLORS.WHITE, alpha: 0.8 });
@@ -393,7 +422,7 @@ export class Skills {
       }
       if (s.particle) {
         s.particle.x = s.x; s.particle.y = s.y; s.particle.z = s.z;
-        if (Math.random() < 0.6) g.fx.spawn(s.ctx.P.laser ? 'bit' : 'spark', s.x, s.y, s.z, { size: s.ctx.P.laser ? 0.06 : 0.15, life: 0.25, color: s.ctx.P.laser ? CYBER.CYAN : ELEMENT_COLOR[s.element], vy: 0.8 });
+        if (Math.random() < 0.6) g.fx.spawn(s.ctx.P.laser ? 'bit' : 'spark', s.x, s.y, s.z, { size: s.ctx.P.laser ? 0.06 : 0.15, life: 0.25, color: s.ctx.P.laser ? CYBER.CYAN : s.ctx.P.goldCoin ? FX_COLORS.GOLD : ELEMENT_COLOR[s.element], vy: 0.8 });
         g.fx.light(s.x, s.y, s.z, 5, 0.05);
       }
       if (done) {
@@ -463,9 +492,15 @@ export class Skills {
       if (!plain) g.combat.touch(m, ctx.P);
       return null;
     }
-    return g.combat.heroHit(m, {
+    const res = g.combat.heroHit(m, {
       skill: ctx.skill, base, element: ctx.def.element, tags: ctx.def.tags, critBonus: ctx.critBonus, more: ctx.more,
       fromX: fromX ?? p.x, fromZ: fromZ ?? p.z, params: plain ? undefined : ctx.P,
     });
+    if (!plain && ctx.P.goldOnHit) {
+      const gain = Math.max(1, Math.round(ctx.P.goldOnHit * Math.max(1, p.build.derived.goldFind * 0.45)));
+      p.char.gold += gain;
+      g.fx.sparkle(m.x, m.y + 0.85, m.z, FX_COLORS.GOLD, 3);
+    }
+    return res;
   }
 }

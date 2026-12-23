@@ -135,8 +135,8 @@ export function derive(t: Totals, cls: ClassNumbers, level: number, weapon: Weap
     mainMult: 1 + attrs[cls.primary] * 0.011,
     potionHeal: 0.45 * (1 + A.potionHeal),
     potionCharges: 4 + Math.round(A.potionCharges),
-    goldFind: 1 + A.goldFind,
-    magicFind: 1 + A.magicFind,
+    goldFind: (cls.id === 'merchant' ? 3 : 1) + A.goldFind,
+    magicFind: (cls.id === 'merchant' ? 1.25 : 1) + A.magicFind,
     xpMul: 1 + A.xpPct,
     lifeOnHit: A.lifeOnHit,
     lifeOnKill: A.lifeOnKill,
@@ -145,7 +145,7 @@ export function derive(t: Totals, cls: ClassNumbers, level: number, weapon: Weap
     ccTaken: Math.max(0.2, 1 + A.ccDuration),
     healing: (1 + A.healing) * M.healing,
     barrierGen: 1 + A.barrierGen,
-    summonCap: Math.max(2, (cls.id === 'necromancer' ? 4 : 2) + Math.round(A.summonCap)),
+    summonCap: Math.max(2, (cls.id === 'necromancer' || cls.id === 'merchant' ? 4 : 2) + Math.round(A.summonCap)),
     summonHpMul: Math.max(0.5, (1 + A.summonHp + attrs.vigor * 0.008) * M.summonHp),
   };
 }

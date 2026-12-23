@@ -151,7 +151,7 @@ export function ItemTooltip({ item, compare = true, worn = false }: { item: Item
       {flavor && <p class="itip-flavor">「{flavor}」</p>}
       <div class="itip-foot">
         <span class={can.ok ? 'dim' : 'bad'}>{can.ok ? t(`需要等級 ${requiredLevel(item)}`, `Requires level ${requiredLevel(item)}`) : can.reason}</span>
-        <span class="coin">{sellValue(item)}</span>
+        <span class="coin">{Math.round(sellValue(item) * g.vendors.sellMultiplier())}{g.vendors.sellMultiplier() > 1 ? ` (×${g.vendors.sellMultiplier().toFixed(1)})` : ''}</span>
       </div>
       {item.junk && <div class="bad">{t('已標記為垃圾', 'Marked as junk')}</div>}
       {deltas.length > 0 && <div class="itip-compare">

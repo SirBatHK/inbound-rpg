@@ -173,6 +173,11 @@ export const UNIQUE_ZH: Record<string, { name: string; flavor: string; desc: str
     flavor: '以龍焰炭火千錘百鍊，刀鋒所至香氣四溢、烈火奔騰。',
     desc: '火焰與物理傷害獨立提高 {v}（乘算）且命中點燃敵人。解鎖獨特技能：燼炎爆裂。',
   },
+  midaspouch: {
+    name: '點金錢袋',
+    flavor: '錢袋越沉重，荒野裡的怪物越爭先恐後替主人效勞。',
+    desc: '怪物聘用／召喚上限 +{v}、金幣掉率 +100%，且「撒金連射」額外多射出 2 枚金幣。解鎖獨特技能：星辰殞落陣。',
+  },
 };
 
 export const MATERIAL_ZH: Record<string, { name: string; desc: string }> = {

@@ -3,7 +3,7 @@ import type { Effect, Power } from './effects';
 
 export type BehaviorId =
   | 'melee' | 'projectile' | 'nova' | 'blast' | 'zone' | 'dash' | 'leap'
-  | 'buff' | 'heal' | 'barrier' | 'chain' | 'trap' | 'mark' | 'beam' | 'summon' | 'debuff';
+  | 'buff' | 'heal' | 'barrier' | 'chain' | 'trap' | 'mark' | 'beam' | 'summon' | 'debuff' | 'bribe';
 
 export type SkillParams = Record<string, number>;
 
@@ -24,6 +24,7 @@ export interface SkillDef {
   params: SkillParams;
   status?: StatusId;
   summonKind?: SummonKind;
+  summonSquad?: SummonKind[];
   desc: string;
   descZh?: string;
   enhance: Power & { descZh?: string };

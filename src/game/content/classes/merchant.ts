@@ -1,0 +1,180 @@
+import type { ClassDef } from '../skills';
+import { barrier, gain, heal, onCast, param, selfStatus, stat } from './helpers';
+
+export const MERCHANT: ClassDef = {
+  id: 'merchant',
+  name: 'Gilded Merchant',
+  nameZh: '商人',
+  tagline: 'Multi-fold gold income, coin artillery & hired monster squads',
+  taglineZh: '數倍打錢與賣價・撒金遠攻・重金聘用怪物助戰',
+  about: 'A shrewd adventurer who earns several times more Glint from monsters and vendor sales, flings explosive golden coins at range, and spends wealth to bribe wild beasts or hire elite mercenary monster squads to fight on their behalf.',
+  aboutZh: '精於生財之道的冒險商人。基礎戰鬥簡單俐落，打怪掉錢與賣裝價格皆為常人數倍；既能直接「撒金」發動強大遠距離攻擊，更可重金收買野生怪物或聘請強悍怪物傭兵團為你衝鋒陷陣！',
+  primary: 'mind',
+  resource: { name: 'Commerce', nameZh: '商氣', max: 100, regen: 6, startFull: true, color: '#e5a928' },
+  weapons: ['dagger', 'wand', 'sword', 'mace'],
+  offhands: ['focus', 'shield'],
+  kit: 1,
+  pencils: [[230 / 255, 174 / 255, 42 / 255], [148 / 255, 46 / 255, 58 / 255], [244 / 255, 226 / 255, 166 / 255]],
+  start: ['me_strike', 'me_coin_toss', 'me_bribe'],
+  gear: ['dagger', 'jerkin'],
+
+  skills: [
+    {
+      id: 'me_strike', name: 'Ledger Strike', nameZh: '算盤敲擊', category: 'basic', tags: ['basic', 'melee', 'physical'], element: 'physical', icon: 'slash',
+      behavior: 'melee', anim: 'swing', targeting: 'enemy', range: 1.9,
+      params: { coef: 0.78, generate: 14, castTime: 0.36, reach: 2.0, arc: 0.25, targets: 2, goldOnHit: 6 },
+      desc: 'Basic melee strike for {coef} weapon damage that shakes loose {goldOnHit}+ Glint on hit and generates {generate} Commerce.',
+      descZh: '最基本的近身敲擊，造成 {coef} 物理傷害，每次命中都會震落額外金幣並回復 {generate} 點商氣。',
+      enhance: { desc: 'Doubles Glint gained on hit and generates +6 Commerce.', descZh: '命中震落的金幣加倍，並額外獲得 6 點商氣。', effects: [param('me_strike', 'goldOnHit', 'mul', 2), param('me_strike', 'generate', 'add', 6)] },
+      upgrades: [
+        { name: 'Pickpocket Swing', nameZh: '順手牽羊', desc: 'Hits up to 4 foes and shakes loose even more Glint.', descZh: '可同時擊中最多 4 名敵人，打錢效率大幅提升。', effects: [param('me_strike', 'targets', 'set', 4), param('me_strike', 'goldOnHit', 'add', 5)] },
+        { name: 'Debt Collector', nameZh: '連本帶利', desc: 'Makes struck foes Vulnerable for 4s (+25% damage taken).', descZh: '命中附加 4 秒易傷，讓後續撒金與傭兵傷害更高。', effects: [param('me_strike', 'vuln', 'set', 4)] },
+      ],
+    },
+    {
+      id: 'me_penny_flick', name: 'Copper Flick', nameZh: '銅板彈射', category: 'basic', tags: ['basic', 'ranged', 'projectile', 'physical'], element: 'physical', icon: 'orb',
+      behavior: 'projectile', anim: 'cast', targeting: 'direction', range: 11,
+      params: { coef: 0.72, generate: 12, castTime: 0.34, speed: 22, life: 0.75, radius: 0.45, goldCoin: 1, goldOnHit: 5 },
+      desc: 'Flick a lucky copper coin at range for {coef} damage. Costs no gold and shakes loose Glint on hit!',
+      descZh: '免耗金的基礎遠距彈射，射出幸運銅板造成 {coef} 傷害，命中時反而可賺取金幣與 {generate} 點商氣。',
+      enhance: { desc: 'Fires 2 lucky coins per flick.', descZh: '每次彈射同時飛出 2 枚幸運銅板。', effects: [param('me_penny_flick', 'count', 'set', 2), param('me_penny_flick', 'spread', 'set', 0.14)] },
+      upgrades: [
+        { name: 'Ricochet Mint', nameZh: '連鎖錢幣', desc: 'Coins bounce to 2 nearby enemies for extra gold.', descZh: '銅板命中後彈跳至 2 名附近敵人，連續賺錢。', effects: [param('me_penny_flick', 'chain', 'set', 2)] },
+        { name: 'Piercing Edge', nameZh: '鋒利錢緣', desc: 'Pierces 2 enemies and earns +5 extra Glint per hit.', descZh: '穿透 2 名敵人，且每次命中多賺 5 枚金幣。', effects: [param('me_penny_flick', 'pierce', 'set', 2), param('me_penny_flick', 'goldOnHit', 'add', 5)] },
+      ],
+    },
+    {
+      id: 'me_coin_toss', name: 'Gilded Volley', nameZh: '撒金連射', category: 'core', tags: ['core', 'ranged', 'projectile', 'physical'], element: 'physical', icon: 'fan',
+      behavior: 'projectile', anim: 'cast', targeting: 'direction', range: 12.5,
+      params: { coef: 1.38, cost: 16, goldCost: 12, castTime: 0.34, speed: 24, life: 0.85, radius: 0.55, count: 3, spread: 0.18, pierce: 1, goldCoin: 1, crit: 0.08 },
+      desc: 'Spend {goldCost} Glint to hurl a fan of {count} razor-sharp gold coins at range, dealing {coef} weapon damage each.',
+      descZh: '花費 {goldCost} 金幣向前方撒出 {count} 枚高速金幣遠距貫穿敵人，每枚造成 {coef} 高額物理傷害並附帶高暴擊率！',
+      enhance: { desc: 'Hurls 2 extra gold coins per volley.', descZh: '每次撒金額外多射出 2 枚金幣（共 5 枚扇形彈幕）。', effects: [param('me_coin_toss', 'count', 'add', 2)] },
+      upgrades: [
+        { name: 'Bullion Blast', nameZh: '金錠爆破', desc: 'Gold coins explode in a 2.6m radius for 75% splash damage.', descZh: '金幣命中引爆 2.6 米範圍金光衝擊（75% 濺射傷害）。', effects: [param('me_coin_toss', 'explode', 'set', 2.6), param('me_coin_toss', 'explodeCoef', 'set', 0.75)] },
+        { name: 'Heavy Sovereign', nameZh: '重磅金幣', desc: '+45% damage and knocks enemies back.', descZh: '金幣傷害 +45% 並擊退敵人。', effects: [param('me_coin_toss', 'coef', 'mul', 1.45), param('me_coin_toss', 'knock', 'set', 2.2)] },
+      ],
+    },
+    {
+      id: 'me_bribe', name: 'Bribe Monster', nameZh: '重金收買怪物', category: 'core', tags: ['core', 'summon', 'physical'], element: 'physical', icon: 'pouch',
+      behavior: 'bribe', anim: 'cast', targeting: 'enemy', range: 11,
+      params: { cooldown: 4.5, cost: 14, goldCost: 30, castTime: 0.32, count: 1, duration: 36, coef: 0.86, hpMult: 1.2 },
+      desc: 'Spend {goldCost} Glint to bribe a wild monster onto your side (or hire a local beast) for {duration}s.',
+      descZh: '花費 {goldCost} 金幣直接收買場上的野生怪物倒戈為你作戰（或就地聘用當地怪物），持續 {duration} 秒！',
+      enhance: { desc: 'Recruits 2 monsters per contract and extends duration by 10s.', descZh: '每次收買／聘用可同時雇用 2 隻怪物，合約延長 10 秒。', effects: [param('me_bribe', 'count', 'add', 1), param('me_bribe', 'duration', 'add', 10)] },
+      upgrades: [
+        { name: 'Elite Contract', nameZh: '高薪挖角菁英', desc: 'Can even bribe Elite monsters! Hired monsters deal +35% damage.', descZh: '連「菁英怪物」都能直接重金收買！受雇怪物傷害 +35%。', effects: [param('me_bribe', 'bribeElite', 'set', 1), param('me_bribe', 'coef', 'mul', 1.35)] },
+        { name: 'Signing Bonus', nameZh: '簽約紅包', desc: 'Hired monsters enter Frenzy for 6s (+35% speed & attack rate).', descZh: '簽約後立即進入 6 秒狂熱狀態，攻速移速大增。', effects: [param('me_bribe', 'frenzyDur', 'set', 6), param('me_bribe', 'frenzyPot', 'set', 0.3)] },
+      ],
+    },
+    {
+      id: 'me_gold_shield', name: 'Gilded Aegis', nameZh: '金甲護體', category: 'defensive', tags: ['defensive', 'buff'], element: 'physical', icon: 'shield',
+      behavior: 'barrier', anim: 'cast', targeting: 'self', range: 0,
+      params: { cooldown: 11, goldCost: 20, castTime: 0.25, pct: 0.36, duration: 6 },
+      desc: 'Spend {goldCost} Glint to forge a gleaming barrier worth {pct} max HP for {duration}s.',
+      descZh: '花費 {goldCost} 金幣築起黃金護盾，吸收 {pct} 最大生命傷害，持續 {duration} 秒。',
+      enhance: { desc: 'Barrier +12% and grants Unstoppable for 4s.', descZh: '護盾量 +12% 並附加 4 秒不可阻擋。', effects: [param('me_gold_shield', 'pct', 'add', 0.12), onCast('me_gold_shield', selfStatus('unstoppable', 4))] },
+      upgrades: [
+        { name: 'Coin Scatter', nameZh: '散金震退', desc: 'Blasts surrounding foes for 130% damage on cast.', descZh: '開盾時向外震飛周圍敵人並造成 130% 傷害。', effects: [param('me_gold_shield', 'coef', 'set', 1.3), param('me_gold_shield', 'radius', 'set', 3.6)] },
+        { name: 'Gilded Thorns', nameZh: '金刺反甲', desc: 'Reflects 70% of incoming damage for 6s.', descZh: '6 秒內反彈 70% 所受傷害。', effects: [onCast('me_gold_shield', selfStatus('thorns', 6, 0.7))] },
+      ],
+    },
+    {
+      id: 'me_bonus_pay', name: 'Hazard Bonus', nameZh: '加薪激勵', category: 'defensive', tags: ['defensive', 'summon', 'buff', 'heal'], element: 'holy', icon: 'banner',
+      behavior: 'buff', anim: 'cast', targeting: 'self', range: 0, status: 'frenzy',
+      params: { cooldown: 12, goldCost: 25, castTime: 0.28, duration: 8, potency: 0.35, healPct: 0.32 },
+      desc: 'Spend {goldCost} Glint to pay bonuses: heals you and all hired monsters for {healPct} HP and Frenzies them for {duration}s.',
+      descZh: '花費 {goldCost} 金幣派發戰場花紅！立即治療你與所有受雇怪物 {healPct} 生命，並賦予 {duration} 秒狂熱（攻速移速飆升）。',
+      enhance: { desc: 'Bonus duration +4s and also grants Sacred Blessing (+22% damage).', descZh: '狂熱延長 4 秒，並額外賦予 8 秒全隊攻擊增幅。', effects: [param('me_bonus_pay', 'duration', 'add', 4), onCast('me_bonus_pay', selfStatus('blessing', 8, 0.22))] },
+      upgrades: [
+        { name: 'Overtime Shift', nameZh: '雙倍加班費', desc: 'Heals an extra 20% HP and restores 35 Commerce.', descZh: '額外多補 20% 生命並回復 35 點商氣。', effects: [param('me_bonus_pay', 'healPct', 'add', 0.2), onCast('me_bonus_pay', gain(35))] },
+        { name: 'Armored Escort', nameZh: '防彈津貼', desc: 'Also grants a 22% max HP barrier for 6s.', descZh: '同時獲得 22% 最大生命護盾，持續 6 秒。', effects: [onCast('me_bonus_pay', barrier(0.22, 6))] },
+      ],
+    },
+    {
+      id: 'me_trade_dash', name: 'Caravan Dash', nameZh: '商道急行', category: 'mobility', tags: ['mobility', 'movement', 'physical'], element: 'physical', icon: 'boot',
+      behavior: 'dash', anim: 'lunge', targeting: 'direction', range: 10,
+      params: { cooldown: 6.5, distance: 10, speed: 30, width: 1.5, coef: 0.95, knock: 1.6, invuln: 0.35, goldGain: 18 },
+      desc: 'Dash {distance}m swiftly through foes for {coef} damage while scooping up {goldGain} Glint along the way!',
+      descZh: '沿商道疾衝 {distance} 米，衝撞敵人造成 {coef} 傷害並順手搜刮 {goldGain} 枚金幣（免費賺錢位移技）！',
+      enhance: { desc: 'Cooldown 1.5s shorter and scoops +18 more Glint.', descZh: '冷卻縮短 1.5 秒，且額外多搜刮 18 枚金幣。', effects: [param('me_trade_dash', 'cooldown', 'add', -1.5), param('me_trade_dash', 'goldGain', 'add', 18)] },
+      upgrades: [
+        { name: 'Toll Road', nameZh: '過路收費', desc: 'Each enemy hit drops extra Glint on impact.', descZh: '撞到的每名敵人額外震落大量金幣。', effects: [param('me_trade_dash', 'goldOnHit', 'set', 12)] },
+        { name: 'Swift Retreat', nameZh: '金蟬脫殼', desc: 'Grants +25% Haste for 4s after dashing.', descZh: '衝刺後獲得 4 秒 25% 疾速。', effects: [onCast('me_trade_dash', selfStatus('haste', 4, 0.25))] },
+      ],
+    },
+    {
+      id: 'me_hire_hog', name: 'Hire Vanguard Squad', nameZh: '聘請突擊怪小隊', category: 'mastery', tags: ['mastery', 'summon', 'physical'], element: 'physical', icon: 'hands',
+      behavior: 'summon', anim: 'cast', targeting: 'self', range: 0,
+      summonSquad: ['merc_hog', 'merc_wisp'],
+      params: { cooldown: 8, cost: 16, goldCost: 45, castTime: 0.34, count: 2, duration: 40, coef: 0.9, hpMult: 1.15 },
+      desc: 'Spend {goldCost} Glint to hire a Bristlehog bruiser + Wisp ranged fire-support duo for {duration}s.',
+      descZh: '花費 {goldCost} 金幣直接聘用「剛毛野豬突擊手＋幽光火靈遠程射手」兩人怪獸小隊，持續 {duration} 秒！',
+      enhance: { desc: 'Hires 3 monsters at once (2 Bristlehogs + Wisp) for the same price.', descZh: '同樣價錢升級為 3 隻怪物小隊同時登場！', effects: [param('me_hire_hog', 'count', 'add', 1)] },
+      upgrades: [
+        { name: 'Veteran Mercs', nameZh: '老練傭兵', desc: 'Hired squad deals +35% damage and moves 20% faster.', descZh: '受雇小隊傷害 +35% 且移動速度 +20%。', effects: [param('me_hire_hog', 'coef', 'mul', 1.35), param('me_hire_hog', 'speedMul', 'set', 1.2)] },
+        { name: 'Long Contract', nameZh: '長期包月', desc: 'Contract lasts 20s longer and grants +30% HP.', descZh: '受雇時間延長 20 秒，血量 +30%。', effects: [param('me_hire_hog', 'duration', 'add', 20), param('me_hire_hog', 'hpMult', 'mul', 1.3)] },
+      ],
+    },
+    {
+      id: 'me_hire_crag', name: 'Hire Crag Bodyguard', nameZh: '聘請碎岩保鑣', category: 'mastery', tags: ['mastery', 'summon', 'physical'], element: 'physical', icon: 'golem',
+      behavior: 'summon', anim: 'cast', targeting: 'self', range: 0, summonKind: 'merc_crag',
+      params: { cooldown: 11, cost: 18, goldCost: 60, castTime: 0.36, count: 1, duration: 48, coef: 1.18, hpMult: 1.45, taunt: 1, cleave: 1 },
+      desc: 'Spend {goldCost} Glint to hire a massive Cragling Bodyguard who taunts enemies and slams for {coef} AoE damage.',
+      descZh: '花費 {goldCost} 金幣重金聘請巨型「碎岩保鑣」，自動嘲諷怪物幫你坦傷並揮出 {coef} 範圍重擊，持續 {duration} 秒！',
+      enhance: { desc: 'Bodyguard gains +45% max HP and +30% slam damage.', descZh: '碎岩保鑣最大生命 +45%、重擊傷害 +30%。', effects: [param('me_hire_crag', 'hpMult', 'mul', 1.45), param('me_hire_crag', 'coef', 'mul', 1.3)] },
+      upgrades: [
+        { name: 'Twin Bouncers', nameZh: '雙重保鑣', desc: 'Hires 2 Cragling Bodyguards at once!', descZh: '一次聘請 2 名碎岩保鑣左右護法！', effects: [param('me_hire_crag', 'count', 'set', 2)] },
+        { name: 'VIP Protection', nameZh: '貴賓級護衛', desc: 'Also grants you a 25% HP barrier for 6s.', descZh: '召喚時同步為你提供 25% 最大生命護盾。', effects: [onCast('me_hire_crag', barrier(0.25, 6))] },
+      ],
+    },
+    {
+      id: 'me_gold_rain', name: 'Gilded Meteor Rain', nameZh: '天降橫財雨', category: 'mastery', tags: ['mastery', 'ranged', 'area', 'physical'], element: 'physical', icon: 'meteor',
+      behavior: 'blast', anim: 'cast', targeting: 'ground', range: 13,
+      params: { cooldown: 8.5, cost: 20, goldCost: 50, castTime: 0.4, count: 4, scatter: 3.4, delay: 0.42, stagger: 0.14, radius: 3.0, coef: 1.95, heavy: 1, stun: 1.1, goldCoin: 1 },
+      desc: 'Spend {goldCost} Glint to rain {count} massive golden coin meteors from the sky, crushing foes for {coef} AoE damage and Stunning them.',
+      descZh: '花費 {goldCost} 金幣發動土豪遠程轟炸！從天降下 {count} 顆巨型金幣流星，造成 {coef} 毀滅性範圍傷害並砸暈敵人！',
+      enhance: { desc: 'Drops 2 extra golden meteors and +25% blast radius.', descZh: '額外多降下 2 顆巨型金幣流星，轟炸範圍 +25%。', effects: [param('me_gold_rain', 'count', 'add', 2), param('me_gold_rain', 'radius', 'mul', 1.25)] },
+      upgrades: [
+        { name: 'Golden Aftershock', nameZh: '黃金餘波', desc: 'Each meteor echoes a second blast for 60% damage.', descZh: '每顆金幣流星落地後觸發 60% 傷害二次爆震。', effects: [param('me_gold_rain', 'echo', 'set', 0.6)] },
+        { name: 'Tax Refund', nameZh: '退稅回饋', desc: 'Each enemy crushed refunds Glint on hit!', descZh: '每砸中一名敵人直接退還大量金幣！', effects: [param('me_gold_rain', 'goldOnHit', 'set', 14)] },
+      ],
+    },
+    {
+      id: 'me_mercenary_army', name: 'Gilded Syndicate', nameZh: '黃金怪物傭兵團', category: 'ultimate', tags: ['ultimate', 'summon', 'physical'], element: 'physical', icon: 'burst',
+      behavior: 'summon', anim: 'cast', targeting: 'self', range: 0,
+      summonSquad: ['merc_crag', 'merc_hog', 'merc_wisp', 'merc_crab'],
+      params: { cooldown: 26, goldCost: 90, castTime: 0.42, count: 4, duration: 50, coef: 1.25, hpMult: 1.4, frenzyDur: 10, frenzyPot: 0.35 },
+      desc: 'Spend {goldCost} Glint to summon an elite 4-monster mercenary army (Cragling, Bristlehog, Wisp & Shellsnap) and Frenzy all hires for 10s!',
+      descZh: '商人奧義！花費 {goldCost} 金幣一口氣聘請 4 隻各具專長的精銳怪物傭兵團（碎岩保鑣、剛毛野豬、幽光火靈、鐵甲蟹），並讓全體傭兵狂熱 10 秒！',
+      enhance: { desc: 'Hires 5 elite monsters and restores 30% HP.', descZh: '傭兵團擴編至 5 隻精銳怪物，並回復 30% 生命。', effects: [param('me_mercenary_army', 'count', 'add', 1), onCast('me_mercenary_army', heal(0.3))] },
+      upgrades: [
+        { name: 'Hostile Takeover', nameZh: '惡意收購', desc: 'Mercenary army deals +40% damage and lasts 15s longer.', descZh: '傭兵團攻擊力 +40%，合約時間延長 15 秒。', effects: [param('me_mercenary_army', 'coef', 'mul', 1.4), param('me_mercenary_army', 'duration', 'add', 15)] },
+        { name: 'Flash Sale', nameZh: '限時特價', desc: 'Gold cost halved and cooldown 6s shorter.', descZh: '聘用金幣費用減半，冷卻時間縮短 6 秒。', effects: [param('me_mercenary_army', 'goldCost', 'mul', 0.5), param('me_mercenary_army', 'cooldown', 'add', -6)] },
+      ],
+    },
+  ],
+
+  passives: [
+    { id: 'me_p_greed', name: 'Golden Touch', nameZh: '聚財有道', cluster: 'basic', max: 3, icon: 'gem', desc: '+60% Glint found and +15% Magic Find per rank.', descZh: '每級提高 60% 怪物掉錢倍率與 15% 掉寶率，輕鬆日進斗金！', effects: [stat('goldFind', 0.6), stat('magicFind', 0.15)] },
+    { id: 'me_p_appraise', name: 'Master Appraiser', nameZh: '精明議價', cluster: 'core', max: 3, icon: 'pouch', desc: '+50% extra vendor sell price (up to 4× total!) and +10% ranged damage per rank.', descZh: '每級額外提高 50% 賣裝與賣素材價格（最高達 4 倍！），且遠程傷害 +10%。', effects: [stat('dmgRanged', 0.1), stat('goldFind', 0.25)] },
+    { id: 'me_p_headcount', name: 'Expanded Payroll', nameZh: '擴編傭兵團', cluster: 'mastery', max: 3, icon: 'hands', desc: '+1 maximum hired monster and +12% hired monster damage per rank.', descZh: '每級增加 1 隻怪物聘用上限（最高大幅擴編軍團），受雇怪物傷害 +12%。', effects: [stat('summonCap', 1), stat('dmgSummon', 0.12)] },
+    { id: 'me_p_payroll', name: 'Thrifty Contracts', nameZh: '精打細算', cluster: 'defensive', max: 3, icon: 'shield', desc: 'Gold-spending skills cost 15% less Glint, plus +10% max HP and +8% armor per rank.', descZh: '每級降低 15% 撒金與聘怪的金幣消耗，並提高 10% 最大生命與 8% 護甲。', effects: [stat('lifePct', 0.1), stat('armorPct', 0.08)] },
+    { id: 'me_p_ranged_gold', name: 'Coin Sharpshooter', nameZh: '散財神彈', cluster: 'mobility', max: 3, icon: 'star', desc: '+14% ranged damage, +5% crit chance and +6% move speed per rank.', descZh: '每級提高 14% 遠距撒金傷害、5% 暴擊率與 6% 移動速度。', effects: [stat('dmgRanged', 0.14), stat('critChance', 0.05), stat('moveSpeed', 0.06)] },
+  ],
+
+  keys: [
+    {
+      id: 'me_k_tycoon', name: 'Gilded Tycoon', nameZh: '黃金大亨', icon: 'gem',
+      desc: '+150% Glint found, +35% more ranged coin damage (×), and +10% Crit Chance. Spend mountains of gold to erase enemies from afar!',
+      descZh: '怪物掉錢倍率暴增 +150%，遠距撒金傷害額外乘算 +35%（×）且暴擊率 +10%！用如山金幣砸碎一切敵人。',
+      effects: [stat('goldFind', 1.5), stat('dmgRanged', 0.35, true), stat('critChance', 0.1)],
+    },
+    {
+      id: 'me_k_syndicate', name: 'Monster Syndicate', nameZh: '怪物商會', icon: 'banner',
+      desc: '+2 max hired monsters, +40% more hired monster damage (×), +30% hire HP, and every hired monster strike shakes extra Glint out of enemies!',
+      descZh: '怪物聘用上限 +2，受雇怪物傷害乘算 +40%（×）、生命 +30%，而且每隻受雇怪物攻擊與擊殺時都會幫你額外賺錢！',
+      effects: [stat('summonCap', 2), stat('dmgSummon', 0.4, true), stat('summonHp', 0.3)],
+    },
+  ],
+};

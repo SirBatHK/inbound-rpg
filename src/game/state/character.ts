@@ -133,7 +133,7 @@ export function newCharacter(classId: ClassId, name: string, seed = Date.now()):
     classId,
     created: Date.now(),
     played: 0,
-    level, xp: 0, gold: cls.startLevel ? 99999 : 40,
+    level, xp: 0, gold: cls.startLevel ? 99999 : classId === 'merchant' ? 200 : 40,
     attrs: { might: 0, grace: 0, vigor: 0, mind: 0 },
     tree, bonusPoints: Math.max(0, pointsSpent(tree) - pointsEarned(level, 0)),
     bar,
