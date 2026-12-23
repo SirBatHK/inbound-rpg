@@ -172,7 +172,8 @@ void main() {
     float edge = 1.0 - smoothstep(VIEW_DIST * 0.66, VIEW_DIST * 0.97, length(p.xz - uFocus.xz));
     s.cover *= thin * edge;
     shade *= thin * edge;
-    s.ink *= mix(1.0, 0.55, smoothstep(26.0, 100.0, depth)) * edge;
+    if (s.ink > 0.82) s.ink = edge > 0.15 ? mix(0.84, s.ink, edge) : s.ink * edge;
+    else s.ink *= mix(1.0, 0.55, smoothstep(26.0, 100.0, depth)) * edge;
     grass *= edge;
     id = edge < 0.03 ? -1.0 : id;
   }

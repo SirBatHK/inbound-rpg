@@ -90,7 +90,9 @@ body.titled #ui { opacity: 0; }
 #target { padding: 8px 14px 11px; display: grid; gap: 5px; }
 
 #compass { display: grid; justify-items: center; gap: 6px; pointer-events: none !important; }
-#map-ring { width: 196px; height: 196px; padding: 0; background: rgba(241, 235, 220, 0.14); cursor: pointer; pointer-events: auto !important; border-radius: 50%; border: 3px solid var(--hud-pen); box-shadow: 0 0 0 2.5px rgba(241, 235, 220, 0.72), 0 0 0 5px var(--hud-pen), 2px 4px 0 rgba(52, 29, 12, 0.34); }
+#map-ring { position: relative; overflow: visible; width: 196px; height: 196px; padding: 0; background: rgba(241, 235, 220, 0.14); cursor: pointer; pointer-events: auto !important; border-radius: 50%; border: 3px solid var(--hud-pen); box-shadow: 0 0 0 2.5px rgba(241, 235, 220, 0.72), 0 0 0 5px var(--hud-pen), 2px 4px 0 rgba(52, 29, 12, 0.34); }
+.quest-arc-svg { position: absolute; inset: -9px; width: calc(100% + 18px); height: calc(100% + 18px); pointer-events: none; overflow: visible; filter: drop-shadow(0 1px 3px rgba(90, 12, 8, 0.45)); }
+.quest-dist { padding: 1px 8px 2px; font-size: 13px; font-weight: 700; color: #7a140c; border-color: #b5241b; background: rgba(255, 240, 234, 0.88); white-space: nowrap; }
 #place { padding: 4px 12px 5px; display: flex; flex-wrap: wrap; justify-content: center; gap: 0 8px; align-items: baseline; white-space: nowrap; font-size: 17px; font-weight: 700; max-width: 214px; }
 #place .dim { font-size: 14px; font-weight: 400; }
 

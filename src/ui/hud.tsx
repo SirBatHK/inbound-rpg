@@ -19,6 +19,7 @@ import { activeAutoSalvageRarities } from '../game/rules/pet';
 import { updateSettings } from '../settings/apply';
 import type { OneHandedMode } from '../settings/settings';
 import { coopState } from '../net/coopClient';
+import { resolveQuestCompass } from '../game/rules/questCompass';
 
 const HOURS: [number, string, string][] = [[5, '黎明', 'Dawn'], [8, '清晨', 'Morning'], [12, '正午', 'Midday'], [17, '午後', 'Afternoon'], [20, '黃昏', 'Dusk'], [24, '深夜', 'Night']];
 const SLOTS: ActionId[] = ['slot1', 'slot2', 'slot3', 'slot4', 'slot5', 'slot6'];
@@ -164,9 +165,66 @@ function Compass() {
   }
   const hr = HOURS.find((h) => g.hour < h[0]);
   const clock = z ? (z.cleared ? t('已通關', 'Cleared') : t(`剩餘 ${Math.max(0, z.total - z.killed)} 隻`, `${Math.max(0, z.total - z.killed)} remain`)) : (hr ? t(hr[1], hr[2]) : t('深夜', 'Night'));
+
+  const quest = resolveQuestCompass(g);
+  const R = 52;
+  const C = 2 * Math.PI * R;
+  const arcLen = quest ? quest.arcPct * C : 0;
+  const arcRot = quest ? quest.angleDeg - 90 - (quest.arcPct * 360) / 2 : 0;
+  const tipRad = quest ? (quest.angleDeg * Math.PI) / 180 : 0;
+  const tipX = 50 + R * Math.sin(tipRad);
+  const tipY = 50 - R * Math.cos(tipRad);
+  const distM = quest ? Math.max(1, Math.round(quest.dist)) : 0;
+
   return (
     <section id="compass" aria-label={t('地圖與地點', 'Map and place')}>
-      <button type="button" id="map-ring" title={LABELS.map()} aria-label={`${LABELS.map()}, ${bindingLabel('map')}`} onClick={(e) => { togglePanel('map'); if (e.detail) (e.currentTarget as HTMLElement).blur(); }} />
+      <button
+        type="button"
+        id="map-ring"
+        title={quest ? t(`任務目標距離：${distM}m（點擊開啟世界地圖）`, `Quest target: ${distM}m (Open map)`) : LABELS.map()}
+        aria-label={`${LABELS.map()}, ${bindingLabel('map')}`}
+        onClick={(e) => { togglePanel('map'); if (e.detail) (e.currentTarget as HTMLElement).blur(); }}
+      >
+        {quest && (
+          <svg class="quest-arc-svg" viewBox="-8 -8 116 116" aria-hidden="true">
+            <circle
+              cx="50"
+              cy="50"
+              r={R}
+              fill="none"
+              stroke="#4a1109"
+              stroke-width="9.4"
+              stroke-linecap="round"
+              stroke-dasharray={`${arcLen.toFixed(2)} ${C.toFixed(2)}`}
+              transform={`rotate(${arcRot.toFixed(2)} 50 50)`}
+            />
+            <circle
+              cx="50"
+              cy="50"
+              r={R}
+              fill="none"
+              stroke="#e52d22"
+              stroke-width="6.2"
+              stroke-linecap="round"
+              stroke-dasharray={`${arcLen.toFixed(2)} ${C.toFixed(2)}`}
+              transform={`rotate(${arcRot.toFixed(2)} 50 50)`}
+            />
+            <circle
+              cx={tipX.toFixed(2)}
+              cy={tipY.toFixed(2)}
+              r="3.2"
+              fill="#fff3d6"
+              stroke="#8f140d"
+              stroke-width="1.6"
+            />
+          </svg>
+        )}
+      </button>
+      {quest && (
+        <div class="plate small quest-dist" aria-label={t(`任務距離 ${distM} 公尺`, `Quest distance ${distM}m`)}>
+          {quest.readyToTurnIn ? t(`🎯 回報 ${distM}m`, `🎯 Turn in ${distM}m`) : `🎯 ${distM}m`}
+        </div>
+      )}
       <div id="place" class="plate small"><span id="zone">{place}</span><span id="clock" class="dim">{clock}</span></div>
     </section>
   );

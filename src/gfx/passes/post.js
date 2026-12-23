@@ -152,9 +152,12 @@ void main() {
   vec2 off = vec2(1.9, -1.4) * dpr / uRes;
   float again = smoothstep(0.3, 0.5, texture(uEdge, vUv + wob * 1.7 + off).r) * step(0.74, vnoise(px * 0.011 / dpr + 3.0)) * 0.4;
   float pressure = mix(0.55, 0.95, vnoise(px * 0.028 / dpr + ed.g * 40.0));
-  float marks = smoothstep(0.28, 0.5, texture(uMark, vUv + wob).g);
+  float rawMark = texture(uMark, vUv).g;
+  float boldBound = smoothstep(0.83, 0.92, rawMark);
+  float marks = smoothstep(0.28, 0.5, min(texture(uMark, vUv + wob).g, 0.82));
   vec3 ink = mix(INK_SEPIA, INK_DARK, uNight * 0.7);
   col = inkOn(col, ink, marks * 0.6 * pressure * uFade);
+  col = inkOn(col, INK_DARK, boldBound * 0.96 * uFade);
   col = inkOn(col, ink, max(line, again) * pressure * ed.b * uFade);
 
   vec4 e = texture(uEnt, vUv);

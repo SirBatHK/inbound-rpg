@@ -17,6 +17,17 @@ vec3 blipColor(float kind) {
   return P_SUN;
 }
 
+float mmBlocked(vec2 xz) {
+  float h = textureLod(uHeightTex, (xz + 0.5) / WORLD_TEX, 0.0).r;
+  const float e = 0.6;
+  float hE = textureLod(uHeightTex, (xz + vec2(e, 0.0) + 0.5) / WORLD_TEX, 0.0).r;
+  float hW = textureLod(uHeightTex, (xz - vec2(e, 0.0) + 0.5) / WORLD_TEX, 0.0).r;
+  float hS = textureLod(uHeightTex, (xz + vec2(0.0, e) + 0.5) / WORLD_TEX, 0.0).r;
+  float hN = textureLod(uHeightTex, (xz - vec2(0.0, e) + 0.5) / WORLD_TEX, 0.0).r;
+  float sl = length(vec2(hE - hW, hS - hN)) / (2.0 * e);
+  return max(step(0.95, sl), step(h, SEA - 0.75));
+}
+
 vec3 drawMinimap(vec3 col, vec2 px, vec3 page) {
   if (uMapRect.z < 1.0) return col;
   vec2 d = px - uMapRect.xy;
@@ -34,6 +45,18 @@ vec3 drawMinimap(vec3 col, vec2 px, vec3 page) {
   vec3 m = page;
   if (h < SEA) m = mix(m, mix(P_SKY, P_SLATE, saturate(-h / 4.0)), 0.75 * hatch + 0.12);
   else m = mix(m, ct.rgb, (0.6 * hatch + 0.08) * (1.0 - ct.a * 0.9));
+
+  // Unwalkable terrain tint + bold solid border line around walls & steep slopes
+  float stepW = max(0.85, uMapRect.w * 2.0 * dpr);
+  float bC = mmBlocked(w);
+  float bE = mmBlocked(w + vec2(stepW, 0.0));
+  float bW = mmBlocked(w - vec2(stepW, 0.0));
+  float bS = mmBlocked(w + vec2(0.0, stepW));
+  float bN = mmBlocked(w - vec2(0.0, stepW));
+  if (bC > 0.5 && h >= SEA) m = mix(m, INK_SEPIA, 0.24);
+  float bDiff = max(bC, max(max(bE, bW), max(bS, bN))) - min(bC, min(min(bE, bW), min(bS, bN)));
+  m = mix(m, INK_DARK, bDiff * 0.94);
+
   ivec2 cell = ivec2(floor(w / CELL));
   vec4 pa = texelFetch(uPropTexA, cell & (CELLS - 1), 0);
   if (pa.w > 0.5) {

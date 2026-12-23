@@ -191,6 +191,42 @@ void groundSurf(vec3 p, float t, inout vec3 N, out Surf s, out float canopy) {
     col = mix(col, mix(P_SKY, P_SLATE, 0.2), snow);
     s.cover = mix(s.cover, 0.015 + 0.13 * smoothstep(0.5, 0.15, drift * 0.6 + swatch * 0.6), snow);
   }
+  s.ink = min(s.ink, 0.80);
+
+  // Bold solid ink outline around unwalkable areas (steep slopes, dungeon walls, deep water)
+  const float bs = 0.56;
+  float hCC = hAt(p.xz);
+  float hE = hAt(p.xz + vec2(bs, 0.0));
+  float hW = hAt(p.xz - vec2(bs, 0.0));
+  float hS = hAt(p.xz + vec2(0.0, bs));
+  float hN = hAt(p.xz - vec2(0.0, bs));
+  float hNE = hAt(p.xz + vec2(bs, -bs));
+  float hNW = hAt(p.xz + vec2(-bs, -bs));
+  float hSE = hAt(p.xz + vec2(bs, bs));
+  float hSW = hAt(p.xz + vec2(-bs, bs));
+
+  float slC = length(vec2(hE - hW, hS - hN)) / (2.0 * bs);
+  float slE = length(vec2((hE - hCC) * 2.0, hSE - hNE)) / (2.0 * bs);
+  float slW = length(vec2((hCC - hW) * 2.0, hSW - hNW)) / (2.0 * bs);
+  float slS = length(vec2(hSE - hSW, (hS - hCC) * 2.0)) / (2.0 * bs);
+  float slN = length(vec2(hNE - hNW, (hCC - hN) * 2.0)) / (2.0 * bs);
+
+  float bC = max(smoothstep(0.85, 0.98, slC), 1.0 - smoothstep(SEA - 0.88, SEA - 0.65, hCC));
+  float bE = max(smoothstep(0.85, 0.98, slE), 1.0 - smoothstep(SEA - 0.88, SEA - 0.65, hE));
+  float bW = max(smoothstep(0.85, 0.98, slW), 1.0 - smoothstep(SEA - 0.88, SEA - 0.65, hW));
+  float bS = max(smoothstep(0.85, 0.98, slS), 1.0 - smoothstep(SEA - 0.88, SEA - 0.65, hS));
+  float bN = max(smoothstep(0.85, 0.98, slN), 1.0 - smoothstep(SEA - 0.88, SEA - 0.65, hN));
+
+  float bMax = max(bC, max(max(bE, bW), max(bS, bN)));
+  float bMin = min(bC, min(min(bE, bW), min(bS, bN)));
+  float walkEdge = smoothstep(0.20, 0.52, bMax) * (1.0 - smoothstep(0.42, 0.80, bMin));
+  float edgeVis = walkEdge * smoothstep(110.0, 22.0, t);
+  if (edgeVis > 0.12) {
+    col = mix(col, vec3(0.11, 0.06, 0.03), edgeVis * 0.92);
+    s.cover = mix(s.cover, 1.0, edgeVis * 0.95);
+    s.ink = max(s.ink, 0.84 + 0.16 * edgeVis);
+    gGrass *= 1.0 - edgeVis;
+  }
   s.albedo = col;
 }
 `);

@@ -438,3 +438,37 @@ describe('auto-skill and one-handed settings', () => {
   });
 });
 
+describe('quest compass outer red arc formula', () => {
+  it('computes ArcPercentage = 0.10 + (1 - Clamp((d - Min) / (Max - Min), 0, 1)) * 0.70 accurately', async () => {
+    const { questArcPercentage, minimapAngleDeg, bountyMonsterIds, QUEST_COMPASS_MIN_DIST, QUEST_COMPASS_MAX_DIST } = await import('./questCompass');
+    const minD = QUEST_COMPASS_MIN_DIST;
+    const maxD = QUEST_COMPASS_MAX_DIST;
+    const midD = (minD + maxD) / 2;
+
+    // Distance <= MinDist -> 0.80 (80% of outer circumference)
+    expect(questArcPercentage(0, minD, maxD)).toBeCloseTo(0.80, 6);
+    expect(questArcPercentage(minD, minD, maxD)).toBeCloseTo(0.80, 6);
+
+    // Distance >= MaxDist -> 0.10 (10% of outer circumference)
+    expect(questArcPercentage(maxD, minD, maxD)).toBeCloseTo(0.10, 6);
+    expect(questArcPercentage(maxD + 500, minD, maxD)).toBeCloseTo(0.10, 6);
+
+    // Midpoint -> 0.45 (45%)
+    expect(questArcPercentage(midD, minD, maxD)).toBeCloseTo(0.45, 6);
+
+    // Camera-relative minimap angles: +fwd = 0 deg, +right = +90 deg, -fwd = 180 deg, -right = -90 deg
+    const camR: [number, number, number] = [1, 0, 0];
+    const camF: [number, number, number] = [0, 0, -1];
+    expect(minimapAngleDeg(0, -10, camR, camF)).toBeCloseTo(0, 4);
+    expect(minimapAngleDeg(10, 0, camR, camF)).toBeCloseTo(90, 4);
+    expect(minimapAngleDeg(-10, 0, camR, camF)).toBeCloseTo(-90, 4);
+    expect(Math.abs(minimapAngleDeg(0, 10, camR, camF))).toBeCloseTo(180, 4);
+
+    // Gather & cull monster resolution
+    expect([...bountyMonsterIds('cull', 'puffcap')]).toEqual(['puffcap']);
+    expect([...bountyMonsterIds('gather', undefined, 'sprout_leaf')]).toEqual(['sproutling']);
+    expect([...bountyMonsterIds('gather', undefined, 'crag_shard')]).toEqual(['cragling']);
+  });
+});
+
+
