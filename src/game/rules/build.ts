@@ -7,6 +7,7 @@ import { PASSIVE_RANK_STEP } from '../content/skills';
 import { CLASS_LIST, CLASSES, skillDef } from '../content/classes';
 import { STATUSES } from '../content/statuses';
 import { BOONS } from '../content/boons';
+import { DISH } from '../content/cooking';
 import { buildTree, rankOf } from './tree';
 import { itemEffects, weaponOf } from './items';
 import { Totals, derive, type Derived } from './stats';
@@ -56,6 +57,19 @@ export function gatherEffects(char: Character, statuses: readonly StatusInstance
   }
   const boon = char.journey.boon && BOONS[char.journey.boon.id];
   if (boon) for (const e of boon.effects) out.push([e, 1]);
+  const ironChefMul = rankOf(char.tree, 'ch_k_iron_chef') > 0 ? 1.35 : 1;
+  for (const cb of char.cookedBuffs ?? []) {
+    if (cb.left <= 0) continue;
+    const dish = DISH[cb.id];
+    if (!dish) continue;
+    for (const e of dish.effects) {
+      if (e.kind === 'stat' && ironChefMul > 1) {
+        out.push([{ ...e, value: e.value * ironChefMul }, 1]);
+      } else {
+        out.push([e, 1]);
+      }
+    }
+  }
   for (const s of statuses) {
     const def = STATUSES[s.id];
     if (def?.mods) for (const m of def.mods(s.potency, s.stacks)) out.push([{ kind: 'stat', stat: m.stat, value: m.value, more: m.more }, 1]);

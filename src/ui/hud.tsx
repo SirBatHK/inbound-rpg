@@ -20,6 +20,8 @@ import { updateSettings } from '../settings/apply';
 import type { OneHandedMode } from '../settings/settings';
 import { coopState } from '../net/coopClient';
 import { resolveQuestCompass } from '../game/rules/questCompass';
+import { DISH, DISHES, formatDishDuration } from '../game/content/cooking';
+import { canCookDish } from '../game/rules/cooking';
 
 const HOURS: [number, string, string][] = [[5, '黎明', 'Dawn'], [8, '清晨', 'Morning'], [12, '正午', 'Midday'], [17, '午後', 'Afternoon'], [20, '黃昏', 'Dusk'], [24, '深夜', 'Night']];
 const SLOTS: ActionId[] = ['slot1', 'slot2', 'slot3', 'slot4', 'slot5', 'slot6'];
@@ -63,6 +65,13 @@ function Status() {
     : coop.pendingInvite
       ? t(`👥 加入邀請 ${coop.pendingInvite}`, `👥 Join ${coop.pendingInvite}`)
       : t('👥 派對', '👥 Party');
+  const cookedBuffs = c.cookedBuffs ?? [];
+  const cookableCount = DISHES.filter((d) => canCookDish(c, d.id)).length;
+  const cookLabel = cookedBuffs.length > 0
+    ? t(`🍳 料理 (${cookedBuffs.length})`, `🍳 Cook (${cookedBuffs.length})`)
+    : cookableCount > 0
+      ? t(`🍳 可烹飪·${cookableCount}`, `🍳 Cook·${cookableCount}`)
+      : t('🍳 料理', '🍳 Cook');
   const autoOn = g.settings.autoSkill;
   const oneHand = g.settings.oneHanded;
   const oneHandLabel = oneHand === 'right'
@@ -102,6 +111,9 @@ function Status() {
         </div>
         <div class="bar xp" title={xpTitle} role="meter" aria-label={t('經驗值', 'Experience')} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(xpFrac * 100)}><i style={{ transform: pct(xpFrac) }} /></div>
         <div class="status-pills">
+          <button type="button" class={`pill cook-pill ${cookedBuffs.length > 0 || cookableCount > 0 ? 'on' : ''}`} title={t('開啟隨身料理鍋（用食材製作增益料理）', 'Open Cooking Pot')} onClick={() => togglePanel('cooking')}>
+            {cookLabel}
+          </button>
           <button type="button" class={`pill party-pill ${inParty ? 'on' : ''} ${coop.pendingInvite && !inParty ? 'invite' : ''}`} title={t('開啟多人派對房間', 'Open Co-op Party Room')} onClick={() => togglePanel('party')}>
             {partyLabel}
           </button>
@@ -115,12 +127,22 @@ function Status() {
           {showSummons && <span class="pill summon-pill">{LABELS.summonsActive(activeSummons, p.build.derived.summonCap)}</span>}
           {showOrbs && <span class="pill holy-pill">{LABELS.passiveActive()}</span>}
         </div>
-        {statuses.length > 0 && <ul class="buffs" aria-label={t('身上狀態', 'Effects on you')}>
+        {(statuses.length > 0 || cookedBuffs.length > 0) && <ul class="buffs" aria-label={t('身上狀態', 'Effects on you')}>
+          {cookedBuffs.map((cb) => {
+            const dish = DISH[cb.id];
+            if (!dish) return null;
+            const nm = lang.value === 'zh' ? dish.nameZh : dish.name;
+            const ds = lang.value === 'zh' ? dish.descZh : dish.desc;
+            return <li key={`dish:${cb.id}`} class="dish-buff" title={`${nm}: ${ds}`}>
+              <span class="nm">{dish.icon} {nm} {formatDishDuration(cb.left, lang.value === 'zh')}</span>
+              <span class="t" style={{ transform: pct(cb.left / Math.max(1, cb.dur)) }} />
+            </li>;
+          })}
           {statuses.map((s) => {
             const def = STATUSES[s.id];
             const nm = lang.value === 'zh' ? (def.nameZh ?? def.name) : def.name;
             const ds = lang.value === 'zh' ? (def.descZh ?? def.desc) : def.desc;
-            return <li class={def.kind} title={`${nm}: ${ds}`}>
+            return <li key={s.id} class={def.kind} title={`${nm}: ${ds}`}>
               <span class="nm">{nm}{s.stacks > 1 ? ` ×${s.stacks}` : ''}</span>
               <span class="t" style={{ transform: pct(s.left / s.dur) }} />
             </li>;

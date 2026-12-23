@@ -6,6 +6,7 @@ import { buildTree } from '../rules/tree';
 import { LEVEL_CAP } from '../rules/stats';
 import { Rng } from '../../engine/rng';
 import { grantedSkillsOfEquipment, type ItemInstance } from '../rules/items';
+import { DISH, MAX_ACTIVE_DISHES } from '../content/cooking';
 
 interface V1 {
   seed?: number; hour?: number; x?: number; z?: number; hp?: number; view?: [number, number];
@@ -79,6 +80,13 @@ export function sanitizeCharacter(raw: unknown): Character | null {
     pickupItems: rp?.pickupItems !== undefined ? !!rp.pickupItems : dp.pickupItems,
     autoSalvage,
   };
+  c.cookedBuffs = Array.isArray(r.cookedBuffs)
+    ? r.cookedBuffs
+        .filter((b): b is { id: string; left: number; dur: number } =>
+          !!b && typeof b.id === 'string' && !!DISH[b.id] && Number.isFinite(b.left) && b.left > 0)
+        .slice(0, MAX_ACTIVE_DISHES)
+        .map((b) => ({ id: b.id, left: Math.min(b.left, 7200), dur: Math.max(1, Math.min(Number(b.dur) || b.left, 7200)) }))
+    : [];
   c.attrs = { might: 0, grace: 0, vigor: 0, mind: 0 };
   for (const a of ATTRS) c.attrs[a as Attr] = Math.max(0, Math.round(r.attrs?.[a] ?? 0));
   c.bag = Array.from({ length: BAG_SIZE }, (_, i) => r.bag?.[i] ?? null);

@@ -175,7 +175,7 @@ function gearFlags(p: Player): number {
   let f = 0;
   if (off?.type === 'shield') f += 1;
   if (main?.hands === 2 && (main.type === 'greatsword' || main.type === 'greataxe')) f += 2;
-  if (main?.type === 'dagger') f += 4;
+  if (main?.type === 'dagger' || main?.type === 'cleaver') f += 4;
   return f;
 }
 
@@ -185,6 +185,6 @@ function remoteGearFlags(e: RemotePlayer): number {
   let f = 0;
   if (off?.type === 'shield') f += 1;
   if (main?.hands === 2 && (main.type === 'greatsword' || main.type === 'greataxe')) f += 2;
-  if (main?.type === 'dagger') f += 4;
+  if (main?.type === 'dagger' || main?.type === 'cleaver') f += 4;
   return f;
 }

@@ -18,6 +18,7 @@ const DEFAULT_LOOK: Record<ClassId, Look> = {
   elementalist: { tunic: 1, hair: 1 },
   cleric: { tunic: 3, hair: 3 },
   necromancer: { tunic: 5, hair: 2 },
+  chef: { tunic: 0, hair: 4 },
 };
 
 const clsName = (id: ClassId) => lang.value === 'zh' ? (CLASSES[id].nameZh ?? CLASSES[id].name) : CLASSES[id].name;
@@ -225,6 +226,7 @@ export function PauseMenu({ session }: { session: Session }) {
       <div class="row"><h2>{LABELS.paused()}</h2><LangToggle /></div>
       <AccountBar session={session} />
       <button ref={first} type="button" class="btn primary" onClick={() => closeAll()}>{LABELS.resume()}</button>
+      <button type="button" class="btn" onClick={() => openPanel('cooking')}>{t('🍳 隨身料理鍋', '🍳 Cooking Pot')}</button>
       <button type="button" class="btn" onClick={() => openPanel('party')}>{t('👥 多人派對房間', '👥 Party Room')}</button>
       <button type="button" class="btn" onClick={() => openPanel('skills')}>{LABELS.skillTree()}</button>
       <button type="button" class="btn" onClick={() => openPanel('character')}>{LABELS.character()}</button>

@@ -7,6 +7,7 @@ import { attachStick } from './touch';
 import { TooltipHost, ConfirmHost } from './components';
 import { InventoryPanel, CharacterPanel, PetPanel, VendorPanel, StashPanel, BountyPanel, MapPanel, JournalPanel, ViewPanel } from './panels';
 import { PartyPanel } from './party';
+import { CookingPanel } from './cooking';
 import { SkillTree } from './skilltree';
 import { SettingsScreen } from './settings';
 import { Title, Heroes, Create, PauseMenu, Help, type Session } from './screens';
@@ -42,6 +43,7 @@ export function App({ session, store, account }: { session: Session; store: Save
       <div id="panels">
         {playing && has('character') && <CharacterPanel />}
         {playing && has('pet') && <PetPanel />}
+        {playing && has('cooking') && <CookingPanel />}
         {playing && has('party') && <PartyPanel />}
         {playing && has('journal') && <JournalPanel />}
         {playing && has('vendor') && <VendorPanel />}

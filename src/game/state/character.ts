@@ -4,6 +4,7 @@ import { generateItem, starterItem } from '../rules/items';
 import { buildTree, pointsEarned, pointsSpent } from '../rules/tree';
 import { CLASSES } from '../content/classes';
 import { BASE, slotsFor } from '../content/items';
+import type { ActiveDishBuff } from '../content/cooking';
 import { Rng } from '../../engine/rng';
 
 export const BAG_SIZE = 33;
@@ -89,6 +90,7 @@ export interface Character {
   journey: Journey;
   quests: Record<string, QuestProgress>;
   pet: PetConfig;
+  cookedBuffs: ActiveDishBuff[];
   zone: ZoneRef;
   pos: { x: number; z: number };
   hour: number;
@@ -121,6 +123,9 @@ export function newCharacter(classId: ClassId, name: string, seed = Date.now()):
   }
   const bar: (SkillId | null)[] = new Array(BAR_SIZE).fill(null);
   (cls.bar ?? cls.start).slice(0, BAR_SIZE).forEach((id, i) => (bar[i] = id));
+  const starterMats: Record<string, number> = classId === 'chef'
+    ? { ing_greens: 3, ing_shroom: 2, ing_pork: 2, ing_spice: 2 }
+    : {};
   return {
     version: 2,
     id: rng.uid('c'),
@@ -134,12 +139,13 @@ export function newCharacter(classId: ClassId, name: string, seed = Date.now()):
     bar,
     equipment,
     bag: new Array(BAG_SIZE).fill(null),
-    materials: {},
+    materials: starterMats,
     potions: 4, potionTier: 0,
     difficulty: 'normal',
     journey: newJourney(),
     quests: {},
     pet: defaultPet(),
+    cookedBuffs: [],
     zone: { kind: 'overworld' },
     pos: { x: 3.5, z: 6.5 },
     hour: 9.5,

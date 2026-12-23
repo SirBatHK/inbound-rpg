@@ -377,6 +377,15 @@ const DRAW: Record<string, (k: Kit) => void> = {
   sword: (k) => group(k, rot(38).multiply(move(0, -2)).multiply(BIG), () => sword(k, false)),
   greatsword: (k) => group(k, rot(38).multiply(move(0, -3)).multiply(new DOMMatrix().scale(1, 0.95)), () => sword(k, true)),
   dagger: (k) => group(k, rot(38).multiply(BIG), () => dagger(k)),
+  cleaver: (k) => group(k, rot(34).multiply(BIG), () => {
+    shape(k, 'M36 16h26v42H36z', STEEL, 0.14);
+    line(k, 'M40 20v34', 1.4, SHINE, 0.85);
+    disc(k, 56, 24, 2.8, flat('#f6f0e1'), 0, 1.3);
+    shape(k, 'M44 58h9v24h-9z', WOOD, 0.22);
+    disc(k, 48.5, 65, 1.6, k.trim, 0, 1);
+    disc(k, 48.5, 74, 1.6, k.trim, 0, 1);
+    if (k.rarity !== 'common') gemAt(k, 48.5, 58, 3);
+  }),
   axe: (k) => group(k, rot(32), () => axe(k, false)),
   greataxe: (k) => group(k, rot(32), () => axe(k, true)),
   mace: (k) => group(k, rot(32).multiply(BIG), () => mace(k)),
@@ -664,6 +673,23 @@ const CLASS_ART: Record<ClassId, (k: Kit) => void> = {
     line(k, 'M74 68v-6M80 68v-6M86 68v-6', 1.6, INK, 0.85);
     disc(k, 30, 26, 4, LEAF, 0, 1.2);
     disc(k, 102, 22, 3.5, LEAF, 0, 1.2);
+  },
+  chef: (k) => {
+    // Gleaming wide Chef's Cleaver + puffy white Chef toque + roaring wok flame
+    group(k, move(6, 4).multiply(rot(-24)), () => {
+      shape(k, 'M36 14h26v44H36z', STEEL, 0.14);
+      line(k, 'M40 18v36', 1.4, SHINE, 0.85);
+      disc(k, 56, 22, 2.8, flat('#f6f0e1'), 0, 1.3);
+      shape(k, 'M44 58h9v24h-9z', WOOD, 0.22);
+      disc(k, 48.5, 65, 1.6, GOLD, 0, 1);
+      disc(k, 48.5, 74, 1.6, GOLD, 0, 1);
+    });
+    // White Chef Toque Hat on top-right
+    shape(k, 'M64 44c-6-10-2-22 8-22c4-8 16-8 20 0c10 0 14 12 8 22z', flat('#faf6ec'), 0.14, 1.9);
+    shape(k, 'M66 44h32v10H66z', flat('#f0e8d6'), 0.18, 1.9);
+    shape(k, 'M66 51h32v4H66z', RED, 0.1, 1.4);
+    flame(k, 86, 78, 0.78);
+    disc(k, 26, 24, 3.6, EMBER, 0, 1.2);
   },
 };
 

@@ -52,6 +52,7 @@ export interface GameEvents {
   'inventory:changed': void;
   'equipment:changed': void;
   'pet:changed': void;
+  'cooking:changed': void;
   'tree:changed': void;
   'item:legendary': { item: ItemInstance };
   trade: { sold?: string; total?: number; bought?: string; made?: string; n?: number };

@@ -183,7 +183,7 @@ describe('skill tree & cross-class', () => {
   });
 
   it('starts every class with valid starting skills on bar', () => {
-    expect(CLASS_LIST.length).toBe(4);
+    expect(CLASS_LIST.length).toBe(5);
     for (const cls of CLASS_LIST) {
       const c = newCharacter(cls.id, 'Test', 1);
       expect(c.level).toBe(1);
@@ -470,5 +470,54 @@ describe('quest compass outer red arc formula', () => {
     expect([...bountyMonsterIds('gather', undefined, 'crag_shard')]).toEqual(['cragling']);
   });
 });
+
+describe('Iron Chef class, monster ingredients, and cooking buffs', () => {
+  it('initializes Chef with cleaver weapon, knife+fire starter skills, and starter ingredients', async () => {
+    const { DISH } = await import('../content/cooking');
+    const { canCookDish, cookDish } = await import('./cooking');
+    const { rollDrops } = await import('./loot');
+    const { MONSTERS } = await import('../content/monsters');
+
+    const chef = newCharacter('chef', '阿當大廚', 77);
+    expect(chef.classId).toBe('chef');
+    expect(chef.equipment.mainhand?.base).toBe('cleaver');
+    expect(chef.bar.slice(0, 3)).toEqual(['ch_dice', 'ch_julienne', 'ch_wok_flare']);
+    expect(chef.materials.ing_pork).toBeGreaterThanOrEqual(2);
+    expect(chef.materials.ing_spice).toBeGreaterThanOrEqual(2);
+
+    // Can cook short 45s burst dish (pepper_skewer) immediately and compile stronger stats
+    const baseDerived = compileBuild({ char: chef }).derived;
+    expect(canCookDish(chef, 'pepper_skewer')).toBe(true);
+    const res1 = cookDish(chef, 'pepper_skewer');
+    expect(res1.ok).toBe(true);
+    expect(res1.buff?.dur).toBe(45);
+    const boostedDerived = compileBuild({ char: chef }).derived;
+    expect(boostedDerived.critChance).toBeGreaterThan(baseDerived.critChance);
+
+    // Iron Stomach passive extends dish duration (+25% per rank) and Iron Chef keystone boosts dish stats (+35%)
+    chef.tree.ch_p_gourmet = 2; // +50% duration
+    chef.tree.ch_k_iron_chef = 1;
+    chef.materials.ing_crab = 4;
+    chef.materials.ing_salt = 2;
+    chef.materials.ing_shroom = 4;
+    const res2 = cookDish(chef, 'iron_crab_pot'); // base 30 min -> 45 min
+    expect(res2.ok).toBe(true);
+    expect(res2.buff?.dur).toBe(Math.round(30 * 60 * 1.5));
+
+    // Verify Aura & Ambient Elemental Magic dishes have valid specs
+    expect(DISH.golden_soup.aura?.healPct).toBeGreaterThan(0);
+    expect(DISH.dragon_hotpot.elemMagic?.elements).toEqual(['fire']);
+    expect(DISH.five_elem_feast.elemMagic?.elements).toEqual(['fire', 'frost', 'storm']);
+    expect(DISH.five_elem_feast.duration).toBe(35 * 60);
+
+    // Monster boss drops guarantee ingredient + Dragonflame Chili
+    const drops = rollDrops(new Rng(123), {
+      rank: 'boss', level: 10, classId: 'chef', magicFind: 1, goldFind: 1, difficulty: 'normal', night: 0, def: MONSTERS.bristlehog,
+    });
+    expect(drops.some((d) => d.type === 'material' && d.id === 'ing_pork')).toBe(true);
+    expect(drops.some((d) => d.type === 'material' && d.id === 'ing_dragon_chili')).toBe(true);
+  });
+});
+
 
 

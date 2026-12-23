@@ -32,6 +32,7 @@ export const BASES: ItemBase[] = [
   { id: 'shortbow', name: 'Bow', kind: 'weapon', slot: 'weapon', type: 'bow', hands: 2, dmg: [13, 19], speed: 1.1, shape: 5 },
   { id: 'armcannon', name: 'Arm Cannon', kind: 'weapon', slot: 'weapon', type: 'cannon', hands: 2, dmg: [120, 160], speed: 1.5, shape: 5, special: true, implicit: [{ stat: 'critChance', value: 0.15 }, { stat: 'attackSpeed', value: 0.25 }] },
   { id: 'dagger', name: 'Dagger', kind: 'weapon', slot: 'weapon', type: 'dagger', hands: 1, dmg: [8, 12], speed: 1.45, shape: 4, implicit: [{ stat: 'critChance', value: 0.04 }] },
+  { id: 'cleaver', name: 'Chef Cleaver', kind: 'weapon', slot: 'weapon', type: 'cleaver', hands: 1, dmg: [10, 14], speed: 1.38, shape: 4, implicit: [{ stat: 'attackSpeed', value: 0.06 }, { stat: 'critChance', value: 0.03 }] },
   { id: 'shield', name: 'Shield', kind: 'offhand', slot: 'offhand', type: 'shield', armor: 10, shape: 8, implicit: [{ stat: 'block', value: 0.15 }] },
   { id: 'focus', name: 'Focus', kind: 'offhand', slot: 'offhand', type: 'focus', shape: 7, implicit: [{ stat: 'resourceRegen', value: 0.1 }, { stat: 'critChance', value: 0.02 }] },
   { id: 'quiver', name: 'Quiver', kind: 'offhand', slot: 'offhand', type: 'quiver', shape: 6, implicit: [{ stat: 'dmgRanged', value: 0.08 }, { stat: 'attackSpeed', value: 0.03 }] },
@@ -106,8 +107,8 @@ export const AFFIXES: AffixDef[] = [
   affix({ id: 'block', stat: 'block', range: [0.05, 0.1], scale: 'pct', slots: ['offhand'], weight: 3, text: '+{v} chance to block', adj: 'Bracing', classes: ['swordsman', 'cleric'] }),
   affix({ id: 'thorns', stat: 'thorns', range: [4, 8], scale: 'flat', slots: ['chest', 'legs', 'offhand'], weight: 3, text: '+{v} thorns', adj: 'Bramble', whole: true }),
   affix({ id: 'damage', stat: 'damage', range: [0.05, 0.1], scale: 'pct', slots: ['weapon', 'amulet', 'ring'], weight: 6, text: '+{v} damage', adj: 'Fierce' }),
-  affix({ id: 'dmgPhysical', stat: 'dmgPhysical', range: [0.08, 0.15], scale: 'pct', slots: ['weapon', 'amulet', 'gloves', 'ring'], weight: 4, text: '+{v} physical damage', adj: 'Honed', classes: ['swordsman'] }),
-  affix({ id: 'dmgFire', stat: 'dmgFire', range: [0.08, 0.15], scale: 'pct', slots: ['weapon', 'amulet', 'gloves', 'ring'], weight: 4, text: '+{v} fire damage', adj: 'Smouldering', classes: ['elementalist', 'swordsman'] }),
+  affix({ id: 'dmgPhysical', stat: 'dmgPhysical', range: [0.08, 0.15], scale: 'pct', slots: ['weapon', 'amulet', 'gloves', 'ring'], weight: 4, text: '+{v} physical damage', adj: 'Honed', classes: ['swordsman', 'chef'] }),
+  affix({ id: 'dmgFire', stat: 'dmgFire', range: [0.08, 0.15], scale: 'pct', slots: ['weapon', 'amulet', 'gloves', 'ring'], weight: 4, text: '+{v} fire damage', adj: 'Smouldering', classes: ['elementalist', 'swordsman', 'chef'] }),
   affix({ id: 'dmgFrost', stat: 'dmgFrost', range: [0.08, 0.15], scale: 'pct', slots: ['weapon', 'amulet', 'gloves', 'ring'], weight: 4, text: '+{v} frost damage', adj: 'Rimed', classes: ['elementalist', 'swordsman'] }),
   affix({ id: 'dmgStorm', stat: 'dmgStorm', range: [0.08, 0.15], scale: 'pct', slots: ['weapon', 'amulet', 'gloves', 'ring'], weight: 4, text: '+{v} storm damage', adj: 'Crackling', classes: ['elementalist', 'swordsman'] }),
   affix({ id: 'dmgHoly', stat: 'dmgHoly', range: [0.08, 0.15], scale: 'pct', slots: ['weapon', 'amulet', 'gloves', 'ring'], weight: 5, text: '+{v} holy damage', adj: 'Radiant', classes: ['cleric'] }),
@@ -271,6 +272,11 @@ export const UNIQUES: UniqueDef[] = [
     flavor: 'Woven from a thread of every country.',
     power: { id: 'u_longwalk', name: '', desc: '+{v} to every skill you know. Unlocks Unique Skill: Prismatic Convergence.', range: [1, 1], format: 'int', slots: GEAR,
       effects: (v) => [{ kind: 'ranks', value: Math.round(v) }, { kind: 'grantSkill', skill: 'u_prism_burst' }] } },
+  { id: 'dragoncleaver', name: 'Dragonflame Cleaver', base: 'cleaver', classes: ['chef'], minIlvl: 8, affixes: ['grace', 'attackSpeed', 'dmgFire'],
+    grantSkill: 'u_cinder_nova',
+    flavor: 'Tempered over dragon-fire embers; every slice sears on contact.',
+    power: { id: 'u_dragoncleaver', name: '', desc: 'Julienne Flurry strikes with blazing heat, increasing Fire & Physical damage by {v} (×) and igniting foes. Unlocks Unique Skill: Cinder Detonation.', range: [0.22, 0.38], format: 'pct', slots: GEAR,
+      effects: (v) => [stat('dmgFire', v, true), stat('dmgPhysical', v * 0.75, true), { kind: 'onHit', status: 'burn', duration: 3.5, potency: 0.45 }, { kind: 'grantSkill', skill: 'u_cinder_nova' }] } },
 ];
 export const UNIQUE: Record<string, UniqueDef> = Object.fromEntries(UNIQUES.map((u) => [u.id, u]));
 
@@ -295,6 +301,13 @@ export const MATERIALS: MaterialDef[] = [
   { id: 'thread', name: 'Gilded Thread', desc: 'Picked out of rare gear. Used to enchant.', value: 6, color: [226, 176, 52] },
   { id: 'inkstone', name: 'Inkstone', desc: 'A drop of the dark, set hard. Left by legendary gear.', value: 20, color: [74, 77, 94] },
   { id: 'nullink', name: 'Nullink Crystal', desc: 'Salvaged from legendary & unique gear. Used at the smith to revoke an unwanted affix line and concentrate remaining stats.', value: 35, color: [164, 108, 224] },
+  { id: 'ing_greens', name: 'Wild Greens', desc: 'Crisp wild greens harvested from sproutlings. Great for speed salads and soups.', value: 4, color: [108, 186, 88] },
+  { id: 'ing_shroom', name: 'Forest Mushroom', desc: 'Aromatic mushrooms from puffcaps. Adds umami depth to ramen and broths.', value: 6, color: [212, 124, 86] },
+  { id: 'ing_pork', name: 'Marbled Boar Meat', desc: 'Prime cut from bristlehogs. Essential for sizzling skewers and steaks.', value: 9, color: [214, 84, 72] },
+  { id: 'ing_crab', name: 'Sea Crab Roe', desc: 'Rich golden crab roe from shellsnaps. Prized for hearty defensive hotpots.', value: 10, color: [236, 168, 56] },
+  { id: 'ing_spice', name: 'Ember Spice', desc: 'Sparkling elemental spice from wisps. Ignites fiery dishes.', value: 12, color: [242, 114, 46] },
+  { id: 'ing_salt', name: 'Crag Rock Salt', desc: 'Mineral-rich salt from craglings. Locks flavor into long-lasting feasts.', value: 14, color: [198, 206, 218] },
+  { id: 'ing_dragon_chili', name: 'Dragonflame Chili', desc: 'Rare fiery pepper from elites & bosses. Unleashes ambient elemental magic in gourmet feasts!', value: 28, color: [228, 44, 34] },
 ];
 export const MATERIAL: Record<string, MaterialDef> = Object.fromEntries(MATERIALS.map((m) => [m.id, m]));
 

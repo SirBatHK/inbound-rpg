@@ -12,6 +12,7 @@ export const BASE_ZH: Record<string, string> = {
   shortbow: '長弓',
   armcannon: '臂砲',
   dagger: '匕首',
+  cleaver: '主廚菜刀',
   shield: '盾牌',
   focus: '法器',
   quiver: '箭袋',
@@ -167,6 +168,11 @@ export const UNIQUE_ZH: Record<string, { name: string; flavor: string; desc: str
     flavor: '由每一片國土的絲線交織而成。',
     desc: '你學會的所有技能等級 +{v}。解鎖獨特技能：萬象共鳴。',
   },
+  dragoncleaver: {
+    name: '龍焰主廚刀',
+    flavor: '以龍焰炭火千錘百鍊，刀鋒所至香氣四溢、烈火奔騰。',
+    desc: '火焰與物理傷害獨立提高 {v}（乘算）且命中點燃敵人。解鎖獨特技能：燼炎爆裂。',
+  },
 };
 
 export const MATERIAL_ZH: Record<string, { name: string; desc: string }> = {
@@ -180,6 +186,13 @@ export const MATERIAL_ZH: Record<string, { name: string; desc: string }> = {
   thread: { name: '鎏金絲線', desc: '從稀有裝備中抽出的絲線，用於裝備附魔重鑄與銘刻詞綴。' },
   inkstone: { name: '墨魂石', desc: '凝結成石的一滴深墨，分解傳說裝備時獲得。' },
   nullink: { name: '洗墨結晶', desc: '分解傳說或獨特裝備提煉出的稀有結晶，可在鐵匠處「抹除（Revoke）」指定詞綴並凝練剩餘屬性。' },
+  ing_greens: { name: '嫩芽鮮蔬', desc: '打敗嫩芽怪獲得的爽脆鮮蔬，適合製作加速沙拉與暖胃高湯。' },
+  ing_shroom: { name: '鮮香野菇', desc: '打敗孢子菇獲得的鮮甜野菇，適合熬煮拉麵與濃湯。' },
+  ing_pork: { name: '霜降野豬肉', desc: '打敗剛毛野豬獲得的上等肉排，適合爆炒肉串與炙烤牛排。' },
+  ing_crab: { name: '海味蟹膏', desc: '打敗鐵甲蟹獲得的金黃蟹膏，製作防禦煲鍋的頂級鮮味。' },
+  ing_spice: { name: '星火香料', desc: '打敗幽光火靈獲得的熾熱辛香料，能激發料理的火焰威力。' },
+  ing_salt: { name: '地脈岩鹽', desc: '打敗碎岩怪獲得的天然岩鹽，能鎖住數十分鐘的長效料理風味。' },
+  ing_dragon_chili: { name: '秘製龍焰椒', desc: '菁英怪、頭目與寶箱掉落的珍稀辣椒，能令料理在身邊不斷湧現元素魔法！' },
 };
 
 export const RARE_FIRST_ZH: Record<string, string> = {

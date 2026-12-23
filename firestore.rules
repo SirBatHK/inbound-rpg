@@ -12,7 +12,7 @@ rules_version = '2';
 //     ownerId: string (required, immutable, == userId, size 1..128)
 //     heroId: string (required, immutable, == heroId, pattern ^[a-zA-Z0-9_-]{1,64}$)
 //     name: string (required, size 1..32)
-//     classId: string (required, enum ['swordsman', 'elementalist', 'cleric', 'necromancer'])
+//     classId: string (required, enum ['swordsman', 'elementalist', 'cleric', 'necromancer', 'chef'])
 //     level: int (required, 1..99)
 //     played: number (required, >= 0)
 //     payloadJson: string (required, size 2..150000)
@@ -86,7 +86,7 @@ service cloud.firestore {
         && data.name.size() >= 1
         && data.name.size() <= 32
         && data.classId is string
-        && data.classId in ['swordsman', 'elementalist', 'cleric', 'necromancer']
+        && data.classId in ['swordsman', 'elementalist', 'cleric', 'necromancer', 'chef']
         && data.level is int
         && data.level >= 1
         && data.level <= 99
