@@ -479,9 +479,21 @@ html[lang="zh-Hant"] h1, html[lang="zh-Hant"] h2, html[lang="zh-Hant"] h3 { font
 .forge-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px; margin: 4px 0; border-radius: 6px; border: 1px solid rgba(98, 60, 30, 0.3); background: rgba(255, 250, 238, 0.55); }
 .forge-affix { flex: 1; min-width: 0; font-size: 0.92em; line-height: 1.3; }
 .forge-btns { display: flex; flex-wrap: wrap; gap: 4px; flex-shrink: 0; }
+.reforge-btn { border-color: #b56d18; color: #703e06; background: rgba(242, 178, 64, 0.2); }
+.reforge-btn:hover:not(:disabled) { background: rgba(242, 178, 64, 0.36); }
 .revoke-btn { border-color: #7a46b2; color: #542585; background: rgba(164, 108, 224, 0.16); }
 .revoke-btn:hover:not(:disabled) { background: rgba(164, 108, 224, 0.3); }
+.forge-upgrade-box { margin: 8px 0 10px; padding: 9px 10px; border-radius: 7px; border: 1.5px solid rgba(176, 104, 30, 0.55); background: rgba(252, 244, 224, 0.72); display: flex; flex-direction: column; gap: 6px; }
+.forge-upgrade-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-weight: 700; }
+.forge-lv-badge { font-size: 0.85em; padding: 1px 7px; border-radius: 10px; background: rgba(214, 134, 36, 0.2); border: 1px solid #b56d18; color: #753e04; }
+.forge-preview { display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 0.88em; color: #3a2310; }
+.forge-preview b { color: #2b7a3d; }
+.forge-cost-chips { display: flex; flex-wrap: wrap; gap: 5px; font-size: 0.84em; }
+.forge-chip { padding: 2px 7px; border-radius: 5px; border: 1px solid rgba(98, 60, 30, 0.35); background: rgba(255, 252, 244, 0.85); }
+.forge-chip.ok { border-color: rgba(43, 122, 61, 0.5); color: #235c30; }
+.forge-chip.short { border-color: rgba(186, 52, 42, 0.55); color: #9c241b; background: rgba(226, 86, 72, 0.12); }
 
+.itip-upgraded { font-size: 0.84em; font-weight: 700; color: #8c4b07; background: rgba(244, 184, 62, 0.2); border-left: 3px solid #c97b16; padding: 3px 7px; margin: 4px 0; border-radius: 3px; }
 .itip-revoked { font-size: 0.84em; font-weight: 700; color: #6732a3; background: rgba(164, 108, 224, 0.14); border-left: 3px solid #7a46b2; padding: 3px 7px; margin: 4px 0; border-radius: 3px; }
 .itip-auto-badge { display: inline-block; font-size: 0.82em; font-weight: 700; color: #9a4708; background: rgba(242, 168, 56, 0.22); border: 1px solid #c97b16; padding: 2px 7px; border-radius: 10px; margin: 4px 0 2px; }
 .itip-unique-skill { margin: 6px 0; padding: 7px 9px; border-radius: 6px; border: 1.5px solid #c88b26; background: rgba(244, 206, 118, 0.18); }

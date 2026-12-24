@@ -337,11 +337,53 @@ export function trBiomeName(id: string, fallback: string): string {
   return lang.value === 'zh' ? (BIOME_ZH[id] ?? fallback) : fallback;
 }
 
+const PLACE_ROOT_ZH: Record<string, string> = {
+  Ald: '奧德', Bram: '荊棘', Cor: '鴉羽', Dun: '灰岩', Eld: '古林', Fen: '澤霧',
+  Gar: '石嶺', Hal: '晨光', Ith: '銀溪', Kel: '清泉', Lor: '蒼原', Mar: '海灣',
+  Nor: '北風', Oak: '橡木', Pen: '峰巒', Quil: '羽筆', Ros: '薔薇', Sel: '靜湖',
+  Tor: '高崖', Ul: '霜谷', Ver: '翠野', Wyn: '微風', Ash: '星灰', Brin: '鹽灣',
+  Cal: '暖陽', Thorn: '棘刺',
+};
+
+const PLACE_END_ZH: Record<string, string> = {
+  wick: '鎮', stead: '莊', mere: '湖', holt: '林', ford: '渡', combe: '谷',
+  garth: '園', low: '丘', den: '巢', by: '村', rest: '歇', hollow: '坳',
+  well: '泉', moor: '原', reach: '灣',
+};
+
+const SITE_EXACT_ZH: Record<string, string> = {
+  Hearthmere: '爐湖鎮',
+  'A cache': '無主寶箱',
+  Cache: '無主寶箱',
+};
+
+function trPlaceBase(en: string): string {
+  if (SITE_EXACT_ZH[en]) return SITE_EXACT_ZH[en];
+  for (const [root, rZh] of Object.entries(PLACE_ROOT_ZH)) {
+    if (!en.startsWith(root)) continue;
+    const rest = en.slice(root.length).toLowerCase();
+    const eZh = PLACE_END_ZH[rest];
+    if (eZh) return `${rZh}${eZh}`;
+  }
+  return en;
+}
+
 export function trSiteName(name: string): string {
-  if (lang.value !== 'zh') return name;
-  if (name === 'Hearthmere') return '爐湖鎮';
-  if (name === 'A cache') return '無主寶箱';
-  return name;
+  if (lang.value !== 'zh' || !name) return name;
+  if (SITE_EXACT_ZH[name]) return SITE_EXACT_ZH[name];
+
+  let m: RegExpMatchArray | null;
+  if ((m = name.match(/^Ruins of (.+)$/))) return `${trPlaceBase(m[1])}遺址`;
+  if ((m = name.match(/^Caves of (.+)$/))) return `${trPlaceBase(m[1])}洞窟`;
+  if ((m = name.match(/^Crypt of (.+)$/))) return `${trPlaceBase(m[1])}古墓`;
+  if ((m = name.match(/^(.+) Hollow$/))) return `${trPlaceBase(m[1])}幽洞`;
+  if ((m = name.match(/^(.+) Shrine$/))) return `${trPlaceBase(m[1])}神殿`;
+  if ((m = name.match(/^(.+) Camp$/))) return `${trPlaceBase(m[1])}營地`;
+  if ((m = name.match(/^(.+) Farm$/))) return `${trPlaceBase(m[1])}農莊`;
+  if ((m = name.match(/^(.+) Stones$/))) return `${trPlaceBase(m[1])}祝福石碑`;
+  if ((m = name.match(/^(.+) Beacon$/))) return `${trPlaceBase(m[1])}瞭望烽火台`;
+
+  return trPlaceBase(name);
 }
 
 export function trTonicName(tier: number, fallback: string): string {

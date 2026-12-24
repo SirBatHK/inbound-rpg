@@ -10,6 +10,7 @@ import { Rng } from '../../engine/rng';
 import { levelAt } from '../rules/stats';
 import { keyName, padName } from '../../engine/bindings';
 import { t } from '../../i18n';
+import { trSiteName } from '../../i18n/content';
 
 interface Interactable { x: number; z: number; r: number; label: string; act: () => void; priority?: number }
 interface DungeonState {
@@ -63,16 +64,16 @@ export class Zones {
         const cleared = !!p.char.journey.dungeons[s.key];
         out.push({
           x: s.door.x, z: s.door.z, r: NEAR,
-          label: t(`進入「${s.name}」${cleared ? '（已通關）' : ''}`, `Enter ${s.name}${cleared ? ' (cleared)' : ''}`),
+          label: t(`進入「${trSiteName(s.name)}」${cleared ? '（已通關）' : ''}`, `Enter ${s.name}${cleared ? ' (cleared)' : ''}`),
           act: () => this.enter(s),
         });
       }
       return out;
     }
     const d = this.d, gen = d.gen;
-    if (gen.entrance) out.push({ x: gen.entrance.x, z: gen.entrance.z, r: NEAR + 0.6, label: t(`離開「${d.ref.name}」`, `Leave ${d.ref.name}`), act: () => this.leaveWithFade() });
+    if (gen.entrance) out.push({ x: gen.entrance.x, z: gen.entrance.z, r: NEAR + 0.6, label: t(`離開「${trSiteName(d.ref.name)}」`, `Leave ${d.ref.name}`), act: () => this.leaveWithFade() });
     if (gen.hoard && !gen.opened.has(gen.hoardKey)) out.push({ x: gen.hoard.x, z: gen.hoard.z, r: NEAR, label: t('開啟地城寶箱', 'Open the hoard'), act: () => this.openHoard() });
-    if (d.cleared) out.push({ x: p.x, z: p.z, r: 1e9, label: t(`離開「${d.ref.name}」`, `Leave ${d.ref.name}`), act: () => this.leaveWithFade(), priority: -1 });
+    if (d.cleared) out.push({ x: p.x, z: p.z, r: 1e9, label: t(`離開「${trSiteName(d.ref.name)}」`, `Leave ${d.ref.name}`), act: () => this.leaveWithFade(), priority: -1 });
     return out;
   }
 

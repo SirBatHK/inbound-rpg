@@ -564,5 +564,100 @@ describe('Gilded Merchant class (gold multipliers, ranged coin attacks, and mons
   });
 });
 
+describe('Chinese region/site localization and Blacksmith Upgrade & Reforge', () => {
+  it('translates all procedural towns, shrines, camps, ruins, farms, dungeons, and landmarks into Chinese', async () => {
+    const { lang } = await import('../../i18n');
+    const { trSiteName, trBiomeName } = await import('../../i18n/content');
+    const prev = lang.value;
+    lang.value = 'zh';
+    try {
+      const samples = [
+        'Hearthmere', 'Aldwick', 'Oakford', 'Ashhollow', 'Bramstead',
+        'Eldmere Shrine', 'Fenholt Camp', 'Ruins of Corcombe', 'Rosgarth Farm',
+        'Caves of Ashhollow', 'Torby Hollow', 'Crypt of Dunlow',
+        'Kelwell Stones', 'Wynreach Beacon', 'A cache', 'Cache',
+      ];
+      for (const s of samples) {
+        const zh = trSiteName(s);
+        expect(zh).not.toBe(s);
+        expect(/[A-Za-z]/.test(zh)).toBe(false);
+      }
+      expect(trSiteName('Hearthmere')).toBe('爐湖鎮');
+      expect(trSiteName('Oakford Shrine')).toBe('橡木渡神殿');
+      expect(trSiteName('Ruins of Thornmoor')).toBe('棘刺原遺址');
+      expect(trSiteName('Crypt of Aldwick')).toBe('奧德鎮古墓');
+      expect(trBiomeName('cinder', 'Cinderfell')).toBe('餘燼荒嶺');
+    } finally {
+      lang.value = prev;
+    }
+  });
+
+  it('upgrades gear (+1..+10) boosting weapon damage, armor, affixes, and item power without raising required level', async () => {
+    const {
+      MAX_ITEM_UPGRADE, armorOf, displayName, effectiveIlvl, itemPower, itemUpgradeCost,
+      itemUpgradeLevel, requiredLevel, upgradeItem, weaponOf,
+    } = await import('./items');
+
+    const sword = generateItem(new Rng(11), { ilvl: 12, rarity: 'rare', base: 'sword', classId: 'swordsman' });
+    const chest = generateItem(new Rng(12), { ilvl: 12, rarity: 'legendary', base: 'jerkin', classId: 'swordsman' });
+    const reqBefore = requiredLevel(sword);
+    const dmg0 = weaponOf(sword)!;
+    const arm0 = armorOf(chest);
+    const pwr0 = itemPower(sword);
+
+    const c1 = itemUpgradeCost(sword)!;
+    expect(c1.glint).toBeGreaterThan(0);
+    expect(c1.materials.scrap).toBeGreaterThan(0);
+    expect(c1.materials.thread).toBeUndefined();
+
+    expect(upgradeItem(sword)).toBe(true);
+    expect(itemUpgradeLevel(sword)).toBe(1);
+    expect(effectiveIlvl(sword)).toBe(14);
+    expect(weaponOf(sword)!.max).toBeGreaterThan(dmg0.max);
+    expect(itemPower(sword)).toBeGreaterThan(pwr0);
+    expect(requiredLevel(sword)).toBe(reqBefore);
+    expect(displayName(sword)).toContain('+1');
+
+    // Upgrade chest to +10 and verify mid/high tier material progression + cap
+    for (let i = 0; i < 3; i++) upgradeItem(chest);
+    const c4 = itemUpgradeCost(chest)!;
+    expect(c4.materials.thread).toBeGreaterThan(0);
+    for (let i = 3; i < 6; i++) upgradeItem(chest);
+    const c7 = itemUpgradeCost(chest)!;
+    expect(c7.materials.inkstone).toBeGreaterThan(0);
+    for (let i = 6; i < MAX_ITEM_UPGRADE; i++) expect(upgradeItem(chest)).toBe(true);
+    expect(itemUpgradeLevel(chest)).toBe(MAX_ITEM_UPGRADE);
+    expect(armorOf(chest)).toBeGreaterThan(arm0);
+    expect(upgradeItem(chest)).toBe(false);
+    expect(itemUpgradeCost(chest)).toBeNull();
+  });
+
+  it('reforges (洗煉) a selected affix line with materials only on both rare and unique gear', async () => {
+    const { reforgeAffixCost, reforgeItemAffix } = await import('./items');
+    const rare = generateItem(new Rng(21), { ilvl: 16, rarity: 'rare', base: 'sword', classId: 'swordsman' });
+    const uniq = generateItem(new Rng(22), { ilvl: 16, rarity: 'unique', unique: 'midaspouch', classId: 'merchant' });
+
+    const rCost = reforgeAffixCost(rare);
+    expect(rCost.materials.scrap).toBeGreaterThan(0);
+    expect(rCost.materials.thread).toBeGreaterThan(0);
+    expect('glint' in rCost).toBe(false);
+
+    const oldId = rare.affixes[0].id;
+    const res1 = reforgeItemAffix(new Rng(31), rare, 0, 'swordsman');
+    expect(res1.ok).toBe(true);
+    expect(rare.affixes[0].id).not.toBe(oldId);
+    expect(rare.affixes[0].roll).toBeGreaterThanOrEqual(0.25);
+    expect(new Set(rare.affixes.map((a) => a.id)).size).toBe(rare.affixes.length);
+
+    // Unique items can also be reforged with thread + inkstone
+    const uCost = reforgeAffixCost(uniq);
+    expect(uCost.materials.inkstone).toBeGreaterThan(0);
+    const oldUniqId = uniq.affixes[0].id;
+    const res2 = reforgeItemAffix(new Rng(32), uniq, 0, 'merchant');
+    expect(res2.ok).toBe(true);
+    expect(uniq.affixes[0].id).not.toBe(oldUniqId);
+  });
+});
+
 
 

@@ -2,7 +2,7 @@ import type { ComponentChildren, JSX } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { ui, closePanel, type PanelId, getGame } from './store';
 import type { ItemInstance } from '../game/rules/items';
-import { affixLines, armorOf, canEquip, displayName, itemPower, powerText, requiredLevel, sellValue, typeLine, uniqueGrantedSkill, weaponOf } from '../game/rules/items';
+import { MAX_ITEM_UPGRADE, affixLines, armorOf, canEquip, displayName, effectiveIlvl, itemPower, itemUpgradeLevel, powerText, requiredLevel, sellValue, typeLine, uniqueGrantedSkill, weaponOf } from '../game/rules/items';
 import { ASPECT, BASE, UNIQUE } from '../game/content/items';
 import { CLASSES, skillDef } from '../game/content/classes';
 import type { SkillDef } from '../game/content/skills';
@@ -128,6 +128,14 @@ export function ItemTooltip({ item, compare = true, worn = false }: { item: Item
       {lines.length > 0 && <ul class="itip-affixes">
         {lines.map((l) => <li class={l.implicit ? 'implicit' : l.greater ? 'greater' : ''}>{l.text}{ranges && l.range ? <span class="dim"> [{l.range}]</span> : null}{l.greater ? <span class="sr"> {t('（近乎滿值）', '(a near-perfect roll)')}</span> : null}</li>)}
       </ul>}
+      {itemUpgradeLevel(item) > 0 && (
+        <div class="itip-upgraded">
+          {t(
+            `🔨 鍛造強化 +${itemUpgradeLevel(item)} / +${MAX_ITEM_UPGRADE}（基礎性能 +${itemUpgradeLevel(item) * 8}% · 有效裝等 ${effectiveIlvl(item)}）`,
+            `🔨 Forged +${itemUpgradeLevel(item)} / +${MAX_ITEM_UPGRADE} (+${itemUpgradeLevel(item) * 8}% base · iLvl ${effectiveIlvl(item)})`,
+          )}
+        </div>
+      )}
       {item.revoked && item.revoked > 0 ? <div class="itip-revoked">{t(`✦ 已以洗墨結晶抹除 ${item.revoked} 條詞綴（餘詞已凝練）`, `✦ ${item.revoked} affix revoked with Nullink (remaining rolls concentrated)`)}</div> : null}
       {isPassiveAuto && <div class="itip-auto-badge">{t('⚡ 傳說被動自動施放', '⚡ Legendary Passive Auto-Cast')}</div>}
       {power && <p class="itip-legend">{power}</p>}

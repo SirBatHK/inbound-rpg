@@ -19,6 +19,7 @@ export interface ItemInstance {
   base: string;
   rarity: Rarity;
   ilvl: number;
+  upgrade?: number;
   name?: string;
   affixes: RolledAffix[];
   aspect?: { id: string; roll: number };
@@ -29,8 +30,11 @@ export interface ItemInstance {
   fresh?: boolean;
 }
 
+export const MAX_ITEM_UPGRADE = 10;
 export const RARITY_BONUS: Record<Rarity, number> = { common: 0, magic: 5, rare: 10, legendary: 20, unique: 25 };
-export const itemPower = (it: ItemInstance): number => it.ilvl * 10 + RARITY_BONUS[it.rarity];
+export const itemUpgradeLevel = (it: ItemInstance): number => Math.max(0, Math.min(MAX_ITEM_UPGRADE, Math.floor(it.upgrade ?? 0)));
+export const effectiveIlvl = (it: ItemInstance): number => it.ilvl + itemUpgradeLevel(it) * 2;
+export const itemPower = (it: ItemInstance): number => effectiveIlvl(it) * 10 + RARITY_BONUS[it.rarity] + itemUpgradeLevel(it) * 5;
 export const requiredLevel = (it: ItemInstance): number => Math.max(1, Math.min(LEVEL_CAP, it.ilvl - 2));
 
 const growth = (ilvl: number, per: number) => 1 + per * Math.max(0, ilvl - 1);
@@ -39,13 +43,15 @@ export function weaponOf(it: ItemInstance | null | undefined): Weapon | null {
   if (!it) return null;
   const b = BASE[it.base];
   if (!b?.dmg) return null;
-  const g = growth(it.ilvl, 0.28);
+  const up = itemUpgradeLevel(it);
+  const g = growth(it.ilvl, 0.28) * (1 + 0.08 * up);
   return { min: Math.round(b.dmg[0] * g), max: Math.round(b.dmg[1] * g), speed: b.speed ?? 1.2 };
 }
 
 export function armorOf(it: ItemInstance): number {
   const b = BASE[it.base];
-  return b?.armor ? Math.round(b.armor * growth(it.ilvl, 0.22)) : 0;
+  const up = itemUpgradeLevel(it);
+  return b?.armor ? Math.round(b.armor * growth(it.ilvl, 0.22) * (1 + 0.08 * up)) : 0;
 }
 
 export function aspectValue(a: AspectDef, roll: number, ilvl: number): number {
@@ -55,13 +61,14 @@ export function aspectValue(a: AspectDef, roll: number, ilvl: number): number {
 }
 
 export function powerOf(it: ItemInstance): { def: AspectDef; value: number } | null {
+  const eff = effectiveIlvl(it);
   if (it.unique) {
     const u = UNIQUE[it.unique];
-    return u ? { def: u.power, value: aspectValue(u.power, it.aspect?.roll ?? 0.5, it.ilvl) } : null;
+    return u ? { def: u.power, value: aspectValue(u.power, it.aspect?.roll ?? 0.5, eff) } : null;
   }
   if (it.aspect) {
     const a = ASPECT[it.aspect.id];
-    return a ? { def: a, value: aspectValue(a, it.aspect.roll, it.ilvl) } : null;
+    return a ? { def: a, value: aspectValue(a, it.aspect.roll, eff) } : null;
   }
   return null;
 }
@@ -70,13 +77,14 @@ export function itemEffects(it: ItemInstance): Effect[] {
   const out: Effect[] = [];
   const b = BASE[it.base];
   if (!b) return out;
+  const eff = effectiveIlvl(it);
   for (const imp of b.implicit ?? []) out.push({ kind: 'stat', stat: imp.stat, value: imp.value });
   const armor = armorOf(it);
   if (armor) out.push({ kind: 'stat', stat: 'armor', value: armor });
   for (const r of it.affixes) {
     const a = AFFIX[r.id];
     if (!a) continue;
-    const v = affixValue(a, r.roll, it.ilvl);
+    const v = affixValue(a, r.roll, eff);
     if (a.stat === 'ranks') out.push({ kind: 'ranks', value: v, skill: r.skill, category: a.category });
     else out.push({ kind: 'stat', stat: a.stat, value: v });
   }
@@ -106,6 +114,7 @@ export function affixText(a: AffixDef, v: number, skill?: SkillId): string {
 export function affixLines(it: ItemInstance): AffixLine[] {
   const b = BASE[it.base];
   const out: AffixLine[] = [];
+  const eff = effectiveIlvl(it);
   for (const imp of b?.implicit ?? []) {
     const a = AFFIXES.find((x) => x.stat === imp.stat);
     if (a) {
@@ -120,8 +129,8 @@ export function affixLines(it: ItemInstance): AffixLine[] {
   for (const r of it.affixes) {
     const a = AFFIX[r.id];
     if (!a) continue;
-    const v = affixValue(a, r.roll, it.ilvl);
-    const lo = affixValue(a, 0, it.ilvl), hi = affixValue(a, 1, it.ilvl);
+    const v = affixValue(a, r.roll, eff);
+    const lo = affixValue(a, 0, eff), hi = affixValue(a, 1, eff);
     const fmt = (x: number) => (a.whole || a.scale === 'flat' || a.scale === 'attr' ? String(Math.round(x)) : pctText(x));
     out.push({ text: affixText(a, v, r.skill), range: lo !== hi ? `${fmt(lo)}–${fmt(hi)}` : undefined, greater: r.roll >= 0.9 });
   }
@@ -147,33 +156,35 @@ export function typeLine(it: ItemInstance): string {
 }
 
 export function displayName(it: ItemInstance): string {
+  const up = itemUpgradeLevel(it);
+  const suffix = up > 0 ? ` +${up}` : '';
   if (it.unique && UNIQUE[it.unique]) {
-    return lang.value === 'zh' ? (UNIQUE_ZH[it.unique]?.name ?? UNIQUE[it.unique].name) : UNIQUE[it.unique].name;
+    return `${lang.value === 'zh' ? (UNIQUE_ZH[it.unique]?.name ?? UNIQUE[it.unique].name) : UNIQUE[it.unique].name}${suffix}`;
   }
-  if (it.name) return trRareName(it.name);
+  if (it.name) return `${trRareName(it.name)}${suffix}`;
   const b = BASE[it.base];
   const baseName = b ? trBase(b.id, b.name) : it.base;
   if (it.rarity === 'magic' && it.affixes.length) {
     const aff = AFFIX[it.affixes[0].id];
     if (lang.value === 'zh') {
       const adj = AFFIX_ZH[it.affixes[0].id]?.adj ?? aff?.adj ?? '';
-      return `${adj}${typeLine(it)}`.trim();
+      return `${`${adj}${typeLine(it)}`.trim()}${suffix}`;
     }
-    return `${aff?.adj ?? ''} ${typeLine(it)}`.trim();
+    return `${`${aff?.adj ?? ''} ${typeLine(it)}`.trim()}${suffix}`;
   }
   if (it.rarity === 'legendary' && it.aspect) {
     const asp = ASPECT[it.aspect.id];
     if (lang.value === 'zh') {
       const aspZh = ASPECT_ZH[it.aspect.id]?.name ?? asp?.name ?? '';
-      return `${aspZh}${baseName}`.trim();
+      return `${`${aspZh}${baseName}`.trim()}${suffix}`;
     }
-    return `${asp?.name ?? ''} ${baseName}`.trim();
+    return `${`${asp?.name ?? ''} ${baseName}`.trim()}${suffix}`;
   }
-  return typeLine(it);
+  return `${typeLine(it)}${suffix}`;
 }
 
 export function sellValue(it: ItemInstance): number {
-  return Math.round((4 + it.ilvl * 2.2) * RARITY_INFO[it.rarity].sell);
+  return Math.round((4 + effectiveIlvl(it) * 2.2) * RARITY_INFO[it.rarity].sell);
 }
 
 export function salvageYield(it: ItemInstance): { id: string; n: number }[] {
@@ -211,6 +222,66 @@ export function revokeItemAffix(it: ItemInstance, affixIndex: number): boolean {
   it.revoked = (it.revoked ?? 0) + 1;
   for (const a of it.affixes) a.roll = Math.min(1, a.roll + 0.15);
   return true;
+}
+
+export function itemUpgradeCost(it: ItemInstance): { glint: number; materials: Record<string, number> } | null {
+  const cur = itemUpgradeLevel(it);
+  if (cur >= MAX_ITEM_UPGRADE) return null;
+  const next = cur + 1;
+  const rarityMul = it.rarity === 'unique' ? 1.45 : it.rarity === 'legendary' ? 1.3 : it.rarity === 'rare' ? 1.1 : 1;
+  const glint = Math.round((35 + it.ilvl * 8) * (1 + 0.45 * (next - 1)) * rarityMul);
+  const materials: Record<string, number> = { scrap: 2 + next };
+  if (next >= 4) materials.thread = (next - 3) + (it.rarity === 'unique' ? 1 : 0);
+  if (next >= 7) materials.inkstone = next >= 9 ? 2 : 1;
+  return { glint, materials };
+}
+
+export function upgradeItem(it: ItemInstance): boolean {
+  const cur = itemUpgradeLevel(it);
+  if (cur >= MAX_ITEM_UPGRADE) return false;
+  it.upgrade = cur + 1;
+  return true;
+}
+
+export function reforgeAffixCost(it: ItemInstance): { materials: Record<string, number> } {
+  if (it.rarity === 'unique') return { materials: { thread: 2, inkstone: 1 } };
+  if (it.rarity === 'legendary') return { materials: { scrap: 3, thread: 2 } };
+  return { materials: { scrap: 2, thread: 1 } };
+}
+
+export function reforgeItemAffix(
+  rng: Rng,
+  it: ItemInstance,
+  affixIndex: number,
+  classId?: ClassId,
+): { ok: boolean; oldText?: string; newText?: string } {
+  if (affixIndex < 0 || affixIndex >= it.affixes.length) return { ok: false };
+  const base = BASE[it.base];
+  if (!base) return { ok: false };
+  const eff = effectiveIlvl(it);
+  const cur = it.affixes[affixIndex];
+  const oldDef = AFFIX[cur.id];
+  const oldText = oldDef ? affixText(oldDef, affixValue(oldDef, cur.roll, eff), cur.skill) : cur.id;
+  const cls = (classId ?? it.classId) ? CLASSES[(classId ?? it.classId)!] : null;
+
+  const otherIds = new Set(it.affixes.filter((_, i) => i !== affixIndex).map((a) => a.id));
+  const otherGroups = new Set(it.affixes.filter((_, i) => i !== affixIndex).map((a) => AFFIX[a.id]?.group).filter(Boolean));
+  const eligible = (allowSameId: boolean) => AFFIXES.filter((a) =>
+    !otherIds.has(a.id)
+    && (allowSameId || a.id !== cur.id)
+    && (!a.group || !otherGroups.has(a.group))
+    && fits(a.slots, base)
+    && (a.minIlvl ?? 0) <= eff
+    && (!a.classes || !cls || a.classes.includes(cls.id))
+    && (a.id !== 'rank' || !!cls),
+  );
+  const pool = eligible(false).length ? eligible(false) : eligible(true);
+  const chosen = pool.length ? rng.weighted(pool.map((x) => [x, x.weight] as const)) : AFFIXES[0];
+  const fresh: RolledAffix = { id: chosen.id, roll: 0.25 + rng.next() * 0.75 };
+  if (chosen.id === 'rank' && cls) fresh.skill = rng.pick(cls.skills.filter((s) => s.category !== 'ultimate')).id;
+  it.affixes[affixIndex] = fresh;
+  const newText = affixText(chosen, affixValue(chosen, fresh.roll, eff), fresh.skill);
+  return { ok: true, oldText, newText };
 }
 
 export function canEquip(cls: ClassDef, it: ItemInstance, level: number): { ok: boolean; reason?: string } {

@@ -5,7 +5,7 @@ import { glyph } from './icons';
 import type { EquipSlot, PetKind, Rarity } from '../game/types';
 import { ATTRS, RARITIES } from '../game/types';
 import type { ItemInstance } from '../game/rules/items';
-import { affixText, displayName, maxAffixesFor, sellValue, salvageYield, uniqueGrantedSkill } from '../game/rules/items';
+import { MAX_ITEM_UPGRADE, affixText, armorOf, displayName, effectiveIlvl, itemUpgradeLevel, maxAffixesFor, sellValue, salvageYield, uniqueGrantedSkill, weaponOf } from '../game/rules/items';
 import { equipFromBag, unequip, sortBag, freeSlots, type Outcome } from '../game/rules/inventory';
 import { applyAutoSalvagePreset, salvageBagByPetRules } from '../game/rules/pet';
 import { PET_LIST, petDisplayName } from '../game/systems/pet';
@@ -369,14 +369,10 @@ function Enchant() {
   const candidates: { key: string; target: ForgeTarget; it: ItemInstance; worn: boolean }[] = [];
   for (const s of Object.keys(c.equipment) as EquipSlot[]) {
     const it = c.equipment[s];
-    if (it && (it.affixes.length > 0 || (it.rarity !== 'common' && it.rarity !== 'unique' && it.affixes.length < maxAffixesFor(it)))) {
-      candidates.push({ key: `s:${s}`, target: { where: 'slot', slot: s }, it, worn: true });
-    }
+    if (it) candidates.push({ key: `s:${s}`, target: { where: 'slot', slot: s }, it, worn: true });
   }
   c.bag.forEach((it, i) => {
-    if (it && (it.affixes.length > 0 || (it.rarity !== 'common' && it.rarity !== 'unique' && it.affixes.length < maxAffixesFor(it)))) {
-      candidates.push({ key: `b:${i}`, target: { where: 'bag', i }, it, worn: false });
-    }
+    if (it) candidates.push({ key: `b:${i}`, target: { where: 'bag', i }, it, worn: false });
   });
   const activeKey = target ? (target.where === 'slot' ? `s:${target.slot}` : `b:${target.i}`) : null;
   const cur = candidates.find((x) => x.key === activeKey) ?? null;
@@ -385,12 +381,26 @@ function Enchant() {
   const canInscribe = !!it && it.rarity !== 'unique' && it.rarity !== 'common' && it.affixes.length < maxAffixesFor(it);
   const run = (out: Outcome) => { if (!out.ok) { log(out.reason!); g.bus.emit('deny'); } };
 
+  const upLv = it ? itemUpgradeLevel(it) : 0;
+  const upCost = it ? g.vendors.upgradeCost(it) : null;
+  const nextPreview = it && upCost ? { ...it, upgrade: upLv + 1 } : null;
+  const curW = it ? weaponOf(it) : null;
+  const nextW = nextPreview ? weaponOf(nextPreview) : null;
+  const curA = it ? armorOf(it) : 0;
+  const nextA = nextPreview ? armorOf(nextPreview) : 0;
+  const canUpgrade = !!upCost
+    && c.gold >= upCost.glint
+    && Object.entries(upCost.materials).every(([id, n]) => (c.materials[id] ?? 0) >= n);
+
+  const refCost = it ? g.vendors.reforgeCost(it) : null;
+  const canReforge = !!refCost && Object.entries(refCost.materials).every(([id, n]) => (c.materials[id] ?? 0) >= n);
+
   return (
     <div class="enchant">
-      <div class="label">{t('附魔重鑄與詞綴抹除（Revoke）', 'Enchant & Revoke Affixes')}</div>
+      <div class="label">{t('鐵匠鍛造：裝備升級・詞綴洗煉・抹除', 'Blacksmith Forge: Upgrade · Reforge · Revoke')}</div>
       <p class="dim small">{t(
-        `鎏金絲線：${c.materials.thread ?? 0}（重鑄／銘刻） · 洗墨結晶：${c.materials.nullink ?? 0}（抹除詞綴並凝練剩餘屬性 +15%，分解傳說／獨特獲得）`,
-        `Gilded Thread: ${c.materials.thread ?? 0} (Reroll / Inscribe) · Nullink Crystal: ${c.materials.nullink ?? 0} (Revoke affix & boost remaining +15%; salvage Legendary/Unique)`,
+        `鐵塊廢料：${c.materials.scrap ?? 0} · 鎏金絲線：${c.materials.thread ?? 0} · 墨魂石：${c.materials.inkstone ?? 0} · 洗墨結晶：${c.materials.nullink ?? 0}`,
+        `Scrap: ${c.materials.scrap ?? 0} · Thread: ${c.materials.thread ?? 0} · Inkstone: ${c.materials.inkstone ?? 0} · Nullink: ${c.materials.nullink ?? 0}`,
       )}</p>
       <div class="gamble">
         {candidates.map((x) => (
@@ -406,30 +416,67 @@ function Enchant() {
         ))}
       </div>
       {it && whereArg && <>
-        <p class="dim small">{t(
-          `重鑄：${g.vendors.enchantCost(it).glint} 金幣 + ${g.vendors.enchantCost(it).thread} 鎏金絲線 ｜ 抹除（Revoke）：${g.vendors.revokeCost(it).glint} 金幣 + ${g.vendors.revokeCost(it).nullink} 洗墨結晶`,
-          `Reroll: ${g.vendors.enchantCost(it).glint} glint + ${g.vendors.enchantCost(it).thread} Thread | Revoke: ${g.vendors.revokeCost(it).glint} glint + ${g.vendors.revokeCost(it).nullink} Nullink Crystal`,
-        )}</p>
-        {it.affixes.map((_, i) => (
-          <EnchantLine
-            item={it}
-            index={i}
-            worn={cur!.worn}
-            canReroll={it.rarity !== 'unique'}
-            onReroll={() => run(g.vendors.enchant(whereArg, i))}
-            onRevoke={() => {
-              const go = () => run(g.vendors.revokeAffix(whereArg, i));
-              if (it.rarity === 'unique' || it.rarity === 'legendary') {
-                confirmThen(
-                  t('確定抹除此詞綴？', 'Revoke this affix?'),
-                  t('消耗 1 個洗墨結晶永久抹除該行詞綴，並將剩餘詞綴品質凝練提升 +15%！', 'Spend 1 Nullink Crystal to permanently remove this affix and concentrate remaining affixes (+15% roll)!'),
-                  t('確認抹除', 'Revoke'),
-                  go,
+        <div class="forge-upgrade-box">
+          <div class="forge-upgrade-head">
+            <span>{t('🔨 裝備升級（提升傷害／護甲／全部詞綴性能）', '🔨 Equipment Upgrade (Boosts Base & Affixes)')}</span>
+            <span class="forge-lv-badge">+{upLv} / +{MAX_ITEM_UPGRADE}</span>
+          </div>
+          {upCost && nextPreview ? <>
+            <div class="forge-preview">
+              {curW && nextW && <span>{t('武器傷害', 'Weapon')}: {curW.min}–{curW.max} → <b>{nextW.min}–{nextW.max}</b></span>}
+              {curA > 0 && <span>{t('護甲', 'Armor')}: {curA} → <b>{nextA}</b></span>}
+              <span>{t('有效裝等', 'Effective iLvl')}: {effectiveIlvl(it)} → <b>{effectiveIlvl(nextPreview)}</b></span>
+            </div>
+            <div class="forge-cost-chips">
+              <span class={`forge-chip ${c.gold >= upCost.glint ? 'ok' : 'short'}`}>
+                💰 {t(`${upCost.glint} 金幣`, `${upCost.glint} glint`)}
+              </span>
+              {Object.entries(upCost.materials).map(([id, n]) => {
+                const have = c.materials[id] ?? 0;
+                return (
+                  <span key={id} class={`forge-chip ${have >= n ? 'ok' : 'short'}`}>
+                    {trMaterialName(id, MATERIAL[id]?.name ?? id)} {have}/{n}
+                  </span>
                 );
-              } else go();
-            }}
-          />
-        ))}
+              })}
+            </div>
+            <button type="button" class="btn primary line" disabled={!canUpgrade} onClick={() => run(g.vendors.upgradeGear(whereArg))}>
+              {t(`🔨 升級至 +${upLv + 1}`, `🔨 Upgrade to +${upLv + 1}`)}
+            </button>
+          </> : (
+            <p class="dim small">{t(`此裝備已強化至最高等級 (+${MAX_ITEM_UPGRADE})！`, `Maximum upgrade (+${MAX_ITEM_UPGRADE}) reached!`)}</p>
+          )}
+        </div>
+
+        {it.affixes.length > 0 && refCost && <>
+          <p class="dim small">{t(
+            `✨ 洗煉（純材料重塑單條詞綴，免金幣）：${Object.entries(refCost.materials).map(([id, n]) => `${trMaterialName(id, MATERIAL[id]?.name ?? id)} ${c.materials[id] ?? 0}/${n}`).join(' ＋ ')} ｜ 抹除（Revoke）：${g.vendors.revokeCost(it).glint} 金幣 + ${g.vendors.revokeCost(it).nullink} 洗墨結晶`,
+            `✨ Reforge (materials only, 0 glint): ${Object.entries(refCost.materials).map(([id, n]) => `${MATERIAL[id]?.name ?? id} ${c.materials[id] ?? 0}/${n}`).join(' + ')} | Revoke: ${g.vendors.revokeCost(it).glint} glint + ${g.vendors.revokeCost(it).nullink} Nullink`,
+          )}</p>
+          {it.affixes.map((_, i) => (
+            <EnchantLine
+              item={it}
+              index={i}
+              worn={cur!.worn}
+              canReforge={canReforge}
+              onReforge={() => run(g.vendors.reforgeAffix(whereArg, i))}
+              onRevoke={() => {
+                const go = () => run(g.vendors.revokeAffix(whereArg, i));
+                if (it.rarity === 'unique' || it.rarity === 'legendary') {
+                  confirmThen(
+                    t('確定抹除此詞綴？', 'Revoke this affix?'),
+                    t('消耗 1 個洗墨結晶永久抹除該行詞綴，並將剩餘詞綴品質凝練提升 +15%！', 'Spend 1 Nullink Crystal to permanently remove this affix and concentrate remaining affixes (+15% roll)!'),
+                    t('確認抹除', 'Revoke'),
+                    go,
+                  );
+                } else go();
+              }}
+            />
+          ))}
+        </>}
+        {it.affixes.length === 0 && (
+          <p class="dim small">{t('此普通裝備沒有詞綴可洗煉，但仍可直接進行「裝備升級」！', 'No affixes to reforge on this plain item, but you can still upgrade it above!')}</p>
+        )}
         {canInscribe && (
           <button type="button" class="btn primary line" onClick={() => run(g.vendors.inscribeAffix(whereArg))}>
             {t(
@@ -439,22 +486,22 @@ function Enchant() {
           </button>
         )}
       </>}
-      {!candidates.length && <p class="dim small">{t('身上或背包內沒有可附魔／抹除詞綴的裝備。', 'Equip or carry gear with affixes to enchant or revoke them.')}</p>}
+      {!candidates.length && <p class="dim small">{t('身上或背包內沒有可鍛造的裝備。', 'Equip or carry gear to upgrade or reforge it.')}</p>}
     </div>
   );
 }
 
-function EnchantLine({ item, index, worn, canReroll, onReroll, onRevoke }: { item: ItemInstance; index: number; worn: boolean; canReroll: boolean; onReroll: () => void; onRevoke: () => void }) {
+function EnchantLine({ item, index, worn, canReforge, onReforge, onRevoke }: { item: ItemInstance; index: number; worn: boolean; canReforge: boolean; onReforge: () => void; onRevoke: () => void }) {
   ui.rev.value;
   lang.value;
   const tip = useTip(() => <ItemTooltip item={item} compare={false} worn={worn} />, true);
   const r = item.affixes[index], a = AFFIX[r.id];
-  const text = a ? affixText(a, affixValue(a, r.roll, item.ilvl), r.skill) : r.id;
+  const text = a ? affixText(a, affixValue(a, r.roll, effectiveIlvl(item)), r.skill) : r.id;
   return (
     <div class="forge-line" {...tip}>
       <span class="forge-affix">{text}</span>
       <div class="forge-btns">
-        {canReroll && <button type="button" class="btn small" onClick={onReroll}>{t('重鑄', 'Reroll')}</button>}
+        <button type="button" class="btn small reforge-btn" disabled={!canReforge} onClick={onReforge}>{t('✨ 洗煉', '✨ Reforge')}</button>
         <button type="button" class="btn small revoke-btn" onClick={onRevoke}>{t('抹除', 'Revoke')}</button>
       </div>
     </div>
