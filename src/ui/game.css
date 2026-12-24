@@ -266,7 +266,9 @@ body.contrast .itip-legend { color: #7a2c00; }
   .setting.slider > span { grid-column: 1 / -1; }
   .tabs { flex-direction: row; flex-wrap: wrap; }
   .binding { grid-template-columns: 1fr 66px 66px 66px; gap: 4px; }
-  .doll-row { grid-template-columns: 1fr; }
+  .doll-row { grid-template-columns: auto 1fr; gap: 10px; }
+  .doll { grid-template-columns: repeat(3, 42px); grid-template-rows: repeat(4, 42px); gap: 4px; }
+  .doll .cell { width: 42px; height: 42px; }
 }
 
 .hud-col, .hud-dock, .hud-row { pointer-events: none; }
@@ -302,10 +304,16 @@ body:not(.touch) #guide { max-width: min(600px, 100%); }
 @media (max-width: 880px) { body:not(.touch) { --hl: 244px; --hr: 162px; --dock: 290px; } body:not(.touch) #hotbar .slot { width: 46px; height: 46px; } }
 @media (max-height: 640px) { body:not(.touch) { --hr: 162px; } }
 
-body:not(.touch) .panel { top: 16px; transform: none; max-height: calc(100vh - 32px); }
-body:not(.touch) .panel.left { left: 16px; right: auto; width: min(400px, calc(50vw - 24px)); }
-body:not(.touch) .panel.right { right: 16px; left: auto; width: min(400px, calc(50vw - 24px)); }
-body:not(.touch) .panel.wide { width: min(560px, calc(50vw - 24px)); }
+body:not(.touch) .panel { top: 16px; transform: none; max-height: calc((var(--vh) - 32px) / (var(--ui-scale) * var(--ts))); }
+body:not(.touch) .panel.left { left: 16px; right: auto; width: min(440px, calc((50vw - 24px) / (var(--ui-scale) * var(--ts)))); }
+body:not(.touch) .panel.right { right: 16px; left: auto; width: min(440px, calc((50vw - 24px) / (var(--ui-scale) * var(--ts)))); }
+body:not(.touch) .panel.wide { width: min(540px, calc((50vw - 24px) / (var(--ui-scale) * var(--ts)))); }
+@media (max-width: 899px) {
+  body:not(.touch) .panel, body:not(.touch) .panel.left, body:not(.touch) .panel.right, body:not(.touch) .panel.wide {
+    left: 50%; right: auto; top: 50%; transform: translate(-50%, -50%);
+    width: min(520px, calc((100vw - 24px) / (var(--ui-scale) * var(--ts))));
+  }
+}
 body.touch #fps { position: absolute; left: 4px; bottom: 2px; }
 
 #title.side { justify-items: start; padding-left: clamp(16px, 4vw, 64px); }

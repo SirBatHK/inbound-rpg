@@ -18,6 +18,7 @@ export const ui = {
   screen: signal<Screen>('title'),
   open: signal<PanelId[]>([]),
   npc: signal<Npc | null>(null),
+  stashTab: signal<number>(0),
   tip: signal<Tip | null>(null),
   toast: signal<Toast | null>(null),
   log: signal<LogLine[]>([]),
@@ -33,6 +34,10 @@ let game: Game | null = null;
 export const getGame = (): Game => game!;
 
 const bump = () => { ui.rev.value++; };
+
+export function canDualPanel(): boolean {
+  return !game?.touch && typeof window !== 'undefined' && window.innerWidth >= 900;
+}
 
 let toastId = 0, logId = 0;
 export function toast(title: string, sub = '', seconds = 2.8): void {
@@ -52,21 +57,37 @@ export function isOpen(id: PanelId): boolean { return ui.open.value.includes(id)
 
 export function openPanel(id: PanelId): void {
   const g = game!;
+  const keepNpc = id === 'vendor' || id === 'stash' || id === 'bounty' || id === 'inventory';
+  if (!keepNpc) ui.npc.value = null;
   if (OVERLAYS.includes(id)) ui.open.value = [id];
   else {
-    const keep = ui.open.value.filter((o) => !OVERLAYS.includes(o) && sideOf(o) !== sideOf(id) && innerWidth >= 760);
+    const dual = canDualPanel();
+    const keep = dual
+      ? ui.open.value.filter((o) => !OVERLAYS.includes(o) && sideOf(o) !== sideOf(id))
+      : [];
     ui.open.value = [...keep, id];
   }
+  ui.tip.value = null;
   g.bus.emit('ui:click');
   syncPause();
 }
 export function closePanel(id: PanelId): void {
-  ui.open.value = ui.open.value.filter((o) => o !== id);
-  if (id === 'vendor' || id === 'stash' || id === 'bounty') ui.npc.value = null;
+  const next = ui.open.value.filter((o) => o !== id);
+  ui.open.value = next;
+  const hasNpcPanel = next.includes('vendor') || next.includes('stash') || next.includes('bounty');
+  if (id === 'vendor' || id === 'stash' || id === 'bounty' || (id === 'inventory' && !hasNpcPanel)) {
+    ui.npc.value = null;
+  }
   ui.tip.value = null;
   syncPause();
 }
-export function togglePanel(id: PanelId): void { if (isOpen(id)) closePanel(id); else openPanel(id); }
+export function togglePanel(id: PanelId): void {
+  if (isOpen(id)) closePanel(id);
+  else {
+    if (id === 'inventory' && !isOpen('vendor') && !isOpen('stash')) ui.npc.value = null;
+    openPanel(id);
+  }
+}
 export function closeAll(): void { ui.open.value = []; ui.npc.value = null; ui.tip.value = null; syncPause(); }
 
 export function sideOf(id: PanelId): 'left' | 'right' | 'center' {
@@ -99,9 +120,16 @@ export function bindGame(g: Game): void {
   bus.on('interact:prompt', (p) => { ui.prompt.value = p; });
   bus.on('npc:talk', (npc) => {
     ui.npc.value = npc;
-    if (npc.role === 'warden') { g.bounties.offers.length || g.bounties.refresh(); openPanel('bounty'); }
-    else if (npc.role === 'stash') { openPanel('stash'); openPanel('inventory'); }
-    else { openPanel('vendor'); openPanel('inventory'); }
+    if (npc.role === 'warden') {
+      g.bounties.offers.length || g.bounties.refresh();
+      openPanel('bounty');
+    } else if (npc.role === 'stash') {
+      openPanel('stash');
+      if (canDualPanel()) openPanel('inventory');
+    } else {
+      openPanel('vendor');
+      if (canDualPanel()) openPanel('inventory');
+    }
   });
   bus.on('ui:toggle', (id) => {
     if (ui.screen.value !== 'game') return;
