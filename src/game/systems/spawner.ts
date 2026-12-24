@@ -32,6 +32,16 @@ export class Spawner {
 
   reset(): void { this.timer = 0; this.npcSites.clear(); }
 
+  refreshOverworld(): void {
+    const g = this.game;
+    if (g.world !== g.overworld) return;
+    for (const m of g.monsters) {
+      if (!m.boss && !m.practice) m.gone = true;
+    }
+    g.monsters = g.monsters.filter((m) => !m.gone);
+    this.timer = 0;
+  }
+
   update(dt: number): void {
     const g = this.game, p = g.player;
     this.timer -= dt;

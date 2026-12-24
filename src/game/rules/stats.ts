@@ -49,8 +49,8 @@ export const attrPointsEarned = (level: number): number => level * ATTR_POINTS_P
 export const attrPointsSpent = (attrs?: Partial<Record<Attr, number>>): number =>
   ATTRS.reduce((sum, a) => sum + (attrs?.[a] ?? 0), 0);
 
-export const LEVEL_CAP = 99;
-export const xpToNext = (level: number): number => Math.round(36 * Math.pow(level, 1.55));
+export const LEVEL_CAP = Number.POSITIVE_INFINITY;
+export const xpToNext = (level: number): number => Math.round(36 * Math.pow(Math.max(1, level), 1.55));
 export const xpFactor = (playerLevel: number, monsterLevel: number): number =>
   Math.max(0.1, Math.min(1.2, 1 - (playerLevel - monsterLevel - 2) * 0.2));
 export const levelAt = (dist: number): number => 1 + Math.floor(Math.max(0, dist - 60) / 95);

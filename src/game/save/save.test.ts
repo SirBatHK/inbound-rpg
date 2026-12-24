@@ -38,10 +38,11 @@ describe('saves', () => {
   it('repairs a damaged hero record while preserving cross-class skills', () => {
     const c = newCharacter('necromancer', 'Kit', 3) as unknown as Record<string, unknown>;
     delete c.journey; delete c.tally; delete c.pet;
-    c.bag = [null]; c.tree = { ne_raise_skeleton: 9, cl_heal: 2, gone: 2 }; c.bar = ['ne_raise_skeleton', 'gone', 'cl_heal'];
+    c.bag = [null]; c.tree = { ne_raise_skeleton: 9, 'ne_raise_skeleton+': 4, cl_heal: 2, gone: 2 }; c.bar = ['ne_raise_skeleton', 'gone', 'cl_heal'];
     const fixed = sanitizeCharacter(c)!;
     expect(fixed.bag.length).toBe(BAG_SIZE);
-    expect(fixed.tree.ne_raise_skeleton).toBe(5);
+    expect(fixed.tree.ne_raise_skeleton).toBe(9);
+    expect(fixed.tree['ne_raise_skeleton+']).toBe(1);
     expect(fixed.tree.cl_heal).toBe(2);
     expect(fixed.tree.gone).toBeUndefined();
     expect(fixed.bar[1]).toBeNull();

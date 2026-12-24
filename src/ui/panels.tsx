@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { ui, getGame, log, toast, closePanel, openPanel, canDualPanel } from './store';
-import { Panel, ItemCell, Icon, rarityColor, confirmThen, useTip, ItemTooltip, Choice, Toggle } from './components';
+import { Panel, ItemCell, Icon, rarityColor, confirmThen, useTip, ItemTooltip, Toggle } from './components';
 import { glyph } from './icons';
 import type { EquipSlot, PetKind, Rarity } from '../game/types';
 import { ATTRS, RARITIES } from '../game/types';
@@ -249,6 +249,69 @@ function Materials() {
   );
 }
 
+function TownDifficultyBox() {
+  ui.frame.value;
+  ui.rev.value;
+  lang.value;
+  const g = getGame(), p = g.player, c = p.char;
+  const cur = DIFFICULTY[c.difficulty];
+  const curInfo = DIFFICULTY_NAME[c.difficulty];
+  const onPick = (v: typeof c.difficulty) => {
+    if (!p.safe) {
+      log(t('請先返回城鎮或安全區再更改遊戲難度。', 'Return to a town safe zone to change difficulty.'));
+      g.bus.emit('deny');
+      return;
+    }
+    if (c.difficulty === v) return;
+    c.difficulty = v;
+    g.spawner.refreshOverworld();
+    const dp = DIFFICULTY_NAME[v];
+    const title = dp ? t(dp[0], dp[1]) : DIFFICULTY[v].name;
+    const desc = dp ? t(dp[2], dp[3]) : DIFFICULTY[v].desc;
+    toast(t(`難度已更改：${title}`, `Difficulty: ${title}`), desc, 3.4);
+    log(t(`⚔️ 已在城鎮將遊戲難度調整為 <em>${title}</em>，城外怪物已重新刷新。`, `⚔️ Difficulty changed to <em>${title}</em>. Wild monsters outside town refreshed.`));
+    g.bus.emit('build:changed');
+    g.bus.emit('ui:click');
+  };
+  return (
+    <div class={`town-diff-box ${p.safe ? 'safe' : 'locked'}`}>
+      <div class="forge-upgrade-head">
+        <span>{t('⚔️ 遊戲難度（城鎮可自由切換）', '⚔️ Game Difficulty (Change in Town)')}</span>
+        <span class={`forge-chip ${p.safe ? 'ok' : 'short'}`}>
+          {p.safe ? t('✅ 城鎮安全區', '✅ In Town') : t('🔒 需在城鎮', '🔒 Town Only')}
+        </span>
+      </div>
+      <div class="forge-tabs" role="radiogroup" aria-label={LABELS.difficulty()}>
+        {(Object.entries(DIFFICULTY) as [typeof c.difficulty, typeof DIFFICULTY[keyof typeof DIFFICULTY]][]).map(([k, v]) => {
+          const dn = DIFFICULTY_NAME[k];
+          const label = dn ? t(dn[0], dn[1]) : v.name;
+          return (
+            <button
+              key={k}
+              type="button"
+              role="radio"
+              aria-checked={c.difficulty === k}
+              class={`btn small ${c.difficulty === k ? 'on' : ''}`}
+              disabled={!p.safe && c.difficulty !== k}
+              onClick={() => onPick(k)}
+            >
+              {label}
+            </button>
+          );
+        })}
+      </div>
+      <div class="dim small">
+        {curInfo ? t(curInfo[2], curInfo[3]) : cur.desc}
+        {' · '}
+        {t(
+          `怪物血量 ×${cur.hp} · 攻擊 ×${cur.atk} · 經驗 ×${cur.xp} · 掉寶 ×${cur.find}`,
+          `HP ×${cur.hp} · ATK ×${cur.atk} · XP ×${cur.xp} · Loot ×${cur.find}`,
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function CharacterPanel() {
   ui.rev.value;
   lang.value;
@@ -284,6 +347,7 @@ export function CharacterPanel() {
   return (
     <Panel id="character" title={LABELS.character()} side="left">
       <div class="row"><p><strong>{c.name}</strong> · Lv.{c.level} {clsNm}</p><p class="dim">{c.level >= LEVEL_CAP ? t('已達滿級', 'Highest level') : `${c.xp} / ${xpToNext(c.level)} XP`}</p></div>
+      <TownDifficultyBox />
       <div class="row attr-header">
         <span class={attrLeft > 0 ? 'points' : 'dim'}>{LABELS.freeAttrPoints(attrLeft)}</span>
         <button type="button" class="btn small" disabled={attrSpent <= 0} onClick={resetAttrs}>{LABELS.resetAttrs()}</button>
@@ -335,19 +399,6 @@ export function CharacterPanel() {
         <div><span>{t('尋寶率', 'Magic find')}</span>+{pct(d.magicFind - 1)}</div>
         <div><span>{t('經驗加成', 'Experience')}</span>+{pct(d.xpMul - 1)}</div>
       </div>
-      <Choice
-        label={LABELS.difficulty()}
-        hint={p.safe ? (DIFFICULTY_NAME[c.difficulty] ? t(DIFFICULTY_NAME[c.difficulty][2], DIFFICULTY_NAME[c.difficulty][3]) : DIFFICULTY[c.difficulty].desc) : t('請在城鎮或安全區更改難度。', 'Change difficulty in town or a safe zone.')}
-        value={c.difficulty}
-        options={Object.entries(DIFFICULTY).map(([k, v]) => [k, DIFFICULTY_NAME[k] ? t(DIFFICULTY_NAME[k][0], DIFFICULTY_NAME[k][1]) : v.name]) as [typeof c.difficulty, string][]}
-        onChange={(v) => {
-          if (!p.safe) { log(t('請在城鎮安全區更改難度。', 'Choose a difficulty in town.')); g.bus.emit('deny'); return; }
-          c.difficulty = v;
-          const dp = DIFFICULTY_NAME[v];
-          toast(dp ? t(dp[0], dp[1]) : DIFFICULTY[v].name, dp ? t(dp[2], dp[3]) : DIFFICULTY[v].desc, 3.4);
-          g.bus.emit('build:changed');
-        }}
-      />
       <div class="label">{t('冒險紀錄', 'Journey')}</div>
       <div class="sheet">
         <div><span>{t('擊殺怪物', 'Kills')}</span>{c.tally.kills}</div>
@@ -701,6 +752,7 @@ export function BountyPanel() {
     const done = b.have >= b.need;
     return (
       <Panel id="bounty" title={npc ? t(`${npc.name} 的賞金佈告欄`, `${npc.name}’s board`) : t('賞金任務', 'Bounty')} side="left">
+        <TownDifficultyBox />
         <p>「{done ? t('幹得好！這是你應得的報酬。', 'Good work out there. Here is your pay.') : t('還在執行中嗎？完成後再回來找我。', 'Still at it? Come back when it is done.')}」</p>
         <div class="offer">
           <strong>{g.bounties.title(b)}</strong>
@@ -716,6 +768,7 @@ export function BountyPanel() {
   }
   return (
     <Panel id="bounty" title={npc ? t(`${npc.name} 的賞金佈告欄`, `${npc.name}’s board`) : t('賞金任務', 'Bounties')} side="left">
+      <TownDifficultyBox />
       <p>「{t('荒野總是需要英雄相助，挑一件委託吧。', 'There is always work for a hero. Take a job.')}」</p>
       {g.bounties.offers.filter(Boolean).map((o, i) => (
         <div class="offer">

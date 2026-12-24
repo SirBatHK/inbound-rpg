@@ -12,7 +12,7 @@ import { xpToNext, LEVEL_CAP, attrPointsEarned, attrPointsSpent } from '../game/
 import { pointsEarned, pointsSpent, rankOf } from '../game/rules/tree';
 import { BAR_SIZE } from '../game/state/character';
 import type { Monster } from '../game/types';
-import { LABELS, lang, t, trRarity } from '../i18n';
+import { DIFFICULTY_NAME, LABELS, lang, t, trRarity } from '../i18n';
 import { trBiomeName, trBoonName, trEliteAffixName, trSiteName } from '../i18n/content';
 import { petDisplayName } from '../game/systems/pet';
 import { activeAutoSalvageRarities } from '../game/rules/pet';
@@ -114,6 +114,11 @@ function Status() {
           <button type="button" class={`pill cook-pill ${cookedBuffs.length > 0 || cookableCount > 0 ? 'on' : ''}`} title={t('開啟隨身料理鍋（用食材製作增益料理）', 'Open Cooking Pot')} onClick={() => togglePanel('cooking')}>
             {cookLabel}
           </button>
+          {p.safe && (
+            <button type="button" class="pill diff-pill on" title={t('目前位於城鎮安全區：點擊更改遊戲難度', 'In town safe zone: click to change game difficulty')} onClick={() => togglePanel('character')}>
+              {`⚔️ ${t('難度', 'Diff')}·${DIFFICULTY_NAME[c.difficulty] ? t(DIFFICULTY_NAME[c.difficulty][0], DIFFICULTY_NAME[c.difficulty][1]) : c.difficulty}`}
+            </button>
+          )}
           <button type="button" class={`pill party-pill ${inParty ? 'on' : ''} ${coop.pendingInvite && !inParty ? 'invite' : ''}`} title={t('開啟多人派對房間', 'Open Co-op Party Room')} onClick={() => togglePanel('party')}>
             {partyLabel}
           </button>

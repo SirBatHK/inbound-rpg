@@ -272,12 +272,14 @@ export class Combat {
 
   grantXp(n: number): void {
     const g = this.game, c = g.player.char;
-    if (c.level >= LEVEL_CAP) return;
+    if (!Number.isFinite(n) || n <= 0) return;
     c.xp += n;
     g.bus.emit('xp', { amount: n });
-    while (c.level < LEVEL_CAP && c.xp >= xpToNext(c.level)) {
+    let ups = 0;
+    while (c.level < LEVEL_CAP && c.xp >= xpToNext(c.level) && ups < 200) {
       c.xp -= xpToNext(c.level);
       c.level++;
+      ups++;
       g.playerSystem.recompile(true);
       g.player.hp = g.player.maxHp;
       g.player.resource = Math.max(g.player.resource, g.player.build.cls.resource.startFull ? g.player.build.derived.maxResource : 0);

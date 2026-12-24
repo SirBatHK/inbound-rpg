@@ -485,6 +485,10 @@ html[lang="zh-Hant"] h1, html[lang="zh-Hant"] h2, html[lang="zh-Hant"] h3 { font
 
 .npc-switch-bar { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding-bottom: 6px; border-bottom: 1.4px dashed rgba(98, 60, 30, 0.35); }
 .npc-switch-bar .btn { width: 100%; text-align: center; font-weight: 700; }
+.town-diff-box { display: grid; gap: 6px; padding: 8px 10px; border-radius: 7px; border: 1.5px solid rgba(154, 71, 8, 0.5); background: rgba(252, 244, 224, 0.72); }
+.town-diff-box.locked { border-color: rgba(98, 60, 30, 0.3); background: rgba(241, 235, 220, 0.55); }
+.status-pills .diff-pill { cursor: pointer; border-color: #8f2d1b; color: #61190c; background: rgba(232, 124, 96, 0.32); }
+.status-pills .diff-pill:hover { transform: translateY(-1px); background: rgba(232, 124, 96, 0.46); }
 .forge-tabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 6px; }
 .forge-tabs .btn { width: 100%; text-align: center; font-weight: 700; }
 .forge-mat-bar { display: flex; flex-wrap: wrap; gap: 6px 10px; padding: 6px 9px; border-radius: 6px; border: 1.2px solid rgba(98, 60, 30, 0.35); background: rgba(255, 250, 238, 0.72); font-size: 0.85em; color: var(--dim); }

@@ -110,6 +110,6 @@ export const CLUSTERS: { id: ClusterId; name: string; req: number; subReq: numbe
   { id: 'key', name: 'Key Passive', req: 22, subReq: 999 },
 ];
 
-export const SKILL_MAX_RANK = 5;
+export const SKILL_MAX_RANK = Number.POSITIVE_INFINITY;
 export const PASSIVE_RANK_STEP = 0.1;
 export const START_POINTS = 3;

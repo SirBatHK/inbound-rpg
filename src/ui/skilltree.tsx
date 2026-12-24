@@ -226,11 +226,13 @@ function NodeButton({ node, tree, isSub, sel, onSel, onLearn, big = false }: {
   const def = node.skill ? skillDef(node.skill) : null;
   const icon = def ? skillIcon(def.icon, def.element) : glyph(node.icon, node.kind === 'key' ? '#d64634' : '#e2bc82');
   const kind = node.kind === 'enhance' ? '+' : node.kind === 'upgrade' ? (node.id.endsWith(':a') ? 'A' : 'B') : '';
+  const unlimited = !Number.isFinite(node.max);
+  const rankLabel = unlimited ? `Lv.${r}` : `${r}/${node.max}`;
   return (
     <button
       type="button"
       class={`node k-${node.kind} ${big ? 'big' : ''} ${r > 0 ? 'has' : ''} ${can ? 'can' : ''} ${sel === node.id ? 'sel' : ''}`}
-      aria-label={`${nodeName(node)} (${r}/${node.max})`}
+      aria-label={`${nodeName(node)} (${rankLabel})`}
       aria-pressed={sel === node.id}
       onClick={() => { if (sel === node.id && can) onLearn(node.id); else onSel(node.id); }}
       onDblClick={() => onLearn(node.id)}
@@ -238,7 +240,7 @@ function NodeButton({ node, tree, isSub, sel, onSel, onLearn, big = false }: {
     >
       <Icon svg={icon} />
       {kind && <span class="tag">{kind}</span>}
-      {node.max > 1 && <span class="rank">{r}/{node.max}</span>}
+      {(unlimited || node.max > 1) && <span class="rank">{rankLabel}</span>}
     </button>
   );
 }
@@ -255,6 +257,7 @@ function NodeDetail({ node, tree, isSub, onLearn, onRefund, onAssign, left }: {
   const can = canAllocate(tree, c.tree, node.id, left, isSub);
   const back = canRefund(tree, c.tree, node.id, isSub ? [] : lockedNodes(tree, c.tree), isSub);
   const resNm = lang.value === 'zh' ? (p.build.cls.resource.nameZh ?? p.build.cls.resource.name) : p.build.cls.resource.name;
+  const unlimited = !Number.isFinite(node.max);
   return (
     <div class="node-detail">
       <h3>{nodeName(node)}</h3>
@@ -265,7 +268,7 @@ function NodeDetail({ node, tree, isSub, onLearn, onRefund, onAssign, left }: {
             : node.kind === 'upgrade' ? t('分支升級（二選一）', 'Upgrade (choose 1 of 2)')
               : node.kind === 'key' ? t('終極核心被動（二選一）', 'Key passive (choose 1)')
                 : t('被動天賦', 'Passive')}
-        {node.max > 1 ? ` · ${r}/${node.max}` : r ? t(' · 已習得', ' · learned') : ''}
+        {unlimited ? t(` · Lv.${r}（無上限）`, ` · Lv.${r} (Uncapped)`) : node.max > 1 ? ` · ${r}/${node.max}` : r ? t(' · 已習得', ' · learned') : ''}
       </div>
       {def && node.kind === 'skill' ? <>
         <p>{skillText(def, state?.params ?? null)}</p>
@@ -277,7 +280,7 @@ function NodeDetail({ node, tree, isSub, onLearn, onRefund, onAssign, left }: {
           {(state?.params.cooldown ?? def.params.cooldown) ? <div><span>{t('冷卻', 'Cooldown')}</span>{(state?.params.cooldown ?? def.params.cooldown).toFixed(1)}s</div> : null}
           {state && state.rank > r ? <div><span>{t('有效等級', 'Rank')}</span>{state.rank} (+{state.rank - r})</div> : null}
         </div>
-        {r < SKILL_MAX_RANK && <p class="dim small">{t('每提升 1 級：傷害／效果係數 +10%。', 'Each rank: +10% damage / scaling.')}</p>}
+        {r < SKILL_MAX_RANK && <p class="dim small">{t('每提升 1 級：傷害／效果係數 +10%（等級無上限）。', 'Each rank: +10% damage / scaling (uncapped).')}</p>}
       </> : <p>{nodeDesc(node)}</p>}
       <div class="pair">
         <button type="button" class="btn primary" disabled={!can.ok} onClick={() => onLearn(node.id)}>{r ? LABELS.addPoint() : LABELS.learn()}</button>

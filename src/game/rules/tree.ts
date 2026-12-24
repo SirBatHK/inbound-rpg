@@ -55,7 +55,7 @@ export function buildTree(cls: ClassDef): Tree {
     }));
   }
   for (const p of cls.passives) {
-    add({ id: p.id, kind: 'passive', cluster: p.cluster, max: p.max, name: p.name, nameZh: p.nameZh, desc: p.desc, descZh: p.descZh, effects: p.effects, icon: p.icon });
+    add({ id: p.id, kind: 'passive', cluster: p.cluster, max: SKILL_MAX_RANK, name: p.name, nameZh: p.nameZh, desc: p.desc, descZh: p.descZh, effects: p.effects, icon: p.icon });
   }
   for (const k of cls.keys) {
     add({ id: k.id, kind: 'key', cluster: 'key', max: 1, exclusive: 'key', name: k.name, nameZh: k.nameZh, desc: k.desc, descZh: k.descZh, effects: k.effects, icon: k.icon });

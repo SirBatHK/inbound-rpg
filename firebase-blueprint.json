@@ -63,7 +63,7 @@
         },
         "level": {
           "type": "integer",
-          "description": "Hero level (1-99)."
+          "description": "Hero level (uncapped in gameplay, 1-1000000)."
         },
         "played": {
           "type": "number",

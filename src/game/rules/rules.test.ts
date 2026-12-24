@@ -659,5 +659,29 @@ describe('Chinese region/site localization and Blacksmith Upgrade & Reforge', ()
   });
 });
 
+describe('Uncapped hero level and skill ranks', () => {
+  it('supports hero levels above 99 and skill/passive ranks above 5 while keeping binary upgrades capped at 1', async () => {
+    const { LEVEL_CAP, xpToNext } = await import('./stats');
+    const { SKILL_MAX_RANK } = await import('../content/skills');
+
+    expect(LEVEL_CAP).toBe(Number.POSITIVE_INFINITY);
+    expect(SKILL_MAX_RANK).toBe(Number.POSITIVE_INFINITY);
+    expect(xpToNext(150)).toBeGreaterThan(xpToNext(99));
+
+    const tree = buildTree(CLASSES.swordsman);
+    expect(canAllocate(tree, { sw_slash: 12 }, 'sw_slash', 1).ok).toBe(true);
+    expect(canAllocate(tree, { sw_slash: 12, sw_p_steel: 8 }, 'sw_p_steel', 1).ok).toBe(true);
+    // Binary enhance/upgrade/key nodes remain capped at 1
+    expect(canAllocate(tree, { sw_slash: 12, 'sw_slash+': 1 }, 'sw_slash+', 1).ok).toBe(false);
+
+    const c = newCharacter('swordsman', '無極劍客', 55);
+    c.level = 150;
+    c.tree.sw_slash = 20;
+    const b = compileBuild({ char: c });
+    expect(b.skills.get('sw_slash')!.rank).toBe(20);
+    expect(b.skills.get('sw_slash')!.params.coef).toBeGreaterThan(2.5);
+  });
+});
+
 
 
