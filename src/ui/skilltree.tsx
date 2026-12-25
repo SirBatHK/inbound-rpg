@@ -106,19 +106,37 @@ export function SkillTree() {
   const orderedClasses = [primaryCls, ...CLASS_LIST.filter((cl) => cl.id !== primaryCls.id)];
   const grantedSkills = [...p.build.skills.values()].filter((s) => s.granted);
   const resNm = lang.value === 'zh' ? (p.build.cls.resource.nameZh ?? p.build.cls.resource.name) : p.build.cls.resource.name;
+  const [uniqueOpen, setUniqueOpen] = useState(false);
 
   return (
     <section class="overlay plate skilltree" role="dialog" aria-label={LABELS.skillTree()} onKeyDown={onKey}>
       <header>
         <h2>{LABELS.skillTree()}</h2>
         <div class="head-actions">
-          <span class={left > 0 ? 'points' : 'dim'} aria-live="polite">
-            {left > 0 ? t(`剩餘 ${left} 點技能點`, `${left} point${left === 1 ? '' : 's'} to spend`) : t(`已分配 ${spent} 點`, `${spent} points spent`)}
-          </span>
           <button type="button" class="btn small" onClick={resetAll}>{LABELS.refundAll()}</button>
           <button type="button" class="x" aria-label="Close" onClick={() => closePanel('skills')}>×</button>
         </div>
       </header>
+      <div class="skill-points-bar" aria-live="polite">
+        <span class={`sp-badge ${left > 0 ? 'has' : ''}`}>
+          {left > 0
+            ? t(`✨ 剩餘技能點：${left}`, `✨ Skill Points: ${left}`)
+            : t('技能點：0', 'Skill Points: 0')}
+        </span>
+        <span class="sp-meta dim">
+          {t(`已分配 ${spent} / 共 ${earned} 點`, `Spent ${spent} / ${earned}`)}
+        </span>
+        {grantedSkills.length > 0 && (
+          <button
+            type="button"
+            class={`btn xs sp-unique-btn ${uniqueOpen ? 'primary' : ''}`}
+            aria-expanded={uniqueOpen}
+            onClick={() => setUniqueOpen((v) => !v)}
+          >
+            {t(`★ 獨特技 (${grantedSkills.length}) ${uniqueOpen ? '▲' : '▼'}`, `★ Unique (${grantedSkills.length}) ${uniqueOpen ? '▲' : '▼'}`)}
+          </button>
+        )}
+      </div>
       <div class="class-tabs" role="tablist" aria-label="Class trees">
         {orderedClasses.map((cl) => {
           const isMain = cl.id === primaryCls.id;
@@ -129,52 +147,52 @@ export function SkillTree() {
               class={`btn small tab-btn ${viewClass === cl.id ? 'primary' : ''}`}
               onClick={() => switchTab(cl.id)}
             >
-              {isMain ? `${LABELS.primaryClassTab()}：${clsLabel(cl.id)}` : `${LABELS.subClassTab()}：${clsLabel(cl.id)}`}
+              {isMain ? `★ ${clsLabel(cl.id)}` : clsLabel(cl.id)}
               {subPts > 0 ? ` (${subPts})` : ''}
             </button>
           );
         })}
       </div>
-      {isSub && <p class="dim small sub-banner">{LABELS.subClassHint()}</p>}
-      {grantedSkills.length > 0 && (
-        <section class="unique-skills-bar" aria-label={t('獨特裝備技能', 'Unique Gear Skills')}>
-          <div class="label">{t('★ 獨特裝備賦予主動技（點擊按鈕直接配置至快捷列 1–6）', '★ Unique Gear Active Skills (click a slot to equip on hotbar)')}</div>
-          <div class="unique-skills-grid">
-            {grantedSkills.map((gs) => {
-              const nm = lang.value === 'zh' ? (gs.def.nameZh ?? gs.def.name) : gs.def.name;
-              return (
-                <div class="unique-skill-card" key={gs.def.id}>
-                  <div class="usk-top">
-                    <Icon svg={skillIcon(gs.def.icon, gs.def.element)} class="usk-ico" />
-                    <div>
-                      <strong>{nm}</strong>
-                      <div class="dim small">
-                        {trElement(gs.def.element)}
-                        {gs.params.cooldown ? ` · ${t(`冷卻 ${gs.params.cooldown.toFixed(1)}s`, `CD ${gs.params.cooldown.toFixed(1)}s`)}` : ''}
-                        {gs.params.cost ? ` · ${gs.params.cost} ${resNm}` : ''}
-                      </div>
-                    </div>
-                  </div>
-                  <p class="small">{skillText(gs.def, gs.params)}</p>
-                  <div class="usk-slots">
-                    {Array.from({ length: BAR_SIZE }, (_, i) => (
-                      <button
-                        type="button"
-                        class={`btn small ${c.bar[i] === gs.def.id ? 'primary' : ''}`}
-                        onClick={() => assign(i, gs.def.id)}
-                      >
-                        {bindingLabel(SLOT_ACTIONS[i])}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </section>
-      )}
       <div class="tree-layout">
         <div class="branches">
+          {isSub && <p class="dim small sub-banner">{LABELS.subClassHint()}</p>}
+          {grantedSkills.length > 0 && uniqueOpen && (
+            <section class="unique-skills-bar" aria-label={t('獨特裝備技能', 'Unique Gear Skills')}>
+              <div class="label">{t('★ 獨特裝備賦予主動技（點擊按鈕直接配置至快捷列 1–6）', '★ Unique Gear Active Skills (click a slot to equip on hotbar)')}</div>
+              <div class="unique-skills-grid">
+                {grantedSkills.map((gs) => {
+                  const nm = lang.value === 'zh' ? (gs.def.nameZh ?? gs.def.name) : gs.def.name;
+                  return (
+                    <div class="unique-skill-card" key={gs.def.id}>
+                      <div class="usk-top">
+                        <Icon svg={skillIcon(gs.def.icon, gs.def.element)} class="usk-ico" />
+                        <div>
+                          <strong>{nm}</strong>
+                          <div class="dim small">
+                            {trElement(gs.def.element)}
+                            {gs.params.cooldown ? ` · ${t(`冷卻 ${gs.params.cooldown.toFixed(1)}s`, `CD ${gs.params.cooldown.toFixed(1)}s`)}` : ''}
+                            {gs.params.cost ? ` · ${gs.params.cost} ${resNm}` : ''}
+                          </div>
+                        </div>
+                      </div>
+                      <p class="small">{skillText(gs.def, gs.params)}</p>
+                      <div class="usk-slots">
+                        {Array.from({ length: BAR_SIZE }, (_, i) => (
+                          <button
+                            type="button"
+                            class={`btn small ${c.bar[i] === gs.def.id ? 'primary' : ''}`}
+                            onClick={() => assign(i, gs.def.id)}
+                          >
+                            {bindingLabel(SLOT_ACTIONS[i])}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          )}
           {CLUSTERS.map((cl) => {
             const req = clusterReq(cl.id, isSub);
             if (isSub && req >= 999) return null;
@@ -260,16 +278,25 @@ function NodeDetail({ node, tree, isSub, onLearn, onRefund, onAssign, left }: {
   const unlimited = !Number.isFinite(node.max);
   return (
     <div class="node-detail">
-      <h3>{nodeName(node)}</h3>
-      <div class="dim">
-        {node.kind === 'skill' && def
-          ? `${trCluster(def.category)} · ${trElement(def.element)}`
-          : node.kind === 'enhance' ? t('技能強化', 'Enhancement')
-            : node.kind === 'upgrade' ? t('分支升級（二選一）', 'Upgrade (choose 1 of 2)')
-              : node.kind === 'key' ? t('終極核心被動（二選一）', 'Key passive (choose 1)')
-                : t('被動天賦', 'Passive')}
-        {unlimited ? t(` · Lv.${r}（無上限）`, ` · Lv.${r} (Uncapped)`) : node.max > 1 ? ` · ${r}/${node.max}` : r ? t(' · 已習得', ' · learned') : ''}
+      <div class="node-detail-head">
+        <div>
+          <h3>{nodeName(node)}</h3>
+          <div class="dim small">
+            {node.kind === 'skill' && def
+              ? `${trCluster(def.category)} · ${trElement(def.element)}`
+              : node.kind === 'enhance' ? t('技能強化', 'Enhancement')
+                : node.kind === 'upgrade' ? t('分支升級（二選一）', 'Upgrade (choose 1 of 2)')
+                  : node.kind === 'key' ? t('終極核心被動（二選一）', 'Key passive (choose 1)')
+                    : t('被動天賦', 'Passive')}
+            {unlimited ? t(` · Lv.${r}（無上限）`, ` · Lv.${r} (Uncapped)`) : node.max > 1 ? ` · ${r}/${node.max}` : r ? t(' · 已習得', ' · learned') : ''}
+          </div>
+        </div>
       </div>
+      <div class="pair">
+        <button type="button" class="btn small primary" disabled={!can.ok} onClick={() => onLearn(node.id)}>{r ? LABELS.addPoint() : LABELS.learn()}</button>
+        <button type="button" class="btn small" disabled={!back.ok} onClick={() => onRefund(node.id)}>{LABELS.refund()}</button>
+      </div>
+      {!can.ok && <p class="dim small">{can.reason}</p>}
       {def && node.kind === 'skill' ? <>
         <p>{skillText(def, state?.params ?? null)}</p>
         <div class="sheet small">
@@ -282,11 +309,6 @@ function NodeDetail({ node, tree, isSub, onLearn, onRefund, onAssign, left }: {
         </div>
         {r < SKILL_MAX_RANK && <p class="dim small">{t('每提升 1 級：傷害／效果係數 +10%（等級無上限）。', 'Each rank: +10% damage / scaling (uncapped).')}</p>}
       </> : <p>{nodeDesc(node)}</p>}
-      <div class="pair">
-        <button type="button" class="btn primary" disabled={!can.ok} onClick={() => onLearn(node.id)}>{r ? LABELS.addPoint() : LABELS.learn()}</button>
-        <button type="button" class="btn" disabled={!back.ok} onClick={() => onRefund(node.id)}>{LABELS.refund()}</button>
-      </div>
-      {!can.ok && <p class="dim small">{can.reason}</p>}
       {node.kind === 'skill' && r > 0 && <>
         <div class="label">{LABELS.putOnBar()}</div>
         <div class="bar-slots">
