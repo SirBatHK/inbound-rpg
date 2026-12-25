@@ -153,7 +153,7 @@ export class Skills {
       if (def.behavior === 'heal') {
         const amt = p.maxHp * (P.pct ?? 0.35) * p.build.derived.healing;
         g.coop.sendPartySupport({ kind: 'heal', amount: amt, x: p.x, z: p.z, radius: 12 });
-      } else if (def.behavior === 'buff' && def.status && (def.id === 'cl_blessing' || def.id === 'sw_battle_cry')) {
+      } else if (def.behavior === 'buff' && def.status && (def.id === 'cl_blessing' || def.id === 'sw_battle_cry' || def.id === 'sk_iron_bastion' || def.id === 'sk_taunt_oath')) {
         g.coop.sendPartySupport({ kind: 'buff', status: def.status, dur: P.duration ?? 8, potency: P.potency ?? 0.25, x: p.x, z: p.z, radius: 12 });
         if (P.healPct) g.coop.sendPartySupport({ kind: 'heal', amount: p.maxHp * P.healPct, x: p.x, z: p.z, radius: 12 });
       }
@@ -485,9 +485,42 @@ export class Skills {
     this.traps.length = w;
   }
 
+  tauntAround(x: number, z: number, radius: number, duration: number, potency = 0.18, pull = 0, quiet = false): number {
+    const g = this.game, p = g.player;
+    const d = p.build.derived.statusDuration;
+    let count = 0;
+    for (const m of g.monsters) {
+      if (m.dead) continue;
+      const dx = m.x - x, dz = m.z - z, dist = Math.hypot(dx, dz);
+      if (dist > radius + m.radius) continue;
+      const had = m.statuses.some((s) => s.id === 'taunt' && s.left > 0);
+      g.status.apply(m, 'taunt', duration * d, potency);
+      m.ai.target = p;
+      m.ai.provoked = true;
+      if (m.ai.state === 'idle' || m.ai.state === 'home') m.ai.state = 'chase';
+      if (pull > 0 && dist > 1.2 && m.ai.state !== 'special' && !m.guard && !m.affixes.includes('stonehide') && !m.boss) {
+        const k = -Math.min(pull * 2.2, dist * 2.4);
+        m.ai.pushX = dx / dist * k;
+        m.ai.pushZ = dz / dist * k;
+      }
+      if (!quiet && !had) {
+        g.fx.spawn('mark', m.x, m.y + 0.12, m.z, { size: m.radius * 2.5, life: Math.min(duration, 4), color: FX_COLORS.GOLD, ground: true, follow: m, dy: 0.12 });
+        g.bus.emit('miss', { target: m, text: 'Taunt!' });
+      }
+      count++;
+    }
+    if (!quiet && count > 0) {
+      g.fx.nova(x, g.world.surface(x, z), z, Math.min(radius, 8), FX_COLORS.GOLD);
+    }
+    return count;
+  }
+
   hit(ctx: CastCtx, m: Monster, coefKey: string, mult = 1, fromX?: number, fromZ?: number, plain = false) {
     const g = this.game, p: Player = g.player;
-    const base = g.combat.weaponRoll() * (ctx.P[coefKey] ?? 0) * mult;
+    let base = g.combat.weaponRoll() * (ctx.P[coefKey] ?? 0) * mult;
+    if (base > 0 && ctx.P.thornsScale) {
+      base += (p.build.derived.thorns * 0.65 + p.build.derived.armor * 0.25) * ctx.P.thornsScale * mult;
+    }
     if (base <= 0) {
       if (!plain) g.combat.touch(m, ctx.P);
       return null;

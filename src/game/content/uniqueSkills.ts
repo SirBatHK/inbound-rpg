@@ -150,6 +150,27 @@ export const UNIQUE_SKILLS: SkillDef[] = [
       { name: '', desc: '', effects: [] },
     ],
   },
+  {
+    id: 'u_star_aegis',
+    name: 'Starwall Retribution',
+    nameZh: '星輝裁決壁壘',
+    category: 'mastery',
+    tags: ['mastery', 'defensive', 'area', 'holy'],
+    element: 'holy',
+    icon: 'shield',
+    behavior: 'nova',
+    targeting: 'self',
+    anim: 'cast',
+    range: 5.5,
+    params: { coef: 2.2, radius: 5.5, taunt: 8, tauntRadius: 13, tauntPull: 3.2, barrierPct: 0.35, barrierDur: 6, sunder: 0.25, thornsScale: 1.5, cost: 18, cooldown: 7, castTime: 0.34, heavy: 1 },
+    desc: 'Unleash a radiant Holy fortress burst for {coef} holy damage (scaling with Thorns & Armor), pulling & Taunting foes within {tauntRadius}m and granting a {barrierPct} barrier.',
+    descZh: '引爆星穹聖盾之力，向周圍釋放 {coef} 神聖範圍衝擊（受反傷與護甲加成），拉近並嘲諷 {tauntRadius} 米內所有敵人，同時獲得 {barrierPct} 護盾！',
+    enhance: { desc: '', effects: [] },
+    upgrades: [
+      { name: '', desc: '', effects: [] },
+      { name: '', desc: '', effects: [] },
+    ],
+  },
 ];
 
 export const UNIQUE_SKILL: Record<SkillId, SkillDef> = Object.fromEntries(UNIQUE_SKILLS.map((s) => [s.id, s]));

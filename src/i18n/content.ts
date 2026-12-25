@@ -120,6 +120,7 @@ export const ASPECT_ZH: Record<string, { name: string; desc: string }> = {
   tempest: { name: '狂嵐之', desc: '「連鎖閃電」額外彈跳 {v} 次。' },
   cataclysm_a: { name: '墜星之', desc: '「隕石墜擊」額外在附近落下 {v} 顆隕石。' },
   seraphic: { name: '熾天使之', desc: '神聖技能造成的傷害提高 {v}（乘算）。' },
+  star_thorns: { name: '星棘之', desc: '反傷 +{v}，且護甲 +22%。' },
   sanctified: { name: '聖化之', desc: '「治癒禱言」治療量提高 {v}，並賦予「神聖祝福」（提升攻擊力）。' },
   necrolord: { name: '死靈領主之', desc: '最大召喚物上限 +{v}，且召喚物傷害 +20%。' },
   legion_a: { name: '萬靈統領之', desc: '最大召喚物上限 +{v}，且召喚物生命值與傷害各 +15%。' },
@@ -177,6 +178,11 @@ export const UNIQUE_ZH: Record<string, { name: string; flavor: string; desc: str
     name: '點金錢袋',
     flavor: '錢袋越沉重，荒野裡的怪物越爭先恐後替主人效勞。',
     desc: '怪物聘用／召喚上限 +{v}、金幣掉率 +100%，且「撒金連射」額外多射出 2 枚金幣。解鎖獨特技能：星辰殞落陣。',
+  },
+  starwall: {
+    name: '星穹神盾',
+    flavor: '以墜落星光鍛造而成的巨盾，每一次格擋都會回敬耀眼神聖反擊。',
+    desc: '護甲 +45%、反傷 +{v}，且受擊時在攻擊者周圍被動觸發神聖反擊爆裂（冷卻 2 秒）。解鎖獨特技能：星輝裁決壁壘。',
   },
 };
 

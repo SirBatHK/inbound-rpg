@@ -183,7 +183,7 @@ describe('skill tree & cross-class', () => {
   });
 
   it('starts every class with valid starting skills on bar', () => {
-    expect(CLASS_LIST.length).toBe(6);
+    expect(CLASS_LIST.length).toBe(7);
     for (const cls of CLASS_LIST) {
       const c = newCharacter(cls.id, 'Test', 1);
       expect(c.level).toBe(1);
@@ -978,6 +978,93 @@ describe('High-level equipment proportional stat scaling', () => {
     // Implicits scale smoothly with ilvl
     expect(implicitValue('critDamage', 0.12, 100)).toBeGreaterThan(0.35);
     expect(implicitValue('resourceMax', 10, 100)).toBeGreaterThan(25);
+  });
+});
+
+describe('Paladin (聖騎士) class', () => {
+  it('initializes with sword, shield, high HP/armor/block/thorns, and passive Holy attack', () => {
+    const sk = newCharacter('starknight', '聖光騎士', 77);
+    const sw = newCharacter('swordsman', '劍士', 77);
+    expect(sk.classId).toBe('starknight');
+    expect(CLASSES.starknight.name).toBe('Paladin');
+    expect(CLASSES.starknight.nameZh).toBe('聖騎士');
+    expect(sk.equipment.mainhand?.base).toBe('sword');
+    expect(sk.equipment.offhand?.base).toBe('shield');
+    expect(sk.equipment.chest?.base).toBe('jerkin');
+    expect(CLASSES.starknight.passiveAttack?.element).toBe('holy');
+    expect(CLASSES.starknight.passiveAttack?.orbs).toBeGreaterThanOrEqual(2);
+
+    const skBuild = compileBuild({ char: sk });
+    const swBuild = compileBuild({ char: sw });
+    expect(skBuild.derived.maxLife).toBeGreaterThan(swBuild.derived.maxLife * 1.3);
+    expect(skBuild.derived.armor).toBeGreaterThan(swBuild.derived.armor * 1.5);
+    expect(skBuild.derived.block).toBeGreaterThanOrEqual(0.25);
+    expect(skBuild.derived.taken).toBeLessThan(swBuild.derived.taken);
+    expect(skBuild.derived.thorns).toBeGreaterThan(0);
+  });
+
+  it('compiles defensive passives, bastion/thorns active buffs, taunt skills, and Holy skills', () => {
+    const sk = newCharacter('starknight', '星耀騎士', 78);
+    sk.level = 30;
+    const base = compileBuild({ char: sk });
+
+    sk.tree = {
+      sk_star_slash: 3,
+      sk_aegis_slam: 3,
+      sk_starfall_lance: 2,
+      sk_iron_bastion: 2,
+      sk_taunt_oath: 2,
+      sk_consecrated_ground: 1,
+      sk_astral_retribution: 1,
+      sk_celestial_citadel: 1,
+      sk_p_starlight: 3,
+      sk_p_bulwark: 3,
+      sk_p_thorns: 3,
+      sk_p_vanguard: 3,
+      sk_k_immortal_star: 1,
+    };
+
+    const tankBuild = compileBuild({
+      char: sk,
+      statuses: [
+        { id: 'bastion', left: 8, dur: 8, potency: 0.28, stacks: 1, tick: 0 },
+        { id: 'thorns', left: 8, dur: 8, potency: 1.0, stacks: 1, tick: 0 },
+      ],
+    });
+
+    expect(tankBuild.derived.maxLife).toBeGreaterThan(base.derived.maxLife * 1.5);
+    expect(tankBuild.derived.armor).toBeGreaterThan(base.derived.armor * 2);
+    expect(tankBuild.derived.thorns).toBeGreaterThan(base.derived.thorns + 120);
+    expect(tankBuild.derived.taken).toBeLessThan(0.6);
+    expect(tankBuild.derived.resist.holy).toBeGreaterThanOrEqual(0.3);
+
+    expect(tankBuild.skills.get('sk_taunt_oath')?.params.taunt).toBeGreaterThanOrEqual(9);
+    expect(tankBuild.skills.get('sk_taunt_oath')?.params.tauntRadius).toBeGreaterThanOrEqual(14);
+    expect(tankBuild.skills.get('sk_iron_bastion')?.def.status).toBe('bastion');
+    expect(tankBuild.skills.get('sk_starfall_lance')?.def.element).toBe('holy');
+    expect(tankBuild.skills.get('sk_consecrated_ground')?.def.element).toBe('holy');
+    expect(tankBuild.skills.get('sk_astral_retribution')?.params.thornsScale).toBeGreaterThanOrEqual(1);
+    expect(tankBuild.triggers.some((tr) => tr.on === 'hurt')).toBe(true);
+  });
+
+  it('supports Star Knight signature unique shield Aegis of the Starwall and its unique skill', () => {
+    const sk = newCharacter('starknight', '星耀騎士', 79);
+    sk.level = 20;
+    const shield = generateItem(new Rng(99), { ilvl: 20, rarity: 'unique', unique: 'starwall', classId: 'starknight' });
+    expect(shield.unique).toBe('starwall');
+    expect(canEquip(CLASSES.starknight, shield, sk.level).ok).toBe(true);
+    expect(uniqueGrantedSkill(shield)).toBe('u_star_aegis');
+
+    sk.equipment.offhand = shield;
+    const built = compileBuild({ char: sk });
+    expect(built.skills.has('u_star_aegis')).toBe(true);
+    expect(built.skills.get('u_star_aegis')?.granted).toBe(true);
+    expect(built.skills.get('u_star_aegis')?.params.taunt).toBeGreaterThan(0);
+
+    setLang('zh');
+    expect(displayName(shield)).toBe('星穹神盾');
+    expect(powerText(shield)).toContain('星輝裁決壁壘');
+    setLang('en');
   });
 });
 

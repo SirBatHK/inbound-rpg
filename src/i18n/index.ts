@@ -95,7 +95,7 @@ export const RARITY_NAME: Record<string, [string, string]> = {
 export const ATTR_NAME: Record<string, [string, string, string, string]> = {
   might: ['力量', 'Might', '提升物理護甲與近戰威力；劍士的核心屬性。', 'Armor & physical power. Primary stat for Spellblades.'],
   grace: ['敏捷', 'Grace', '提升暴擊率、閃避與攻速，所有職業皆受惠。', 'Crit chance, dodge & speed for every hero.'],
-  vigor: ['體質', 'Vigor', '提升生命上限、回血與召喚物血量。', 'Max health, regeneration & minion vitality.'],
+  vigor: ['體質', 'Vigor', '提升生命上限、回血與召喚物血量；聖騎士的核心屬性。', 'Max health, regeneration & minion vitality. Primary stat for Paladins.'],
   mind: ['智力', 'Mind', '提升元素、神聖與死靈召喚威力，以及元素抗性。', 'Elemental, Holy & Necro power + resistances.'],
 };
 

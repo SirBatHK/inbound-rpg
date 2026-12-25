@@ -109,6 +109,12 @@ export class Combat {
     if (P.poison) st.applyDot(m, 'poison', amount, P.poison, (P.poisonDur ?? 4) * d);
     if (P.chill) st.apply(m, 'chill', 3 * d, P.chill);
     if (P.slow) st.apply(m, 'slow', (P.slowDur ?? 2) * d, P.slow);
+    if (P.tauntHit) {
+      st.apply(m, 'taunt', P.tauntHit * d, P.tauntPotency ?? 0.18);
+      m.ai.target = this.game.player;
+      m.ai.provoked = true;
+      if (m.ai.state === 'idle' || m.ai.state === 'home') m.ai.state = 'chase';
+    }
   }
 
   private applyOnHitRules(m: Monster, h: HeroHit, amount: number): void {
@@ -156,18 +162,32 @@ export class Combat {
     if (p.dead) return false;
     if (p.invuln > 0) { if (!quiet) g.bus.emit('miss', { target: p, text: 'Untouched' }); return false; }
     const night = 1 + 0.2 * g.stakes.night();
-    const res = resolveHit(this.monsterAttacker(m), this.heroDefender(Math.hypot(p.x - m.x, p.z - m.z)), {
-      base: m.atk * mult * night * (0.85 + g.rng.next() * 0.3), element, tags: [], canCrit: false,
+    const taunted = m.statuses.find((s) => s.id === 'taunt' && s.left > 0);
+    const tauntMul = taunted ? 1 - Math.min(0.35, taunted.potency || 0.15) : 1;
+    const rawAtk = m.atk * mult * night * tauntMul * (0.85 + g.rng.next() * 0.3);
+    const dist = Math.hypot(p.x - m.x, p.z - m.z);
+    const res = resolveHit(this.monsterAttacker(m), this.heroDefender(dist), {
+      base: rawAtk, element, tags: [], canCrit: false,
     }, g.rng);
     if (res.dodged) { if (!quiet) g.bus.emit('miss', { target: p, text: 'Dodged' }); return false; }
     this.damage(p, res.amount, m, false, element, res.blocked);
     if (m.affixes.includes('frostbound')) g.status.apply(p, 'chill', 2, 0.3);
     if (m.affixes.includes('vampiric')) m.hp = Math.min(m.maxHp, m.hp + res.amount * 1.5);
-    const barbs = p.statuses.find((s) => s.id === 'thorns');
-    const thorns = p.build.derived.thorns + (barbs ? res.amount * barbs.potency : 0);
-    if (thorns > 0 && !m.dead && Math.hypot(p.x - m.x, p.z - m.z) < 4) this.damage(m, Math.round(thorns), p, false, 'physical');
+    const barbs = p.statuses.find((s) => s.id === 'thorns' && s.left > 0);
+    const bastion = p.statuses.find((s) => s.id === 'bastion' && s.left > 0);
+    const isStarKnight = p.char.classId === 'starknight';
+    const thornsRange = isStarKnight || bastion || barbs ? 12 : 6;
+    let thorns = p.build.derived.thorns + (barbs ? Math.max(res.amount, rawAtk * 0.5) * barbs.potency + p.build.derived.armor * 0.25 * barbs.potency : 0);
+    if (thorns > 0 && (res.blocked || bastion)) thorns *= 1.35;
+    if (thorns > 0 && !m.dead && dist < thornsRange) {
+      const reflEl: Element = isStarKnight || bastion ? 'holy' : 'physical';
+      const reflAmt = Math.max(1, Math.round(thorns));
+      this.damage(m, reflAmt, p, false, reflEl);
+      g.fx.sparkle(m.x, m.y + m.height * 0.55, m.z, reflEl === 'holy' ? [250 / 255, 226 / 255, 136 / 255] : [232 / 255, 226 / 212, 212 / 255], 4);
+    }
     g.skills.fireTriggers('hurt', null, m, res.amount);
-    if (!m.dead && g.rng.chance(0.5)) g.passiveAttack.triggerRetribution(m);
+    const retribChance = res.blocked ? 1 : isStarKnight ? 0.8 : 0.5;
+    if (!m.dead && g.rng.chance(retribChance)) g.passiveAttack.triggerRetribution(m);
     return true;
   }
 

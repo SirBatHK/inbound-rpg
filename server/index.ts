@@ -47,7 +47,7 @@ const MIME: Record<string, string> = {
 
 const manager = new RoomManager();
 
-const VALID_CLASSES = new Set(['swordsman', 'elementalist', 'cleric', 'necromancer', 'chef', 'merchant']);
+const VALID_CLASSES = new Set(['swordsman', 'elementalist', 'cleric', 'necromancer', 'chef', 'merchant', 'starknight']);
 interface ServerTowerRecord {
   id: string;
   heroName: string;

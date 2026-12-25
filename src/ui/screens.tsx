@@ -20,6 +20,7 @@ const DEFAULT_LOOK: Record<ClassId, Look> = {
   necromancer: { tunic: 5, hair: 2 },
   chef: { tunic: 0, hair: 4 },
   merchant: { tunic: 3, hair: 0 },
+  starknight: { tunic: 1, hair: 4 },
 };
 
 const clsName = (id: ClassId) => lang.value === 'zh' ? (CLASSES[id].nameZh ?? CLASSES[id].name) : CLASSES[id].name;

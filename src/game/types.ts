@@ -5,7 +5,7 @@ import type { ItemInstance } from './rules/items';
 export type Vec3 = [number, number, number];
 export type Pencils = [Vec3, Vec3, Vec3];
 
-export type ClassId = 'swordsman' | 'elementalist' | 'cleric' | 'necromancer' | 'chef' | 'merchant';
+export type ClassId = 'swordsman' | 'elementalist' | 'cleric' | 'necromancer' | 'chef' | 'merchant' | 'starknight';
 export const ATTRS = ['might', 'grace', 'vigor', 'mind'] as const;
 export type Attr = typeof ATTRS[number];
 export const ELEMENTS = ['physical', 'fire', 'frost', 'storm', 'poison', 'shadow', 'holy'] as const;
@@ -27,10 +27,10 @@ export type MonsterRank = 'normal' | 'elite' | 'boss';
 export type NpcRole = 'smith' | 'alchemist' | 'warden' | 'stash' | 'tinker' | 'sage';
 
 export type StatusId =
-  | 'burn' | 'bleed' | 'poison' | 'chill' | 'freeze' | 'stun' | 'slow' | 'vulnerable' | 'marked' | 'sunder'
+  | 'burn' | 'bleed' | 'poison' | 'chill' | 'freeze' | 'stun' | 'slow' | 'vulnerable' | 'marked' | 'sunder' | 'taunt'
   | 'rally' | 'haste' | 'unstoppable' | 'thorns' | 'brand' | 'laststand' | 'bloodrage'
   | 'overflow' | 'ambush' | 'poised' | 'mending' | 'warded' | 'hawkeye'
-  | 'blessing' | 'elem_blade' | 'frenzy' | 'sanctuary';
+  | 'blessing' | 'elem_blade' | 'frenzy' | 'sanctuary' | 'bastion';
 
 export type EntityKind = 'player' | 'remote' | 'monster' | 'npc' | 'drop' | 'missile' | 'summon' | 'pet';
 export type SummonKind = 'skeleton' | 'wraith' | 'golem' | 'merc_sprout' | 'merc_puff' | 'merc_hog' | 'merc_wisp' | 'merc_crab' | 'merc_crag';

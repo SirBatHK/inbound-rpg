@@ -68,10 +68,13 @@ export class MonsterAI {
           if (d < 0.3) ai.going = false;
           else { dx = (ai.gx - m.x) / d * speed * 0.4; dz = (ai.gz - m.z) / d * speed * 0.4; }
         }
-        const notice = def.aggro > 0 && toP < def.aggro * (m.elite ? 1.3 : 1) * (1 + NIGHT_AGGRO * night) * (m.resident ? 1.6 : 1);
-        if (fair && (notice || ai.provoked)) { ai.state = 'chase'; ai.target = p; g.bus.emit('monster:alert', m); }
+        const taunted = m.statuses.some((s) => s.id === 'taunt' && s.left > 0);
+        const starAggro = p.char.classId === 'starknight' ? 1.3 : 1;
+        const notice = def.aggro > 0 && toP < def.aggro * starAggro * (m.elite ? 1.3 : 1) * (1 + NIGHT_AGGRO * night) * (m.resident ? 1.6 : 1);
+        if (fair && (notice || ai.provoked || taunted)) { ai.state = 'chase'; ai.target = p; g.bus.emit('monster:alert', m); }
       } else if (ai.state === 'chase') {
-        const tgt = ai.target && !ai.target.dead && !ai.target.gone ? ai.target : p;
+        const taunted = m.statuses.some((s) => s.id === 'taunt' && s.left > 0);
+        const tgt = taunted ? p : (ai.target && !ai.target.dead && !ai.target.gone ? ai.target : p);
         ai.target = tgt;
         const toT = Math.hypot(tgt.x - m.x, tgt.z - m.z);
         const reach = def.range + m.radius * 0.5 + (tgt.kind === 'summon' ? tgt.radius * 0.5 : 0);

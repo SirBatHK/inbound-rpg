@@ -86,7 +86,7 @@ function StatusTray() {
   const statuses = p.statuses.filter((s) => s.id !== 'warded' || p.barrier > 0);
   const activeSummons = g.summons.activeCount;
   const showSummons = activeSummons > 0 || c.classId === 'necromancer' || c.classId === 'merchant';
-  const showOrbs = !!p.build.cls.passiveAttack || rankOf(c.tree, 'c_radiant_orbs') > 0;
+  const showOrbs = !!p.build.cls.passiveAttack || rankOf(c.tree, 'c_radiant_orbs') > 0 || rankOf(c.tree, 'sk_p_starlight') > 0;
   const petCfg = c.pet;
   const salvageRarities = petCfg ? activeAutoSalvageRarities(petCfg) : [];
   const petLabel = petCfg?.enabled

@@ -6,6 +6,7 @@ import { CLERIC } from './cleric';
 import { NECROMANCER } from './necromancer';
 import { CHEF } from './chef';
 import { MERCHANT } from './merchant';
+import { STARKNIGHT } from './starknight';
 import { UNIQUE_SKILLS } from '../uniqueSkills';
 
 export const CLASSES: Record<ClassId, ClassDef> = {
@@ -15,8 +16,9 @@ export const CLASSES: Record<ClassId, ClassDef> = {
   necromancer: NECROMANCER,
   chef: CHEF,
   merchant: MERCHANT,
+  starknight: STARKNIGHT,
 };
-export const CLASS_LIST: ClassDef[] = [SWORDSMAN, ELEMENTALIST, CLERIC, NECROMANCER, CHEF, MERCHANT];
+export const CLASS_LIST: ClassDef[] = [SWORDSMAN, ELEMENTALIST, CLERIC, NECROMANCER, CHEF, MERCHANT, STARKNIGHT];
 
 const skillIndex = new Map<SkillId, SkillDef>();
 const skillOwnerIndex = new Map<SkillId, ClassId>();

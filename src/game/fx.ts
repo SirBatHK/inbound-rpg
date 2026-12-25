@@ -18,7 +18,7 @@ const { CYAN, MAGENTA, VOID } = CYBER;
 const AURA: Partial<Record<string, Vec3>> = {
   rally: GOLD, laststand: RED, bloodrage: RED, haste: WHITE, hawkeye: SKY, unstoppable: GOLD,
   thorns: DUST, overflow: SKY, ambush: INK, poised: WHITE, mending: LEAFY,
-  blessing: HOLY, sanctuary: HOLY, elem_blade: FLAME, frenzy: VIOLET,
+  blessing: HOLY, sanctuary: HOLY, bastion: HOLY, elem_blade: FLAME, frenzy: VIOLET,
 };
 
 export const ELEMENT_COLOR: Record<Element, Vec3> = {

@@ -12,8 +12,8 @@ import type { ClassId } from '../game/types';
 import { LABELS, lang, t, trCluster, trElement } from '../i18n';
 
 const SLOT_ACTIONS: ActionId[] = ['slot1', 'slot2', 'slot3', 'slot4', 'slot5', 'slot6'];
-const PCT_KEYS = new Set(['stunChance', 'sunderChance', 'potency', 'pct', 'healPct', 'barrierPct', 'chill', 'slow', 'burn', 'bleed', 'poison', 'explodeCoef', 'zoneCoef', 'novaCoef', 'echo', 'crit', 'vulnChance', 'hasteSelf', 'falloff', 'implodeCoef', 'frenzyPot']);
-const SEC_KEYS = new Set(['duration', 'cooldown', 'stun', 'freeze', 'delay', 'vuln', 'sunderDur', 'burnDur', 'bleedDur', 'poisonDur', 'zoneDur', 'arm', 'barrierDur', 'slowDur', 'frenzyDur']);
+const PCT_KEYS = new Set(['stunChance', 'sunderChance', 'potency', 'pct', 'healPct', 'barrierPct', 'chill', 'slow', 'burn', 'bleed', 'poison', 'explodeCoef', 'zoneCoef', 'novaCoef', 'echo', 'crit', 'vulnChance', 'hasteSelf', 'falloff', 'implodeCoef', 'frenzyPot', 'tauntPotency']);
+const SEC_KEYS = new Set(['duration', 'cooldown', 'stun', 'freeze', 'delay', 'vuln', 'sunderDur', 'burnDur', 'bleedDur', 'poisonDur', 'zoneDur', 'arm', 'barrierDur', 'slowDur', 'frenzyDur', 'taunt', 'tauntHit']);
 
 export function skillText(def: SkillDef, params: Record<string, number> | null): string {
   const P = params ?? def.params;

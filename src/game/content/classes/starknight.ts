@@ -1,0 +1,190 @@
+import type { ClassDef } from '../skills';
+import { barrier, gain, heal, onCast, onHitDo, param, selfStatus, stat } from './helpers';
+
+export const STARKNIGHT: ClassDef = {
+  id: 'starknight',
+  name: 'Paladin',
+  nameZh: '聖騎士',
+  tagline: 'High-HP armored bastion of physical blows, thorns, taunts & holy light',
+  taglineZh: '高血高防重裝坦克・物理打擊・反傷・嘲諷吸仇恨・主被動神聖攻擊',
+  about: 'An indomitable holy guardian boasting towering health and armor. Taunts enemies to hold aggro, crushes foes with heavy physical strikes, punishes attackers with scaling thorns reflection, and commands active and passive Holy attacks.',
+  aboutZh: '身穿星輝聖甲的不屈守護聖騎士，擁有極高血量與護甲防禦，能主動嘲諷吸引周圍怪物仇恨；戰鬥以扎實物理打擊、強效反傷與主被動神聖攻擊為核心，並具備多個大幅強化防禦的主動與被動技能。',
+  primary: 'vigor',
+  resource: { name: 'Starlight', nameZh: '星輝', max: 100, regen: 6, startFull: true, onHurt: 1.8, color: '#d8b24c' },
+  weapons: ['sword', 'mace', 'axe', 'greatsword'],
+  offhands: ['shield'],
+  kit: 0,
+  pencils: [[78 / 255, 112 / 255, 168 / 255], [244 / 255, 206 / 255, 92 / 255], [186 / 255, 198 / 255, 214 / 255]],
+  start: ['sk_star_slash', 'sk_aegis_slam', 'sk_iron_bastion'],
+  gear: ['sword', 'shield', 'jerkin'],
+  passiveAttack: { interval: 1.75, range: 9.0, coef: 0.65, element: 'holy', orbs: 2 },
+
+  skills: [
+    {
+      id: 'sk_star_slash', name: 'Starblade Strike', nameZh: '星刃斬擊', category: 'basic', tags: ['basic', 'melee', 'physical'], element: 'physical', icon: 'slash',
+      behavior: 'melee', anim: 'swing', targeting: 'enemy', range: 2.0,
+      params: { coef: 1.05, generate: 14, castTime: 0.4, reach: 2.2, arc: 0.15, targets: 3, hits: 1 },
+      desc: 'A resolute physical sword cleave for {coef} weapon damage. Generates {generate} Starlight.',
+      descZh: '沉穩有力的物理斬擊，造成 {coef} 武器物理傷害並回復 {generate} 點星輝。',
+      enhance: { desc: 'Generates 4 more Starlight and grants a 6% max-health barrier for 3s.', descZh: '額外回復 4 點星輝，並獲得 6% 最大生命護盾（持續 3 秒）。', effects: [param('sk_star_slash', 'generate', 'add', 4), onCast('sk_star_slash', barrier(0.06, 3))] },
+      upgrades: [
+        { name: 'Thorned Guard', nameZh: '反棘架勢', desc: 'Casting grants Iron Barbs (+65% thorns reflect) for 4s.', descZh: '揮斬同時賦予 4 秒反傷荊棘，強化受擊反傷。', effects: [onCast('sk_star_slash', selfStatus('thorns', 4, 0.65))] },
+        { name: 'Radiant Edge', nameZh: '聖芒劍氣', desc: 'Hits trigger a 55% Holy burst around the target and apply Sunder.', descZh: '命中觸發 55% 神聖範圍爆裂並施加破甲減防。', effects: [param('sk_star_slash', 'sunder', 'set', 0.16), param('sk_star_slash', 'sunderDur', 'set', 5), { kind: 'trigger', on: 'hit', skill: 'sk_star_slash', icd: 0.6, actions: [{ do: 'explode', radius: 2.2, coef: 0.55, element: 'holy' }] }] },
+      ],
+    },
+    {
+      id: 'sk_shield_bash', name: 'Radiant Shield Bash', nameZh: '聖盾猛擊', category: 'basic', tags: ['basic', 'melee', 'physical'], element: 'physical', icon: 'shield',
+      behavior: 'melee', anim: 'swing', targeting: 'enemy', range: 2.0,
+      params: { coef: 0.95, generate: 16, castTime: 0.42, reach: 2.2, arc: 0.1, targets: 3, stun: 0.9, stunChance: 0.35, tauntHit: 5 },
+      desc: 'Smash enemies with your shield for {coef} physical damage, Taunting struck foes for {tauntHit}s with a {stunChance} chance to Stun. Generates {generate} Starlight.',
+      descZh: '以重盾猛擊前方敵人造成 {coef} 物理傷害，嘲諷目標 {tauntHit} 秒並有 {stunChance} 機率暈眩，回復 {generate} 點星輝。',
+      enhance: { desc: 'Grants an 8% max-health barrier and Rallies you (-18% damage taken) for 3.5s.', descZh: '施放獲得 8% 最大生命護盾與 3.5 秒戰意鼓舞（減傷 18%）。', effects: [onCast('sk_shield_bash', barrier(0.08, 3.5), selfStatus('rally', 3.5, 0.18))] },
+      upgrades: [
+        { name: 'Provoking Slam', nameZh: '挑釁重擊', desc: 'Hits up to 5 foes, extends Taunt to 8s, and applies Sunder.', descZh: '命中上限增至 5 名敵人，嘲諷延長至 8 秒並附加破甲。', effects: [param('sk_shield_bash', 'targets', 'set', 5), param('sk_shield_bash', 'tauntHit', 'set', 8), param('sk_shield_bash', 'sunder', 'set', 0.18)] },
+        { name: 'Astral Concussion', nameZh: '星光震盪', desc: 'Deals 25% more damage, raises Stun chance to 75%, and mends 2.5% HP on hit.', descZh: '傷害提高 25%、暈眩機率升至 75%，且命中回復 2.5% 生命。', effects: [param('sk_shield_bash', 'coef', 'mul', 1.25), param('sk_shield_bash', 'stunChance', 'set', 0.75), onHitDo('sk_shield_bash', heal(0.025))] },
+      ],
+    },
+    {
+      id: 'sk_aegis_slam', name: 'Aegis Earthshatter', nameZh: '星盾裂地斬', category: 'core', tags: ['core', 'melee', 'area', 'physical'], element: 'physical', icon: 'quake',
+      behavior: 'nova', anim: 'swing', targeting: 'self', range: 3.8,
+      params: { coef: 1.85, cost: 24, castTime: 0.44, hitAt: 0.45, radius: 3.8, heavy: 1, taunt: 6, tauntRadius: 9.5, barrierPct: 0.12, barrierDur: 4 },
+      desc: 'Slam blade and shield into the earth for {coef} physical AoE damage, Taunting enemies within {tauntRadius}m and granting a {barrierPct} barrier.',
+      descZh: '劍盾猛砸大地造成 {coef} 物理範圍傷害，嘲諷 {tauntRadius} 米內所有敵人並獲得 {barrierPct} 最大生命護盾。',
+      enhance: { desc: 'Radius +25%, pulls taunted enemies inward, and applies Sunder.', descZh: '範圍擴大 25%，將周圍敵人向自身拉扯並施加破甲。', effects: [param('sk_aegis_slam', 'radius', 'mul', 1.25), param('sk_aegis_slam', 'tauntPull', 'set', 2.6), param('sk_aegis_slam', 'sunder', 'set', 0.2)] },
+      upgrades: [
+        { name: 'Reflected Shock', nameZh: '星棘震盪', desc: 'Deals 30% more damage and grants 6s Iron Barbs (+90% thorns reflect).', descZh: '傷害提高 30%，同時獲得 6 秒強效反傷荊棘。', effects: [param('sk_aegis_slam', 'coef', 'mul', 1.3), onCast('sk_aegis_slam', selfStatus('thorns', 6, 0.9))] },
+        { name: 'Aftershock Slam', nameZh: '雙重裂地', desc: 'Echoes a second physical shockwave for 65% damage and Stuns for 1.4s.', descZh: '追加第二次 65% 傷害餘震，並暈眩敵人 1.4 秒。', effects: [param('sk_aegis_slam', 'echo', 'set', 0.65), param('sk_aegis_slam', 'stun', 'set', 1.4)] },
+      ],
+    },
+    {
+      id: 'sk_starfall_lance', name: 'Starfall Lance', nameZh: '聖星貫天槍', category: 'core', tags: ['core', 'ranged', 'area', 'holy'], element: 'holy', icon: 'lance',
+      behavior: 'blast', anim: 'cast', targeting: 'ground', range: 11,
+      params: { coef: 2.05, cost: 24, castTime: 0.4, radius: 3.3, delay: 0.35, heavy: 1, sunder: 0.2, sunderDur: 6, taunt: 5, tauntRadius: 6.5 },
+      desc: 'Call down an active lance of Holy starlight for {coef} holy area damage, Sundering armor and Taunting foes near impact.',
+      descZh: '主動召喚天降神聖星槍轟擊目標區域，造成 {coef} 神聖範圍傷害、破甲減防並吸引落點周圍仇恨。',
+      enhance: { desc: 'Leaves a 3.5s hallowed starlight zone dealing continuous Holy damage.', descZh: '落點留下 3.5 秒星輝淨土，持續造成神聖範圍傷害。', effects: [param('sk_starfall_lance', 'zoneDur', 'set', 3.5), param('sk_starfall_lance', 'zoneCoef', 'set', 0.55)] },
+      upgrades: [
+        { name: 'Triple Starfall', nameZh: '三連星槍', desc: 'Calls down 3 staggered Holy lances across the target zone.', descZh: '連續降下 3 道星槍進行神聖轟炸。', effects: [param('sk_starfall_lance', 'count', 'set', 3), param('sk_starfall_lance', 'scatter', 'set', 2.4), param('sk_starfall_lance', 'stagger', 'set', 0.14)] },
+        { name: 'Judging Light', nameZh: '聖輝裁決', desc: 'Deals 35% more Holy damage and Stuns enemies for 1.5s.', descZh: '神聖傷害提高 35%，並暈眩命中敵人 1.5 秒。', effects: [param('sk_starfall_lance', 'coef', 'mul', 1.35), param('sk_starfall_lance', 'stun', 'set', 1.5)] },
+      ],
+    },
+    {
+      id: 'sk_iron_bastion', name: 'Starlight Bastion', nameZh: '星輝鐵壁', category: 'defensive', tags: ['defensive', 'buff', 'aura', 'holy'], element: 'holy', icon: 'armor',
+      behavior: 'buff', anim: 'cast', targeting: 'self', range: 0, status: 'bastion',
+      params: { cooldown: 13, castTime: 0.3, duration: 8, potency: 0.28, barrierPct: 0.35, barrierDur: 6, taunt: 7, tauntRadius: 11 },
+      desc: 'Raise Starlight Bastion for {duration}s: massively increases Armor, Block, Thorns & reduces damage taken by {potency}, grants a {barrierPct} barrier, and Taunts foes within {tauntRadius}m.',
+      descZh: '展開持續 {duration} 秒的星輝鐵壁：大幅提高護甲、格擋率與反傷，減免 {potency} 受傷，獲得 {barrierPct} 護盾並嘲諷 {tauntRadius} 米內敵人！',
+      enhance: { desc: 'Also activates Iron Barbs (+90% thorns reflect) for 8s and Unstoppable for 5s.', descZh: '同時開啟 8 秒強效反傷荊棘，並獲得 5 秒不可阻擋（免疫控制）。', effects: [onCast('sk_iron_bastion', selfStatus('thorns', 8, 0.9), selfStatus('unstoppable', 5))] },
+      upgrades: [
+        { name: 'Unbreakable Plate', nameZh: '不朽星甲', desc: 'Barrier +15%, lasts 3s longer, and damage reduction rises to 38%.', descZh: '護盾量 +15%、持續時間 +3 秒，減傷提升至 38%。', effects: [param('sk_iron_bastion', 'barrierPct', 'add', 0.15), param('sk_iron_bastion', 'duration', 'add', 3), param('sk_iron_bastion', 'potency', 'set', 0.38)] },
+        { name: 'Holy Counterwave', nameZh: '神聖反震波', desc: 'Unleashes a 160% Holy nova on cast and restores 16% max health.', descZh: '施放時向周圍釋放 160% 神聖衝擊波，並回復 16% 最大生命。', effects: [param('sk_iron_bastion', 'novaCoef', 'set', 1.6), param('sk_iron_bastion', 'radius', 'set', 4.6), param('sk_iron_bastion', 'healPct', 'set', 0.16)] },
+      ],
+    },
+    {
+      id: 'sk_taunt_oath', name: 'Oath of the Vanguard', nameZh: '守護誓言・群嘲', category: 'defensive', tags: ['defensive', 'shout', 'buff'], element: 'physical', icon: 'horn',
+      behavior: 'buff', anim: 'cast', targeting: 'self', range: 0, status: 'thorns',
+      params: { cooldown: 11, castTime: 0.3, duration: 8, potency: 1.0, taunt: 9, tauntRadius: 14, tauntPotency: 0.2, tauntPull: 3.5, healPct: 0.22 },
+      desc: 'Roar a guardian’s vow: pulls & Taunts all enemies within {tauntRadius}m for {taunt}s (weakening their attacks by 20%), activates heavy Thorns reflection for {duration}s, and heals {healPct} HP.',
+      descZh: '高呼守護誓言，將 {tauntRadius} 米內所有怪物拉近並強制嘲諷 {taunt} 秒（令其傷害降低 20%），開啟 {duration} 秒強力反傷並立即回復 {healPct} 生命！',
+      enhance: { desc: 'Also grants Sanctuary Aura (-22% damage taken, +25% healing) for 7s.', descZh: '同時獲得 7 秒聖域光環（減傷 22%、受治療量 +25%）。', effects: [onCast('sk_taunt_oath', selfStatus('sanctuary', 7, 0.22))] },
+      upgrades: [
+        { name: 'Absolute Aggro', nameZh: '絕對仇恨', desc: 'Taunt radius +4m, duration +4s, weakens taunted foes by 30%, cooldown -2.5s.', descZh: '嘲諷半徑 +4 米、持續 +4 秒、敵方降攻達 30%，冷卻縮短 2.5 秒。', effects: [param('sk_taunt_oath', 'tauntRadius', 'add', 4), param('sk_taunt_oath', 'taunt', 'add', 4), param('sk_taunt_oath', 'tauntPotency', 'set', 0.3), param('sk_taunt_oath', 'cooldown', 'add', -2.5)] },
+        { name: 'Thorns of Judgment', nameZh: '荊棘審判', desc: 'Reflect potency increases by +65% and restores 35 Starlight.', descZh: '反傷倍率額外提高 65%，並立即回復 35 點星輝。', effects: [param('sk_taunt_oath', 'potency', 'add', 0.65), onCast('sk_taunt_oath', gain(35))] },
+      ],
+    },
+    {
+      id: 'sk_comet_charge', name: 'Comet Shield Charge', nameZh: '流星盾衝', category: 'mobility', tags: ['mobility', 'movement', 'physical'], element: 'physical', icon: 'charge',
+      behavior: 'dash', anim: 'lunge', targeting: 'direction', range: 8.5,
+      params: { cooldown: 8, distance: 8.5, speed: 28, width: 1.7, coef: 1.35, knock: 2.5, invuln: 0.35, taunt: 6, tauntRadius: 6.5, barrierPct: 0.18, barrierDur: 4 },
+      desc: 'Charge {distance}m behind your shield for {coef} physical damage, Taunting nearby enemies and gaining an {barrierPct} barrier.',
+      descZh: '舉盾化作流星向前突進 {distance} 米，撞擊沿途敵人造成 {coef} 物理傷害、吸引周圍仇恨並獲得 {barrierPct} 護盾。',
+      enhance: { desc: 'Stuns struck enemies for 1.4s and generates 20 Starlight.', descZh: '撞擊暈眩敵人 1.4 秒，並回復 20 點星輝。', effects: [param('sk_comet_charge', 'stun', 'set', 1.4), param('sk_comet_charge', 'generate', 'add', 20)] },
+      upgrades: [
+        { name: 'Armored Ram', nameZh: '重甲衝鋒', desc: 'Cooldown 2s shorter and grants Starlight Bastion for 4s on cast.', descZh: '冷卻縮短 2 秒，施放同時獲得 4 秒星輝壁壘防禦加成。', effects: [param('sk_comet_charge', 'cooldown', 'add', -2), onCast('sk_comet_charge', selfStatus('bastion', 4, 0.22))] },
+        { name: 'Starlight Wake', nameZh: '碎甲彗尾', desc: 'Deals 50% more damage and inflicts Vulnerable for 4s.', descZh: '衝鋒傷害提高 50%，並附加 4 秒易傷。', effects: [param('sk_comet_charge', 'coef', 'mul', 1.5), param('sk_comet_charge', 'vuln', 'set', 4)] },
+      ],
+    },
+    {
+      id: 'sk_star_leap', name: 'Celestial Leap', nameZh: '聖星躍擊', category: 'mobility', tags: ['mobility', 'movement', 'area', 'holy'], element: 'holy', icon: 'leap',
+      behavior: 'leap', anim: 'lunge', targeting: 'ground', range: 8.5,
+      params: { cooldown: 10, castTime: 0.48, distance: 8.5, radius: 3.6, coef: 1.55, stun: 1.3, taunt: 7, tauntRadius: 9, heavy: 1 },
+      desc: 'Leap into the thick of battle and crash down in Holy radiance for {coef} holy area damage, Stunning and Taunting nearby foes.',
+      descZh: '躍入敵陣並以聖星衝擊重落地面，造成 {coef} 神聖範圍傷害、暈眩並嘲諷周圍怪物！',
+      enhance: { desc: 'Grants a 22% max-health barrier on cast and widens landing radius by 25%.', descZh: '起跳時獲得 22% 最大生命護盾，落地範圍擴大 25%。', effects: [onCast('sk_star_leap', barrier(0.22, 4.5)), param('sk_star_leap', 'radius', 'mul', 1.25)] },
+      upgrades: [
+        { name: 'Hallowed Impact', nameZh: '聖光淨土', desc: 'Leaves consecrated Holy ground for 4s after landing.', descZh: '落地後留下 4 秒神聖奉獻地面，持續灼燒敵人。', effects: [param('sk_star_leap', 'zoneDur', 'set', 4), param('sk_star_leap', 'zoneCoef', 'set', 0.5)] },
+        { name: 'Meteoric Descent', nameZh: '天星強襲', desc: 'Deals 45% more damage and applies Sunder for 6s.', descZh: '傷害提高 45% 並施加 6 秒破甲減防。', effects: [param('sk_star_leap', 'coef', 'mul', 1.45), param('sk_star_leap', 'sunder', 'set', 0.22)] },
+      ],
+    },
+    {
+      id: 'sk_consecrated_ground', name: 'Consecrated Starfield', nameZh: '聖星奉獻領域', category: 'mastery', tags: ['mastery', 'area', 'aura', 'holy'], element: 'holy', icon: 'sun',
+      behavior: 'zone', anim: 'cast', targeting: 'self', range: 4.8,
+      params: { cooldown: 12, cost: 20, castTime: 0.34, duration: 7, tick: 0.6, radius: 4.8, coef: 0.72, follow: 1, healPct: 0.04, taunt: 4, tauntRadius: 6.5, sunder: 0.15 },
+      desc: 'Surround yourself with a moving Holy starfield for {duration}s: burns foes for {coef} holy damage per tick, Sunders armor, pulses Taunt, and heals {healPct} HP per tick.',
+      descZh: '在周身展開隨行 {duration} 秒的神聖星陣：每次跳動造成 {coef} 神聖傷害、破甲並持續嘲諷附近怪物，同時每跳回復 {healPct} 生命！',
+      enhance: { desc: 'Grants Sanctuary Aura (-20% damage taken) for 7s and widens radius by 20%.', descZh: '開啟同時獲得 7 秒聖域光環（減傷 20%），星陣半徑擴大 20%。', effects: [onCast('sk_consecrated_ground', selfStatus('sanctuary', 7, 0.2)), param('sk_consecrated_ground', 'radius', 'mul', 1.2)] },
+      upgrades: [
+        { name: 'Graviton Sanctum', nameZh: '引力星陣', desc: 'Pulls enemies steadily inward and deals 30% more Holy damage.', descZh: '持續將敵人拉向陣心，且神聖傷害提高 30%。', effects: [param('sk_consecrated_ground', 'pull', 'set', 3.2), param('sk_consecrated_ground', 'coef', 'mul', 1.3)] },
+        { name: 'Eternal Consecration', nameZh: '永恆星域', desc: 'Lasts 3s longer and heals 6% max HP per tick.', descZh: '持續時間延長 3 秒，每跳生命回復提高至 6%。', effects: [param('sk_consecrated_ground', 'duration', 'add', 3), param('sk_consecrated_ground', 'healPct', 'set', 0.06)] },
+      ],
+    },
+    {
+      id: 'sk_astral_retribution', name: 'Astral Retribution', nameZh: '星辰天罰反擊', category: 'mastery', tags: ['mastery', 'area', 'holy'], element: 'holy', icon: 'burst',
+      behavior: 'nova', anim: 'cast', targeting: 'self', range: 5.2,
+      params: { cooldown: 7, cost: 22, castTime: 0.36, hitAt: 0.4, radius: 5.2, coef: 2.15, heavy: 1, sunder: 0.22, taunt: 6, tauntRadius: 10, barrierPct: 0.16, barrierDur: 4, thornsScale: 1 },
+      desc: 'Unleash stored starlight & thorns in a radiant Holy burst for {coef} damage (scales with your Thorns & Armor), Taunting foes and raising a {barrierPct} barrier.',
+      descZh: '釋放蓄積的星光與反傷之力，向周圍爆發 {coef} 神聖傷害（額外受反傷與護甲加成），同時嘲諷周圍敵人並獲得 {barrierPct} 護盾！',
+      enhance: { desc: 'Echoes a second Holy blast for 60% damage and heals 12% max health.', descZh: '延遲觸發第二次 60% 傷害的神聖餘波，並回復 12% 生命。', effects: [param('sk_astral_retribution', 'echo', 'set', 0.6), onCast('sk_astral_retribution', heal(0.12))] },
+      upgrades: [
+        { name: 'Aegis Resonance', nameZh: '星盾共鳴', desc: 'Doubles bonus Thorns & Armor scaling and boosts base damage by 25%.', descZh: '反傷與護甲的傷害加成翻倍，且基礎傷害提高 25%。', effects: [param('sk_astral_retribution', 'thornsScale', 'set', 2), param('sk_astral_retribution', 'coef', 'mul', 1.25)] },
+        { name: 'Blinding Verdict', nameZh: '耀光裁決', desc: 'Stuns all enemies struck for 1.8s and applies Vulnerable for 5s.', descZh: '暈眩範圍內所有敵人 1.8 秒，並附加 5 秒易傷。', effects: [param('sk_astral_retribution', 'stun', 'set', 1.8), param('sk_astral_retribution', 'vuln', 'set', 5)] },
+      ],
+    },
+    {
+      id: 'sk_celestial_citadel', name: 'Celestial Citadel', nameZh: '星界聖堡・萬星裁決', category: 'ultimate', tags: ['ultimate', 'defensive', 'area', 'holy'], element: 'holy', icon: 'star',
+      behavior: 'blast', anim: 'cast', targeting: 'self', range: 0,
+      params: { cooldown: 28, castTime: 0.46, count: 6, scatter: 5.5, stagger: 0.16, radius: 3.6, delay: 0.35, coef: 2.35, heavy: 1, sunder: 0.28, sunderDur: 8, taunt: 10, tauntRadius: 15, barrierPct: 0.55, barrierDur: 8, thornsScale: 1 },
+      desc: 'Summon a Celestial Citadel: grants a {barrierPct} barrier, Taunts all foes within {tauntRadius}m, and rains {count} Holy star pillars (scaling with Thorns & Armor) for {coef} holy damage each.',
+      descZh: '降臨星界聖堡：立即獲得 {barrierPct} 巨額護盾並嘲諷 {tauntRadius} 米內所有敵人，同時召喚 {count} 道天星聖柱轟擊周圍造成 {coef} 神聖傷害（受反傷與護甲加成）！',
+      enhance: { desc: 'Also grants 8s Starlight Bastion, Iron Barbs, Unstoppable, and heals 35% HP.', descZh: '施放同時獲得 8 秒星輝壁壘、反傷荊棘與不可阻擋，並回復 35% 生命！', effects: [onCast('sk_celestial_citadel', selfStatus('bastion', 8, 0.32), selfStatus('thorns', 8, 1.2), selfStatus('unstoppable', 8), heal(0.35))] },
+      upgrades: [
+        { name: 'Immortal Citadel', nameZh: '不朽聖城', desc: 'Cooldown 7s shorter and grants an extra 12s Sanctuary Aura (-28% damage taken).', descZh: '冷卻縮短 7 秒，並額外獲得 12 秒聖域光環（減傷 28%）。', effects: [param('sk_celestial_citadel', 'cooldown', 'add', -7), onCast('sk_celestial_citadel', selfStatus('sanctuary', 12, 0.28))] },
+        { name: 'Starfall Cataclysm', nameZh: '星辰審判雨', desc: 'Calls 3 more Holy pillars, deals 30% more damage, and leaves burning Holy zones.', descZh: '額外降下 3 道聖柱、傷害提高 30%，並在落點留下 4 秒星輝淨土。', effects: [param('sk_celestial_citadel', 'count', 'add', 3), param('sk_celestial_citadel', 'coef', 'mul', 1.3), param('sk_celestial_citadel', 'zoneDur', 'set', 4), param('sk_celestial_citadel', 'zoneCoef', 'set', 0.55)] },
+      ],
+    },
+  ],
+
+  passives: [
+    { id: 'sk_p_starlight', name: 'Starlight Blades (Passive Holy)', nameZh: '星輝聖刃（被動神聖攻擊）', cluster: 'basic', max: 3, icon: 'star', desc: 'Upgrades orbiting Starlight Orbs that automatically smite nearby foes with Holy light and retaliate when you are hit (+10% Holy & +6% Physical damage per rank). Cross-trainable!', descZh: '強化身邊環繞的「星輝光球」：自動以神聖光束攻擊周圍敵人並在受擊時反擊，每級並提高 10% 神聖與 6% 物理傷害（可副職跨修）。', effects: [stat('dmgHoly', 0.1), stat('dmgPhysical', 0.06)] },
+    { id: 'sk_p_bulwark', name: 'Starforged Plate', nameZh: '星鋼重鎧（防禦被動）', cluster: 'core', max: 3, icon: 'shield', desc: '+12% max health, +18% armor, and +5% block chance per rank.', descZh: '每級提高 12% 最大生命、18% 護甲與 5% 格擋率。', effects: [stat('lifePct', 0.12), stat('armorPct', 0.18), stat('block', 0.05)] },
+    { id: 'sk_p_thorns', name: 'Astral Thorns', nameZh: '星棘反甲（反傷防禦）', cluster: 'defensive', max: 3, icon: 'armor', desc: '+28 thorns, +12% armor, and -4% damage taken (×) per rank.', descZh: '每級提高 28 點反傷、12% 護甲，並獨立減免 4% 所受傷害（×）。', effects: [stat('thorns', 28), stat('armorPct', 0.12), stat('damageTaken', -0.04, true)] },
+    { id: 'sk_p_vanguard', name: 'Vanguard Resilience', nameZh: '守護者之軀（全抗防禦）', cluster: 'mobility', max: 3, icon: 'cross', desc: '+8% all elemental resistances, +15% barrier strength, and +12% healing received per rank.', descZh: '每級提高 8% 全元素抗性、15% 護盾強度與 12% 受治療效果。', effects: [stat('resistAll', 0.08), stat('barrierGen', 0.15), stat('healing', 0.12)] },
+    { id: 'sk_p_crusade', name: 'Paladin’s Discipline', nameZh: '聖騎戒律', cluster: 'mastery', max: 3, icon: 'sword', desc: '+10% physical damage, +10% holy damage, and +6% cooldown reduction per rank.', descZh: '每級提高 10% 物理傷害、10% 神聖傷害與 6% 冷卻縮減。', effects: [stat('dmgPhysical', 0.1), stat('dmgHoly', 0.1), stat('cdr', 0.06)] },
+  ],
+
+  keys: [
+    {
+      id: 'sk_k_immortal_star', name: 'Immortal Starwall', nameZh: '不朽星壁', icon: 'shield',
+      desc: '+30% max health, +35% armor, +10% block, -15% damage taken (×), and taking a hit unleashes a passive Holy explosion around the attacker (1.5s CD).',
+      descZh: '最大生命 +30%、護甲 +35%、格擋 +10%、受傷獨立減免 15%（×），且每次受擊在攻擊者周圍觸發被動神聖反擊爆裂（冷卻 1.5 秒）！',
+      effects: [
+        stat('lifePct', 0.3),
+        stat('armorPct', 0.35),
+        stat('block', 0.1),
+        stat('damageTaken', -0.15, true),
+        { kind: 'trigger', on: 'hurt', icd: 1.5, actions: [{ do: 'explode', radius: 3.2, coef: 1.15, element: 'holy' }] },
+      ],
+    },
+    {
+      id: 'sk_k_astral_paladin', name: 'Astral Crusader', nameZh: '星光聖裁官', icon: 'sun',
+      desc: '+25% more Physical & Holy damage (×), +60 thorns, and melee hits have a 35% chance to call down a passive Holy Starfall blast (1.6s CD).',
+      descZh: '物理與神聖傷害獨立提高 25%（×）、反傷 +60，近戰命中時有 35% 機率被動降下星光神聖爆裂（冷卻 1.6 秒）！',
+      effects: [
+        stat('dmgPhysical', 0.25, true),
+        stat('dmgHoly', 0.25, true),
+        stat('thorns', 60),
+        { kind: 'trigger', on: 'hit', tag: 'melee', chance: 0.35, icd: 1.6, actions: [{ do: 'explode', radius: 3.0, coef: 1.35, element: 'holy' }] },
+      ],
+    },
+  ],
+};

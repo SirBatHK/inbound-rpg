@@ -717,6 +717,21 @@ const CLASS_ART: Record<ClassId, (k: Kit) => void> = {
     disc(k, 104, 24, 3.6, GOLD, 0, 1.3);
     disc(k, 56, 16, 3.0, flat('#fff1b8'), 0, 1.1);
   },
+  starknight: (k) => {
+    // Broad knight's sword angled behind the shield
+    group(k, move(14, -4).multiply(rot(-28)), () => sword(k, false));
+    // Radiant golden halo behind the Starwall shield
+    disc(k, 74, 52, 26, GOLD, 0.08, 1.6);
+    // Heavy astral kite shield in front
+    group(k, move(20, 6).multiply(new DOMMatrix().scale(0.95)), () => shield(k, 0, 4));
+    // Glowing 4-point star emblem on the shield face
+    shape(k, 'M72 34l4.5 13.5L90 52l-13.5 4.5L72 70l-4.5-13.5L54 52l13.5-4.5z', flat('#fff4c8'), 0.05, 1.6);
+    // Orbiting Holy starlight orbs
+    disc(k, 24, 24, 4.6, GOLD, 0, 1.3);
+    disc(k, 104, 26, 4.2, GOLD, 0, 1.3);
+    disc(k, 98, 78, 3.8, flat('#fff4c8'), 0, 1.2);
+    shape(k, 'M30 76l3 6l-3 6l-3 -6z', FROST, 0.08, 1.2);
+  },
 };
 
 export function classArt(id: ClassId, w: number): HTMLCanvasElement {

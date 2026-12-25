@@ -20,7 +20,7 @@ export class PassiveAttackSystem {
   private activeConfig(): { interval: number; range: number; coef: number; count: number; sunder: boolean } | null {
     const p = this.game.player;
     const cls = p.build.cls;
-    const auraRank = rankOf(p.char.tree, 'c_radiant_orbs');
+    const auraRank = rankOf(p.char.tree, 'c_radiant_orbs') + rankOf(p.char.tree, 'sk_p_starlight');
     const base = cls.passiveAttack;
     if (!base && auraRank <= 0) return null;
     const baseInterval = base?.interval ?? 2.1;
@@ -29,7 +29,7 @@ export class PassiveAttackSystem {
     const count = Math.min(4, baseOrbs + (auraRank > 0 ? Math.min(2, auraRank) : 0));
     const interval = Math.max(0.65, (baseInterval / (1 + auraRank * 0.12)) / Math.max(0.7, p.build.derived.attackSpeed));
     const coef = baseCoef * (1 + auraRank * 0.18);
-    return { interval, range: base?.range ?? 9.5, coef, count, sunder: auraRank >= 2 || cls.id === 'cleric' };
+    return { interval, range: base?.range ?? 9.5, coef, count, sunder: auraRank >= 2 || cls.id === 'cleric' || cls.id === 'starknight' };
   }
 
   triggerRetribution(attacker: Monster | null): void {

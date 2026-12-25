@@ -12,7 +12,7 @@ rules_version = '2';
 //     ownerId: string (required, immutable, == userId, size 1..128)
 //     heroId: string (required, immutable, == heroId, pattern ^[a-zA-Z0-9_-]{1,64}$)
 //     name: string (required, size 1..32)
-//     classId: string (required, enum ['swordsman', 'elementalist', 'cleric', 'necromancer', 'chef', 'merchant'])
+//     classId: string (required, enum ['swordsman', 'elementalist', 'cleric', 'necromancer', 'chef', 'merchant', 'starknight'])
 //     level: int (required, 1..1000000)
 //     played: number (required, >= 0)
 //     payloadJson: string (required, size 2..150000)
@@ -21,7 +21,7 @@ rules_version = '2';
 // - Collection /towerRecords/{recordId} (ID: ^[a-zA-Z0-9_-]{3,80}$) -> fields:
 //     ownerId: string (required, immutable, == request.auth.uid, size 1..128)
 //     heroName: string (required, size 1..24)
-//     classId: string (required, enum ['swordsman', 'elementalist', 'cleric', 'necromancer', 'chef', 'merchant'])
+//     classId: string (required, enum ['swordsman', 'elementalist', 'cleric', 'necromancer', 'chef', 'merchant', 'starknight'])
 //     heroLevel: int (required, 1..1000000)
 //     hellLevel: int (required, 10..100000, multiple of 10)
 //     clearMs: int (required, 1000..86400000)
@@ -101,7 +101,7 @@ service cloud.firestore {
         && data.name.size() >= 1
         && data.name.size() <= 32
         && data.classId is string
-        && data.classId in ['swordsman', 'elementalist', 'cleric', 'necromancer', 'chef', 'merchant']
+        && data.classId in ['swordsman', 'elementalist', 'cleric', 'necromancer', 'chef', 'merchant', 'starknight']
         && data.level is int
         && data.level >= 1
         && data.level <= 1000000
@@ -126,7 +126,7 @@ service cloud.firestore {
         && data.heroName.size() >= 1
         && data.heroName.size() <= 24
         && data.classId is string
-        && data.classId in ['swordsman', 'elementalist', 'cleric', 'necromancer', 'chef', 'merchant']
+        && data.classId in ['swordsman', 'elementalist', 'cleric', 'necromancer', 'chef', 'merchant', 'starknight']
         && data.heroLevel is int
         && data.heroLevel >= 1
         && data.heroLevel <= 1000000

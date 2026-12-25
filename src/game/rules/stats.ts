@@ -34,7 +34,7 @@ export class Totals {
 export const ATTRIBUTE_INFO: Record<Attr, { name: string; hint: string }> = {
   might: { name: 'Might', hint: 'Armor & physical power. Primary stat for Spellblades.' },
   grace: { name: 'Grace', hint: 'Dodge, speed & critical strikes for every hero.' },
-  vigor: { name: 'Vigor', hint: 'Health, recovery & minion vitality.' },
+  vigor: { name: 'Vigor', hint: 'Health, recovery & minion vitality. Primary stat for Paladins.' },
   mind: { name: 'Mind', hint: 'Resistances & magic. Primary stat for Elementalists, Clerics & Necromancers.' },
 };
 
@@ -107,21 +107,24 @@ export function derive(t: Totals, cls: ClassNumbers, level: number, weapon: Weap
   const attrs = {} as Record<Attr, number>;
   for (const a of ATTRS) attrs[a] = Math.round((base[a] + (freeAttrs?.[a] ?? 0) + A[a] + A.allAttrs) * M[a]);
 
+  const isStarKnight = cls.id === 'starknight';
   const resist = { physical: 0 } as Record<Element, number>;
   for (const e of Object.keys(RESIST_STAT) as Exclude<Element, 'physical'>[]) {
-    resist[e] = Math.min(RESIST_CAP, A.resistAll + A[RESIST_STAT[e]] + attrs.mind * 0.0015);
+    resist[e] = Math.min(RESIST_CAP, (isStarKnight ? 0.08 : 0) + A.resistAll + A[RESIST_STAT[e]] + attrs.mind * 0.0015);
   }
   const w = weapon ?? { min: 2, max: 4, speed: 1.2 };
+  const armor = ((isStarKnight ? 14 + level * 2.5 : 0) + A.armor + attrs.might * 0.5 + level) * (1 + A.armorPct) * M.armor;
+  const innateThorns = isStarKnight ? Math.round(8 + level * 2.5 + armor * 0.25) : 0;
   return {
     attrs,
-    maxLife: Math.round((60 + level * 10 + attrs.vigor * 9 + A.life) * (1 + A.lifePct) * M.life * M.lifePct),
-    lifeRegen: (0.5 + attrs.vigor * 0.08 + A.lifeRegen) * M.lifeRegen,
-    armor: (A.armor + attrs.might * 0.5 + level) * (1 + A.armorPct) * M.armor,
+    maxLife: Math.round((60 + level * (isStarKnight ? 14 : 10) + attrs.vigor * 9 + A.life) * (1 + A.lifePct) * (isStarKnight ? 1.35 : 1) * M.life * M.lifePct),
+    lifeRegen: (0.5 + (isStarKnight ? 1.5 : 0) + attrs.vigor * 0.08 + A.lifeRegen) * M.lifeRegen,
+    armor,
     resist,
     dodge: Math.min(0.3, attrs.grace * 0.002 + A.dodge),
-    block: Math.min(0.5, A.block),
-    taken: Math.max(0.2, M.damageTaken * (1 + A.damageTaken)),
-    thorns: A.thorns,
+    block: Math.min(0.65, (isStarKnight ? 0.1 : 0) + A.block),
+    taken: Math.max(0.2, (isStarKnight ? 0.9 : 1) * M.damageTaken * (1 + A.damageTaken)),
+    thorns: innateThorns + A.thorns,
     weapon: { min: w.min, max: w.max, speed: w.speed },
     critChance: Math.min(0.75, 0.05 + attrs.grace * 0.001 + A.critChance),
     critMult: 1.5 + A.critDamage,

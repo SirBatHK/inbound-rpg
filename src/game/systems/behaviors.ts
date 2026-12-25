@@ -130,6 +130,7 @@ export const BEHAVIORS: Record<BehaviorId, Behavior> = {
       };
       pulse(1);
       if (P.echo) sk.later(0.35, () => pulse(P.echo));
+      if (P.taunt) sk.tauntAround(p.x, p.z, P.tauntRadius ?? r, P.taunt, P.tauntPotency ?? 0.18, P.tauntPull ?? 0);
       if (P.barrierPct) g.combat.barrierHero(P.barrierPct, P.barrierDur ?? 5);
       if (P.hasteSelf) g.status.apply(p, 'haste', P.hasteDur ?? 3, P.hasteSelf);
     },
@@ -140,6 +141,8 @@ export const BEHAVIORS: Record<BehaviorId, Behavior> = {
       const g = sk.game, p = g.player, P = ctx.P, aim = ctx.aim;
       const count = Math.max(1, Math.round(P.count ?? 1)), scatter = P.scatter ?? 0, r = P.radius ?? 3;
       const self = ctx.def.targeting === 'self';
+      if (P.barrierPct) g.combat.barrierHero(P.barrierPct, P.barrierDur ?? 6);
+      if (self && P.taunt) sk.tauntAround(p.x, p.z, P.tauntRadius ?? Math.max(r, 10), P.taunt, P.tauntPotency ?? 0.18, P.tauntPull ?? 0);
       for (let i = 0; i < count; i++) {
         let x = self ? p.x : aim.x, z = self ? p.z : aim.z;
         if (scatter && (i > 0 || self)) { const a = g.rng.angle(), d = scatter * (0.35 + 0.65 * g.rng.next()); x += Math.cos(a) * d; z += Math.sin(a) * d; }
@@ -166,12 +169,17 @@ export const BEHAVIORS: Record<BehaviorId, Behavior> = {
       g.bus.emit('blast', { x: b.x, y, z: b.z, r: b.r, element: b.ctx.def.element, heavy: !!P.heavy });
       g.rumble(0.5, 120);
       for (const m of near(sk, b.x, b.z, b.r)) sk.hit(b.ctx, m, 'coef', b.mult, b.x, b.z);
+      if (P.taunt && b.ctx.def.targeting !== 'self') {
+        sk.tauntAround(b.x, b.z, P.tauntRadius ?? b.r + 2, P.taunt, P.tauntPotency ?? 0.18, P.tauntPull ?? 0);
+      }
       if (P.zoneDur) {
         const fire = P.zoneFire || b.ctx.def.element === 'fire';
+        const zoneEl = fire ? 'fire' : b.ctx.def.element;
+        const zoneCol = fire ? FX_COLORS.FLAME : zoneEl === 'physical' ? FX_COLORS.DUST : ELEMENT_COLOR[zoneEl];
         sk.zones.push({
           x: b.x, z: b.z, r: b.r, left: P.zoneDur, tick: 0.5, next: 0.5, ctx: b.ctx, coef: P.zoneCoef ? 1 : 0, follow: false, slow: P.zoneSlow ?? 0, volley: false,
-          element: fire ? 'fire' : b.ctx.def.element,
-          particle: g.fx.spawn('cloud', b.x, y + 0.12, b.z, { size: b.r, life: P.zoneDur, color: fire ? FX_COLORS.FLAME : FX_COLORS.DUST, ground: true }),
+          element: zoneEl,
+          particle: g.fx.spawn('cloud', b.x, y + 0.12, b.z, { size: b.r, life: P.zoneDur, color: zoneCol, ground: true }),
         });
       }
       if (b.echo) sk.blasts.push({ x: b.x, z: b.z, r: b.r, t: 0, delay: 0.6, ctx: b.ctx, mult: P.echo, echo: false });
@@ -237,6 +245,9 @@ export const BEHAVIORS: Record<BehaviorId, Behavior> = {
         if (z.slow) g.status.apply(m, 'slow', 0.6, z.slow);
         if (z.element === 'fire' && z.ctx.def.behavior !== 'zone') g.status.apply(m, 'burn', 1.5, g.player.build.derived.weapon.max * 0.3);
       }
+      if (z.ctx.P.taunt) {
+        sk.tauntAround(z.x, z.z, z.ctx.P.tauntRadius ?? z.r + 1.5, z.ctx.P.taunt, z.ctx.P.tauntPotency ?? 0.16, 0, true);
+      }
       if (z.ctx.P.healPct && Math.hypot(p.x - z.x, p.z - z.z) <= z.r + 1) {
         g.combat.healHero(p.maxHp * z.ctx.P.healPct, true);
         g.summons.healAll(z.ctx.P.healPct);
@@ -263,6 +274,12 @@ export const BEHAVIORS: Record<BehaviorId, Behavior> = {
       sk.dashCtx = ctx;
       p.moveTo = null;
       g.bus.emit('dash', { x: p.x, y: p.y, z: p.z });
+      if (P.barrierPct) g.combat.barrierHero(P.barrierPct, P.barrierDur ?? 4);
+      if (P.taunt) {
+        sk.onDashEnd = () => {
+          sk.tauntAround(p.x, p.z, P.tauntRadius ?? 6.5, P.taunt, P.tauntPotency ?? 0.18, P.tauntPull ?? 0);
+        };
+      }
       if (P.decoyBlast) {
         const r = P.radius ?? 3.4;
         g.bus.emit('blast', { x: ox, y: oy, z: oz, r, element: ctx.def.element, heavy: true });
@@ -299,10 +316,13 @@ export const BEHAVIORS: Record<BehaviorId, Behavior> = {
         g.bus.emit('blast', { x: p.x, y, z: p.z, r: P.radius ?? 2.6, element: ctx.def.element, heavy: true });
         g.bus.emit('slam', { x: p.x, y, z: p.z, r: P.radius ?? 2.6, heavy: true });
         for (const m of near(sk, p.x, p.z, P.radius ?? 2.6)) sk.hit(ctx, m, 'coef', 1, p.x, p.z);
+        if (P.taunt) sk.tauntAround(p.x, p.z, P.tauntRadius ?? (P.radius ?? 3) + 4, P.taunt, P.tauntPotency ?? 0.18, P.tauntPull ?? 0);
         if (P.zoneDur) {
+          const zoneEl = ctx.def.element === 'physical' ? 'fire' : ctx.def.element;
+          const zoneCol = zoneEl === 'fire' ? FX_COLORS.FLAME : ELEMENT_COLOR[zoneEl];
           sk.zones.push({
-            x: p.x, z: p.z, r: P.radius ?? 2.6, left: P.zoneDur, tick: 0.5, next: 0.5, ctx, coef: 1, follow: false, slow: 0, volley: false, element: 'fire',
-            particle: g.fx.spawn('cloud', p.x, y + 0.12, p.z, { size: P.radius ?? 2.6, life: P.zoneDur, color: FX_COLORS.FLAME, ground: true }),
+            x: p.x, z: p.z, r: P.radius ?? 2.6, left: P.zoneDur, tick: 0.5, next: 0.5, ctx, coef: 1, follow: false, slow: 0, volley: false, element: zoneEl,
+            particle: g.fx.spawn('cloud', p.x, y + 0.12, p.z, { size: P.radius ?? 2.6, life: P.zoneDur, color: zoneCol, ground: true }),
           });
         }
       };
@@ -313,16 +333,23 @@ export const BEHAVIORS: Record<BehaviorId, Behavior> = {
     fire(sk, ctx) {
       const g = sk.game, p = g.player, P = ctx.P;
       if (ctx.def.status) g.status.apply(p, ctx.def.status, P.duration ?? 6, P.potency ?? 0);
+      if (P.barrierPct) g.combat.barrierHero(P.barrierPct, P.barrierDur ?? P.duration ?? 6);
       if (P.sigil) g.fx.overclock(p, P.duration ?? 6);
       const col = ctx.def.element === 'physical' ? FX_COLORS.GOLD : ELEMENT_COLOR[ctx.def.element];
       g.fx.nova(p.x, p.y, p.z, ctx.def.tags.includes('shout') || ctx.def.tags.includes('aura') ? 4.5 : 2.2, col);
       if (ctx.def.tags.includes('shout')) g.bus.emit('slam', { x: p.x, y: p.y, z: p.z, r: 4, color: col });
+      if (P.taunt) sk.tauntAround(p.x, p.z, P.tauntRadius ?? 12, P.taunt, P.tauntPotency ?? 0.18, P.tauntPull ?? 0);
       if (ctx.def.tags.includes('aura') || ctx.def.tags.includes('summon') || ctx.def.status === 'blessing' || ctx.def.status === 'frenzy') {
         g.summons.empowerAll(col);
       }
       if (P.healPct) {
         g.combat.healHero(p.maxHp * P.healPct);
         g.summons.healAll(P.healPct);
+      }
+      if (P.novaCoef) {
+        const r = P.radius ?? 4.5;
+        g.fx.nova(p.x, p.y, p.z, r, col);
+        for (const m of near(sk, p.x, p.z, r)) sk.hit(ctx, m, 'novaCoef', 1);
       }
       if (P.detonate && g.summons.activeCount > 0) {
         g.summons.detonateOldest(P.radius ?? 4.2, P.coef ?? 2.2, ctx.def.element);
@@ -358,6 +385,7 @@ export const BEHAVIORS: Record<BehaviorId, Behavior> = {
       g.fx.nova(p.x, p.y, p.z, P.hex ? P.radius ?? 1.8 : 1.8, P.hex ? CYBER.CYAN : ELEMENT_COLOR[ctx.def.element]);
       if (P.hex) g.fx.hexShield(p, P.duration ?? 5);
       if (P.coef) for (const m of near(sk, p.x, p.z, P.radius ?? 3)) sk.hit(ctx, m, 'coef', 1, p.x, p.z);
+      if (P.taunt) sk.tauntAround(p.x, p.z, P.tauntRadius ?? 10, P.taunt, P.tauntPotency ?? 0.18, P.tauntPull ?? 0);
       g.bus.emit('heal', { entity: p, focus: true });
     },
   },

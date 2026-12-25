@@ -5,7 +5,7 @@ import { sanitizeTowerHellLevel, sortTowerRecords, type TowerRecord } from '../g
 import type { ClassId } from '../game/types';
 
 const LOCAL_KEY = 'inkbound.tower.records.v1';
-const VALID_CLASSES = new Set<ClassId>(['swordsman', 'elementalist', 'cleric', 'necromancer', 'chef', 'merchant']);
+const VALID_CLASSES = new Set<ClassId>(['swordsman', 'elementalist', 'cleric', 'necromancer', 'chef', 'merchant', 'starknight']);
 
 export interface TowerBoardUiState {
   records: TowerRecord[];
