@@ -20,6 +20,7 @@ import { STASH_TABS } from '../game/save/store';
 import { VIEWS } from '../config.js';
 import { ATTR_NAME, DIFFICULTY_NAME, LABELS, lang, t, trNpcRole, trRarity, trSlot } from '../i18n';
 import { trBoonDesc, trBoonName, trGambleKind, trGlint, trMaterialDesc, trMaterialName, trSiteName, trTonicName } from '../i18n/content';
+import { updateSettings } from '../settings/apply';
 
 const pct = (v: number, d = 0) => `${(v * 100).toFixed(d)}%`;
 
@@ -35,7 +36,7 @@ function act(out: Outcome, ok?: string): boolean {
   return true;
 }
 
-type Sel = { where: 'bag'; i: number } | { where: 'worn'; slot: EquipSlot } | null;
+type Sel = { where: 'bag'; uid: string } | { where: 'worn'; slot: EquipSlot } | null;
 
 const DOLL: [EquipSlot, string][] = [
   ['helm', 'helm'], ['amulet', 'amulet'],
@@ -106,7 +107,16 @@ export function InventoryPanel() {
   const vendor = npc && (npc.role === 'smith' || npc.role === 'alchemist' || npc.role === 'tinker') ? npc : null;
   const stash = npc?.role === 'stash';
   const tab = ui.stashTab.value;
-  const item: ItemInstance | null = sel ? (sel.where === 'bag' ? c.bag[sel.i] : c.equipment[sel.slot] ?? null) : null;
+  const selBagIndex = sel?.where === 'bag' ? c.bag.findIndex((x) => x?.uid === sel.uid) : -1;
+  const item: ItemInstance | null = sel ? (sel.where === 'bag' ? (selBagIndex >= 0 ? c.bag[selBagIndex] : null) : c.equipment[sel.slot] ?? null) : null;
+  const autoSort = g.settings.autoSortBag;
+  const toggleAutoSort = () => {
+    const next = !autoSort;
+    updateSettings({ autoSortBag: next });
+    if (next) { sortBag(c); }
+    g.bus.emit('inventory:changed');
+    ui.rev.value++;
+  };
 
   const useBag = (i: number) => {
     const it = c.bag[i];
@@ -179,7 +189,7 @@ export function InventoryPanel() {
 
   const tonicLabel = trTonicName(c.potionTier, TONIC_TIERS[c.potionTier].name);
   return (
-    <Panel id="inventory" title={LABELS.inventory()} side="right" wide actions={<><button type="button" class="btn small" onClick={() => openPanel('pet')}>🐾 {t('寵物', 'Pet')}</button><button type="button" class="btn small" onClick={() => { sortBag(c); setSel(null); g.bus.emit('inventory:changed'); }}>{t('整理', 'Sort')}</button></>}>
+    <Panel id="inventory" title={LABELS.inventory()} side="right" wide actions={<><button type="button" class="btn small" onClick={() => openPanel('pet')}>🐾 {t('寵物', 'Pet')}</button><button type="button" class={`btn small ${autoSort ? 'on' : ''}`} aria-pressed={autoSort} title={t('自動按裝備強度由強至弱排序背包', 'Automatically sort bag by item power')} onClick={toggleAutoSort}>{autoSort ? t('自動排序：開', 'Auto-sort: On') : t('自動排序：關', 'Auto-sort: Off')}</button><button type="button" class="btn small" title={t('立即按裝備強度排序', 'Sort now by item power')} onClick={() => { sortBag(c); g.bus.emit('inventory:changed'); }}>{t('強度排序', 'Sort')}</button></>}>
       <NpcSwitchBar active="inventory" />
       <div class="doll-row">
         <div class="doll" aria-label={t('已穿戴裝備', 'Worn')}>
@@ -206,8 +216,8 @@ export function InventoryPanel() {
       </div>
       <div class="bag" role="grid" aria-label={t('背包', 'Bag')} onKeyDown={onGridKey}>
         {c.bag.map((it, i) => (
-          <ItemCell item={it} index={i} selected={sel?.where === 'bag' && sel.i === i}
-            onClick={() => { if (it) { it.fresh = false; setSel({ where: 'bag', i }); } else setSel(null); }}
+          <ItemCell item={it} index={i} selected={sel?.where === 'bag' && !!it && sel.uid === it.uid}
+            onClick={() => { if (it) { it.fresh = false; setSel({ where: 'bag', uid: it.uid }); } else setSel(null); }}
             onUse={() => (vendor && vendor.role !== 'alchemist' ? sell(i) : useBag(i))} />
         ))}
       </div>
@@ -216,14 +226,14 @@ export function InventoryPanel() {
           <div class="sel-name" style={{ color: rarityColor(item.rarity) }}>{displayName(item)}</div>
           <ItemBrief item={item} />
           <div class="btns">
-            {sel.where === 'bag' && !stash && <button type="button" class="btn primary small" onClick={() => useBag(sel.i)}>{t('裝備', 'Wear')}</button>}
+            {sel.where === 'bag' && selBagIndex >= 0 && !stash && <button type="button" class="btn primary small" onClick={() => useBag(selBagIndex)}>{t('裝備', 'Wear')}</button>}
             {sel.where === 'worn' && <button type="button" class="btn small" onClick={() => useWorn(sel.slot)}>{t('卸下', 'Take off')}</button>}
             {sel.where === 'worn' && uniqueGrantedSkill(item) && <button type="button" class="btn primary small" onClick={() => openPanel('skills')}>★ {t('配置獨特技', 'Unique skill')}</button>}
-            {sel.where === 'bag' && stash && <button type="button" class="btn primary small" onClick={() => useBag(sel.i)}>{t(`存入倉庫（分頁 ${tab + 1}）`, `Store (Tab ${tab + 1})`)}</button>}
-            {sel.where === 'bag' && vendor && <button type="button" class="btn small" onClick={() => sell(sel.i)}>{t(`賣出 · ${Math.round(sellValue(item) * g.vendors.sellMultiplier())}`, `Sell · ${Math.round(sellValue(item) * g.vendors.sellMultiplier())}`)}</button>}
-            {sel.where === 'bag' && vendor && vendor.role !== 'alchemist' && <button type="button" class="btn small" onClick={() => salvage(sel.i)}>{t('分解', 'Salvage')}</button>}
-            {sel.where === 'bag' && <button type="button" class="btn small" aria-pressed={!!item.junk} onClick={() => { item.junk = !item.junk; g.bus.emit('inventory:changed'); }}>{item.junk ? t('取消垃圾', 'Not junk') : t('標為垃圾', 'Junk')}</button>}
-            {sel.where === 'bag' && <button type="button" class="btn small danger" onClick={() => drop(sel.i)}>{t('丟棄', 'Drop')}</button>}
+            {sel.where === 'bag' && selBagIndex >= 0 && stash && <button type="button" class="btn primary small" onClick={() => useBag(selBagIndex)}>{t(`存入倉庫（分頁 ${tab + 1}）`, `Store (Tab ${tab + 1})`)}</button>}
+            {sel.where === 'bag' && selBagIndex >= 0 && vendor && <button type="button" class="btn small" onClick={() => sell(selBagIndex)}>{t(`賣出 · ${Math.round(sellValue(item) * g.vendors.sellMultiplier())}`, `Sell · ${Math.round(sellValue(item) * g.vendors.sellMultiplier())}`)}</button>}
+            {sel.where === 'bag' && selBagIndex >= 0 && vendor && vendor.role !== 'alchemist' && <button type="button" class="btn small" onClick={() => salvage(selBagIndex)}>{t('分解', 'Salvage')}</button>}
+            {sel.where === 'bag' && selBagIndex >= 0 && <button type="button" class="btn small" aria-pressed={!!item.junk} onClick={() => { item.junk = !item.junk; g.bus.emit('inventory:changed'); }}>{item.junk ? t('取消垃圾', 'Not junk') : t('標為垃圾', 'Junk')}</button>}
+            {sel.where === 'bag' && selBagIndex >= 0 && <button type="button" class="btn small danger" onClick={() => drop(selBagIndex)}>{t('丟棄', 'Drop')}</button>}
           </div>
         </div>
       )}
@@ -600,30 +610,30 @@ export function VendorPanel() {
   );
 }
 
-type ForgeTarget = { where: 'slot'; slot: EquipSlot } | { where: 'bag'; i: number };
+type ForgeTarget = { where: 'slot'; slot: EquipSlot } | { where: 'bag'; uid: string };
 
 function Enchant({ mode }: { mode: 'upgrade' | 'reforge' }) {
   ui.rev.value;
   lang.value;
   const g = getGame(), c = g.player.char;
   const [target, setTarget] = useState<ForgeTarget | null>(null);
-  const candidates: { key: string; target: ForgeTarget; it: ItemInstance; worn: boolean }[] = [];
+  const candidates: { key: string; target: ForgeTarget; bagIndex?: number; it: ItemInstance; worn: boolean }[] = [];
   for (const s of Object.keys(c.equipment) as EquipSlot[]) {
     const it = c.equipment[s];
     if (it) candidates.push({ key: `s:${s}`, target: { where: 'slot', slot: s }, it, worn: true });
   }
   c.bag.forEach((it, i) => {
-    if (it) candidates.push({ key: `b:${i}`, target: { where: 'bag', i }, it, worn: false });
+    if (it) candidates.push({ key: `b:${it.uid}`, target: { where: 'bag', uid: it.uid }, bagIndex: i, it, worn: false });
   });
   const list = mode === 'reforge'
     ? candidates.filter((x) => x.it.affixes.length > 0 || (x.it.rarity !== 'common' && x.it.rarity !== 'unique' && x.it.affixes.length < maxAffixesFor(x.it)))
     : candidates;
 
-  const pickedKey = target ? (target.where === 'slot' ? `s:${target.slot}` : `b:${target.i}`) : null;
+  const pickedKey = target ? (target.where === 'slot' ? `s:${target.slot}` : `b:${target.uid}`) : null;
   const cur = list.find((x) => x.key === pickedKey) ?? list[0] ?? null;
   const activeKey = cur?.key ?? null;
   const it = cur?.it ?? null;
-  const whereArg = cur ? (cur.target.where === 'slot' ? { slot: cur.target.slot } : { bag: cur.target.i }) : null;
+  const whereArg = cur ? (cur.target.where === 'slot' ? { slot: cur.target.slot } : { bag: cur.bagIndex! }) : null;
   const canInscribe = !!it && it.rarity !== 'unique' && it.rarity !== 'common' && it.affixes.length < maxAffixesFor(it);
   const run = (out: Outcome) => { if (!out.ok) { log(out.reason!); g.bus.emit('deny'); } };
 

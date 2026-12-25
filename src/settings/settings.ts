@@ -9,6 +9,7 @@ export interface Settings {
   version: 1;
   language: Language;
   autoPickup: boolean;
+  autoSortBag: boolean;
   pauseOnMenu: boolean;
   confirmValuable: boolean;
   damageNumbers: 'all' | 'crits' | 'off';
@@ -59,6 +60,7 @@ export const DEFAULT_SETTINGS: Settings = {
   version: 1,
   language: 'zh',
   autoPickup: true,
+  autoSortBag: true,
   pauseOnMenu: true,
   confirmValuable: true,
   damageNumbers: 'all',

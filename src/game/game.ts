@@ -12,6 +12,7 @@ import type { GameEvents } from './events';
 import type { Monster, Player } from './types';
 import type { Character } from './state/character';
 import type { ItemInstance } from './rules/items';
+import { sortBag } from './rules/inventory';
 import { Entities } from './entities';
 import { createEnv, updateEnv, type Env } from './environment';
 import { Fx } from './fx';
@@ -159,12 +160,18 @@ export class Game {
       this.spawner, this.discover, this.zones, this.bounties, this.stakes, this.tutorial, this.faces, this.fx,
     ];
 
+    this.bus.on('inventory:changed', () => this.autoSortBagIfEnabled());
     this.loadCharacter(o.char);
     this.applySettings(o.settings);
     this.resize();
     addEventListener('resize', () => this.resize());
     addEventListener('beforeunload', () => this.save());
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.save(); });
+  }
+
+  private autoSortBagIfEnabled(): void {
+    if (!this.player || !this.settings.autoSortBag || this.coop.inTrade) return;
+    sortBag(this.player.char);
   }
 
   loadCharacter(char: Character): void {
@@ -174,6 +181,7 @@ export class Game {
     if (this.world !== this.overworld) this.useWorld(this.overworld);
     if (char.zone.kind === 'dungeon') { char.pos = { x: char.zone.x + 1.5, z: char.zone.z + 4.2 }; char.zone = { kind: 'overworld' }; }
     this.player = this.entities.add(makePlayer(this, char));
+    this.autoSortBagIfEnabled();
     this.hour = char.hour;
     for (const s of this.systems) s.reset?.();
     this.playerSystem.recompile(true);
@@ -194,6 +202,7 @@ export class Game {
   }
 
   applySettings(s: Settings): void {
+    const wasAutoSort = this.settings?.autoSortBag;
     this.settings = s;
     this.input.keyBindings = s.keys;
     this.input.padBindings = s.pad;
@@ -201,6 +210,10 @@ export class Game {
     if (s.quality !== 'auto') this.renderer.quality = s.quality;
     this.renderer.steady = s.steadyLines;
     this.view.smooth = s.smoothFigures;
+    if (s.autoSortBag && !wasAutoSort && this.player && !this.coop.inTrade) {
+      sortBag(this.player.char);
+      this.bus.emit('inventory:changed');
+    }
   }
 
   resize(): void {

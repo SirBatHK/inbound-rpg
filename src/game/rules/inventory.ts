@@ -79,10 +79,17 @@ export function unequip(char: Character, slot: EquipSlot, toIndex?: number): Out
 }
 
 const SLOT_ORDER: string[] = ['weapon', 'offhand', 'helm', 'chest', 'gloves', 'legs', 'boots', 'amulet', 'ring'];
+export function compareItemsByPower(a: ItemInstance, b: ItemInstance): number {
+  return itemPower(b) - itemPower(a)
+    || rarityRank(b.rarity) - rarityRank(a.rarity)
+    || b.ilvl - a.ilvl
+    || SLOT_ORDER.indexOf(BASE[a.base].slot) - SLOT_ORDER.indexOf(BASE[b.base].slot)
+    || a.uid.localeCompare(b.uid);
+}
+
 export function sortBag(char: Character): void {
   const items = char.bag.filter((x): x is ItemInstance => !!x);
-  items.sort((a, b) => SLOT_ORDER.indexOf(BASE[a.base].slot) - SLOT_ORDER.indexOf(BASE[b.base].slot)
-    || rarityRank(b.rarity) - rarityRank(a.rarity) || itemPower(b) - itemPower(a));
+  items.sort(compareItemsByPower);
   for (let i = 0; i < char.bag.length; i++) char.bag[i] = items[i] ?? null;
 }
 

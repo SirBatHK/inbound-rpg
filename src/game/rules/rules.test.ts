@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { Rng } from '../../engine/rng';
 import { newCharacter } from '../state/character';
 import { CLASSES, CLASS_LIST } from '../content/classes';
-import { AFFIX, AFFIXES, ASPECT, ASPECTS, BASE, UNIQUE, UNIQUES, affixValue } from '../content/items';
+import { AFFIX, AFFIXES, ASPECT, ASPECTS, UNIQUE, UNIQUES, affixValue } from '../content/items';
 import { Totals, derive, damageBuckets, damageStats, xpToNext, attrPointsEarned, attrPointsSpent } from './stats';
 import { resolveHit, armorMitigation, type AttackerView, type DefenderView } from './damage';
-import { generateItem, itemEffects, canEquip, sellValue, salvageYield, displayName, affixLines, powerText, revokeItemAffix, uniqueGrantedSkill, type ItemInstance } from './items';
+import { generateItem, itemEffects, itemPower, canEquip, sellValue, salvageYield, displayName, affixLines, powerText, revokeItemAffix, uniqueGrantedSkill, type ItemInstance } from './items';
 import { setLang } from '../../i18n';
 import { buildTree, canAllocate, canRefund, lockedNodes, pointsEarned, pointsSpent } from './tree';
 import { compileBuild } from './build';
@@ -251,13 +251,35 @@ describe('inventory', () => {
     expect(c.bag.filter(Boolean).map((i) => i!.base).sort()).toEqual(['shield', 'sword']);
   });
 
-  it('refuses when the bag is full and sorts by kind and rarity', () => {
+  it('refuses when the bag is full and sorts by item power descending', () => {
     const c = newCharacter('cleric', 'T', 1);
     for (let i = 0; i < c.bag.length; i++) c.bag[i] = { uid: 'r' + i, base: i % 2 ? 'ring' : 'boots', rarity: i % 3 ? 'magic' : 'rare', ilvl: i + 1, affixes: [] };
     expect(unequip(c, 'chest').ok).toBe(false);
     sortBag(c);
-    expect(BASE[c.bag[0]!.base].slot).toBe('boots');
-    expect(c.bag[0]!.rarity).toBe('rare');
+    const items = c.bag.filter((x): x is ItemInstance => !!x);
+    expect(items.length).toBe(c.bag.length);
+    for (let i = 1; i < items.length; i++) {
+      expect(itemPower(items[i - 1])).toBeGreaterThanOrEqual(itemPower(items[i]));
+    }
+    expect(items[0].ilvl).toBe(c.bag.length);
+  });
+
+  it('ranks upgraded and higher-power gear ahead of lower-power items regardless of slot, and defaults autoSortBag on', () => {
+    const c = newCharacter('starknight', 'T', 1);
+    const lowWeapon: ItemInstance = { uid: 'w1', base: 'sword', rarity: 'rare', ilvl: 10, affixes: [] };
+    const midRing: ItemInstance = { uid: 'r1', base: 'ring', rarity: 'legendary', ilvl: 18, affixes: [] };
+    const upgradedBoots: ItemInstance = { uid: 'b1', base: 'boots', rarity: 'rare', ilvl: 20, upgrade: 6, affixes: [] };
+    const uniqueShield: ItemInstance = { uid: 's1', base: 'shield', rarity: 'unique', ilvl: 25, affixes: [] };
+    c.bag[0] = lowWeapon;
+    c.bag[4] = midRing;
+    c.bag[9] = upgradedBoots;
+    c.bag[12] = uniqueShield;
+
+    sortBag(c);
+    expect(c.bag.slice(0, 4).map((x) => x?.uid)).toEqual(['b1', 's1', 'r1', 'w1']);
+    expect(c.bag[4]).toBeNull();
+    expect(DEFAULT_SETTINGS.autoSortBag).toBe(true);
+    expect(loadSettings({ getItem: () => JSON.stringify({ autoSortBag: false }) }).autoSortBag).toBe(false);
   });
 });
 

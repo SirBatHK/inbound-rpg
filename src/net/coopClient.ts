@@ -110,6 +110,10 @@ export class CoopSystem {
     return coopState.value.status === 'connected' && !!coopState.value.code;
   }
 
+  get inTrade(): boolean {
+    return !!coopState.value.trade;
+  }
+
   get isHost(): boolean {
     const s = coopState.value;
     return this.inRoom && !!s.myUid && s.hostUid === s.myUid;
