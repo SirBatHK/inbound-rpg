@@ -3,7 +3,35 @@ import type { Game } from '../game/game';
 
 const DEAD = 0.16;
 
+let zoomGuardInstalled = false;
+
+function installTouchZoomGuard(): void {
+  if (zoomGuardInstalled || typeof document === 'undefined') return;
+  zoomGuardInstalled = true;
+
+  // Block iOS Safari / Chrome WebKit browser pinch-to-zoom gestures (in-game canvas camera pinch uses PointerEvents)
+  const blockGesture = (e: Event) => { e.preventDefault(); };
+  document.addEventListener('gesturestart', blockGesture, { passive: false });
+  document.addEventListener('gesturechange', blockGesture, { passive: false });
+  document.addEventListener('gestureend', blockGesture, { passive: false });
+
+  // Block residual browser double-tap zoom without swallowing rapid button clicks or text input focus
+  document.addEventListener('dblclick', (e) => { e.preventDefault(); }, { passive: false });
+  let lastTouchEnd = 0;
+  document.addEventListener('touchend', (e) => {
+    const now = performance.now();
+    const target = e.target instanceof Element ? e.target : null;
+    const interactive = target?.closest('button, a, input, select, textarea, label, [role="button"], [role="tab"], [role="radio"]');
+    const touchDirectControl = target?.closest('body.touch .slot:not(.auto-btn), body.touch #stick');
+    if (e.touches.length === 0 && now - lastTouchEnd <= 350 && (!interactive || touchDirectControl)) {
+      e.preventDefault();
+    }
+    lastTouchEnd = now;
+  }, { passive: false });
+}
+
 export function watchTouch(game: Game, onChange: () => void): void {
+  installTouchZoomGuard();
   const set = () => {
     game.touch = true;
     document.body.classList.add('touch');
