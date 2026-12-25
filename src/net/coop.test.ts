@@ -116,6 +116,62 @@ describe('co-op protocol and RoomManager', () => {
     mgr.handleMessage(near.peer, { t: 'mob_dmg', netId: 'm1', amount: 42, crit: true, element: 'fire' });
     expect(host.inbox.some((m) => m.t === 'mob_dmg' && m.netId === 'm1' && m.amount === 42 && m.fromUid === 'near')).toBe(true);
   });
+
+  it('enforces town safe zone for party item trading, resets confirm on offer edit, and commits atomic swaps', () => {
+    const mgr = new RoomManager();
+    const a = mockPeer('ua', 'Alice');
+    const b = mockPeer('ub', 'Bob');
+    const sword = { uid: 'i_a', base: 'sword', rarity: 'legendary' as const, ilvl: 25, affixes: [] };
+    const staff = { uid: 'i_b', base: 'staff', rarity: 'rare' as const, ilvl: 24, affixes: [] };
+
+    mgr.handleMessage(a.peer, { t: 'create_room', hero: { ...heroInfo('Alice', 0, 0), safe: true }, worldSeed: 7, maxPlayers: 4 });
+    const joined = a.inbox.find((m) => m.t === 'room_joined');
+    if (!joined || joined.t !== 'room_joined') throw new Error('expected room_joined');
+    // Bob starts outside town safe zone
+    mgr.handleMessage(b.peer, { t: 'join_room', code: joined.code, hero: { ...heroInfo('Bob', 40, 40), safe: false } });
+
+    a.inbox.length = 0;
+    b.inbox.length = 0;
+
+    // Trade request rejected while Bob is outside town
+    mgr.handleMessage(a.peer, { t: 'trade_request', targetUid: 'ub', freeBagSlots: 10 });
+    expect(a.inbox.some((m) => m.t === 'error' && m.code === 'TRADE_TOWN_ONLY')).toBe(true);
+
+    // Bob enters town safe zone
+    mgr.handleMessage(b.peer, { t: 'state', x: 2, y: 0, z: 2, yaw: 0, move: 0, action: 0, actionT: 0, hp: 100, maxHp: 100, barrier: 0, dead: false, level: 5, zone: 'overworld', safe: true });
+    mgr.handleMessage(a.peer, { t: 'trade_request', targetUid: 'ub', freeBagSlots: 10 });
+    const inv = b.inbox.find((m) => m.t === 'trade_invite');
+    expect(inv && inv.t === 'trade_invite').toBe(true);
+    if (!inv || inv.t !== 'trade_invite') return;
+
+    mgr.handleMessage(b.peer, { t: 'trade_accept', tradeId: inv.tradeId, freeBagSlots: 10 });
+    expect(a.inbox.some((m) => m.t === 'trade_state' && m.session.id === inv.tradeId)).toBe(true);
+
+    // Alice puts sword in offer & confirms; Bob adds staff -> Alice's confirmation resets
+    mgr.handleMessage(a.peer, { t: 'trade_offer', tradeId: inv.tradeId, items: [{ bagIndex: 0, item: sword }], freeBagSlots: 10 });
+    mgr.handleMessage(a.peer, { t: 'trade_confirm', tradeId: inv.tradeId, confirmed: true, freeBagSlots: 10 });
+    mgr.handleMessage(b.peer, { t: 'trade_offer', tradeId: inv.tradeId, items: [{ bagIndex: 2, item: staff }], freeBagSlots: 10 });
+    const latestState = [...a.inbox].reverse().find((m) => m.t === 'trade_state');
+    expect(latestState && latestState.t === 'trade_state' && !latestState.session.a.confirmed && !latestState.session.b.confirmed).toBe(true);
+
+    // Both confirm -> atomic trade_commit to both sides
+    mgr.handleMessage(a.peer, { t: 'trade_confirm', tradeId: inv.tradeId, confirmed: true, freeBagSlots: 10 });
+    mgr.handleMessage(b.peer, { t: 'trade_confirm', tradeId: inv.tradeId, confirmed: true, freeBagSlots: 10 });
+    const commitA = a.inbox.find((m) => m.t === 'trade_commit');
+    const commitB = b.inbox.find((m) => m.t === 'trade_commit');
+    expect(commitA && commitA.t === 'trade_commit' && commitA.giveBagIndices[0] === 0 && commitA.receiveItems[0].base === 'staff').toBe(true);
+    expect(commitB && commitB.t === 'trade_commit' && commitB.giveBagIndices[0] === 2 && commitB.receiveItems[0].base === 'sword').toBe(true);
+
+    // Leaving town mid-trade cancels the trade automatically
+    a.inbox.length = 0;
+    b.inbox.length = 0;
+    mgr.handleMessage(a.peer, { t: 'trade_request', targetUid: 'ub', freeBagSlots: 10 });
+    const inv2 = b.inbox.find((m) => m.t === 'trade_invite');
+    if (!inv2 || inv2.t !== 'trade_invite') throw new Error('expected second trade_invite');
+    mgr.handleMessage(b.peer, { t: 'trade_accept', tradeId: inv2.tradeId, freeBagSlots: 10 });
+    mgr.handleMessage(b.peer, { t: 'state', x: 60, y: 0, z: 60, yaw: 0, move: 1, action: 0, actionT: 0, hp: 100, maxHp: 100, barrier: 0, dead: false, level: 5, zone: 'overworld', safe: false });
+    expect(a.inbox.some((m) => m.t === 'trade_closed' && m.reason === 'left_safe')).toBe(true);
+  });
 });
 
 describe('cloud save document builders', () => {

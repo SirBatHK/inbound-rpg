@@ -20,6 +20,7 @@ import { updateSettings } from '../settings/apply';
 import type { OneHandedMode } from '../settings/settings';
 import { coopState } from '../net/coopClient';
 import { resolveQuestCompass } from '../game/rules/questCompass';
+import { formatClearTime } from '../game/rules/tower';
 import { DISH, DISHES, formatDishDuration } from '../game/content/cooking';
 import { canCookDish } from '../game/rules/cooking';
 
@@ -160,6 +161,36 @@ function StatusTray() {
             {diffLabel}
           </button>
         )}
+        <button
+          type="button"
+          class={`pill tower-pill ${g.zones.tower ? 'on' : ''}`}
+          title={t('開啟無盡高塔挑戰與公開通關排行榜', 'Open Endless Spire & Leaderboard')}
+          onClick={() => togglePanel('tower')}
+        >
+          {g.zones.tower
+            ? t(`🗼 高塔 Lv.${g.zones.tower.hellLevel}`, `🗼 Spire Lv.${g.zones.tower.hellLevel}`)
+            : t('🗼 高塔', '🗼 Spire')}
+        </button>
+        {coop.tradeInvite && (
+          <button
+            type="button"
+            class="pill party-pill invite"
+            title={t(`${coop.tradeInvite.fromName} 邀請你交換裝備`, `Trade invite from ${coop.tradeInvite.fromName}`)}
+            onClick={() => togglePanel('party')}
+          >
+            {t(`🤝 交易邀請·${coop.tradeInvite.fromName}`, `🤝 Trade·${coop.tradeInvite.fromName}`)}
+          </button>
+        )}
+        {coop.trade && (
+          <button
+            type="button"
+            class="pill party-pill on"
+            title={t('開啟進行中的裝備交換欄', 'Open active item trade')}
+            onClick={() => togglePanel('trade')}
+          >
+            {t('🤝 交換中', '🤝 Trading')}
+          </button>
+        )}
         <button type="button" class={`pill party-pill ${inParty ? 'on' : ''} ${coop.pendingInvite && !inParty ? 'invite' : ''}`} title={t('開啟多人派對房間', 'Open Co-op Party Room')} onClick={() => togglePanel('party')}>
           {partyLabel}
         </button>
@@ -281,6 +312,29 @@ function Tracker() {
   ui.frame.value;
   lang.value;
   const g = getGame(), j = g.player.char.journey, z = g.zones.progress;
+  const tw = z?.tower;
+  if (tw) {
+    const pctVal = Math.min(100, Math.round((tw.xp / tw.maxXp) * 100));
+    const ms = tw.clearMs ?? Math.round(tw.elapsed * 1000);
+    return (
+      <section id="tracker" class="plate small tower-tracker" aria-label={t('高塔進度', 'Tower progress')}>
+        <div class="tower-tr-head">
+          <span class="label">{t(`🗼 高塔·地獄 ${tw.hellLevel}`, `🗼 Spire H${tw.hellLevel}`)}</span>
+          <span class="tower-tr-time">⏱ {formatClearTime(ms)}</span>
+        </div>
+        <div class="tracker-tower-bar" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pctVal}>
+          <i style={{ transform: pct(pctVal / 100) }} />
+        </div>
+        <div class="tracker-text">
+          {z.cleared
+            ? t('🏆 層主已倒下！隨時可離開', '🏆 Guardian slain! Leave anytime')
+            : tw.bossSpawned
+              ? t(`🔥 層主降臨（地獄 ${tw.hellLevel + 10} 精英級）`, `🔥 Guardian spawned (Hell ${tw.hellLevel + 10})`)
+              : t(`高塔經驗 ${pctVal}% / 100%`, `Tower XP ${pctVal}% / 100%`)}
+        </div>
+      </section>
+    );
+  }
   const lines: string[] = [];
   if (z) lines.push(z.cleared ? t('頭目已倒下，隨時可離開地城。', 'The boss is slain. Leave when ready.') : z.bossAlive ? t('尋找並擊敗地城頭目', 'Find and slay the Inkbound') : t('清除地城怪物', 'Clear the halls'));
   if (j.bounty) lines.push(g.bounties.track(j.bounty));

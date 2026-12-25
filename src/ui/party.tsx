@@ -167,6 +167,23 @@ export function PartyPanel() {
               </div>
             </div>
 
+            {coop.tradeInvite && (
+              <div class="party-invite-card">
+                <div>
+                  <strong>{t(`🤝 ${coop.tradeInvite.fromName} 邀請你交換裝備`, `🤝 Trade invite from ${coop.tradeInvite.fromName}`)}</strong>
+                  <p class="dim">{t('雙方都在村鎮安全區時即可開啟交換欄！', 'Both players must be in a town safe zone.')}</p>
+                </div>
+                <div class="pair">
+                  <button type="button" class="btn primary sm" onClick={() => g.coop.acceptTrade(coop.tradeInvite!.tradeId)}>
+                    {t('✅ 接受交換', '✅ Accept')}
+                  </button>
+                  <button type="button" class="btn sm" onClick={() => g.coop.declineTrade(coop.tradeInvite!.tradeId)}>
+                    {t('婉拒', 'Decline')}
+                  </button>
+                </div>
+              </div>
+            )}
+
             <div class="party-section">
               <h3>{t('派對成員', 'Party Roster')}</h3>
               <ul class="party-roster">
@@ -174,11 +191,15 @@ export function PartyPanel() {
                   const isMe = pl.uid === coop.myUid;
                   const host = pl.uid === coop.hostUid;
                   const hpPct = Math.max(0, Math.min(100, Math.round((pl.hp / Math.max(1, pl.maxHp)) * 100)));
+                  const inTown = isMe ? g.player.safe : !!pl.safe;
+                  const canTrade = !isMe && g.player.safe && !!pl.safe;
                   return (
                     <li key={pl.uid} class={`party-member ${isMe ? 'me' : ''}`}>
                       <div class="pm-top">
                         <span class="pm-name">
                           {host ? '👑 ' : ''}{pl.name}{isMe ? t(' (你)', ' (You)') : ''}
+                          {' '}
+                          <small class="dim">{inTown ? t('🏘 城鎮', '🏘 Town') : t('🌲 野外', '🌲 Wild')}</small>
                         </span>
                         <span class="pm-meta dim">Lv.{pl.level} · {classLabel(pl.classId)}</span>
                       </div>
@@ -187,9 +208,20 @@ export function PartyPanel() {
                           <i style={{ width: `${hpPct}%` }} />
                         </div>
                         {!isMe && (
-                          <button type="button" class="btn xs" onClick={() => g.coop.teleportTo(pl.uid)}>
-                            {t('傳送過去', 'Teleport')}
-                          </button>
+                          <div class="pm-actions">
+                            <button
+                              type="button"
+                              class={`btn xs ${canTrade ? 'primary' : ''}`}
+                              disabled={!canTrade}
+                              title={canTrade ? t('在村鎮安全區交換背包裝備', 'Trade backpack equipment in town') : t('需雙方皆在村鎮安全區域才可交換裝備', 'Both players must be in a town safe zone to trade')}
+                              onClick={() => g.coop.requestTrade(pl.uid)}
+                            >
+                              {t('🤝 交換', '🤝 Trade')}
+                            </button>
+                            <button type="button" class="btn xs" onClick={() => g.coop.teleportTo(pl.uid)}>
+                              {t('傳送', 'Teleport')}
+                            </button>
+                          </div>
                         )}
                       </div>
                     </li>

@@ -4,6 +4,7 @@ import type { Particle } from '../fx';
 import { baseEntity } from '../entities';
 import { BASE, MATERIAL } from '../content/items';
 import { rollDrops, type DropContext } from '../rules/loot';
+import { rollTowerBossDrops } from '../rules/tower';
 import { displayName, type ItemInstance } from '../rules/items';
 import { addMaterial } from '../rules/inventory';
 import { processItemPickup } from '../rules/pet';
@@ -31,28 +32,44 @@ export class Loot {
 
   dropFrom(m: Monster): void {
     const g = this.game, p = g.player;
+    const ad = g.zones.activeDifficulty();
     const ctx: DropContext = {
       rank: m.rank, level: m.level, classId: p.char.classId, magicFind: p.build.derived.magicFind,
-      goldFind: p.build.derived.goldFind, difficulty: p.char.difficulty, hellLevel: p.char.hellLevel, night: g.stakes.night(), def: m.def,
+      goldFind: p.build.derived.goldFind, difficulty: ad.difficulty, hellLevel: ad.hellLevel, night: g.stakes.night(), def: m.def,
     };
     this.scatter(rollDrops(g.rng, ctx), m.x, m.z);
   }
 
   dropFromCoords(def: Monster['def'], level: number, rank: Monster['rank'], x: number, z: number): void {
     const g = this.game, p = g.player;
+    const ad = g.zones.activeDifficulty();
     const ctx: DropContext = {
       rank, level, classId: p.char.classId, magicFind: p.build.derived.magicFind,
-      goldFind: p.build.derived.goldFind, difficulty: p.char.difficulty, hellLevel: p.char.hellLevel, night: g.stakes.night(), def,
+      goldFind: p.build.derived.goldFind, difficulty: ad.difficulty, hellLevel: ad.hellLevel, night: g.stakes.night(), def,
     };
     this.scatter(rollDrops(g.rng, ctx), x, z);
   }
 
   chest(x: number, z: number, level: number, rank: 'chest' | 'boss' = 'chest'): void {
     const g = this.game, p = g.player;
+    const ad = g.zones.activeDifficulty();
     this.scatter(rollDrops(g.rng, {
       rank, level, classId: p.char.classId, magicFind: p.build.derived.magicFind, goldFind: p.build.derived.goldFind,
-      difficulty: p.char.difficulty, hellLevel: p.char.hellLevel, night: 0,
+      difficulty: ad.difficulty, hellLevel: ad.hellLevel, night: 0,
     }), x, z);
+  }
+
+  towerBossReward(m: Monster, towerHellLevel: number): void {
+    const g = this.game, p = g.player;
+    const drops = rollTowerBossDrops(g.rng, {
+      level: m.level,
+      classId: p.char.classId,
+      magicFind: p.build.derived.magicFind,
+      goldFind: p.build.derived.goldFind,
+      towerHellLevel,
+      def: m.def,
+    });
+    this.scatter(drops, m.x, m.z);
   }
 
   scatter(list: LootPayload[], x: number, z: number): void {

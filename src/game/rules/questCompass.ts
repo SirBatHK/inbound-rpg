@@ -106,6 +106,46 @@ export function minimapAngleDeg(dx: number, dz: number, camRight: ArrayLike<numb
  */
 export function resolveQuestCompass(g: Game): QuestCompassInfo | null {
   const p = g.player;
+  const tower = g.zones.tower;
+  if (tower) {
+    let tx: number | null = null;
+    let tz: number | null = null;
+    let readyToTurnIn = false;
+    const prog = g.zones.progress;
+    if (prog?.cleared) {
+      const goal = g.zones.goal();
+      if (goal) { tx = goal.x; tz = goal.z; readyToTurnIn = true; }
+    } else if (prog?.bossAlive) {
+      const goal = g.zones.goal();
+      if (goal) { tx = goal.x; tz = goal.z; }
+    } else {
+      // Point to nearest alive elite (prefer elites) or nearest monster in the Tower
+      let bestEliteD = Infinity, bestMobD = Infinity;
+      let ex = 0, ez = 0, mx = 0, mz = 0;
+      for (const m of g.monsters) {
+        if (m.dead || m.gone) continue;
+        const d = Math.hypot(m.x - p.x, m.z - p.z);
+        if (m.elite && d < bestEliteD) { bestEliteD = d; ex = m.x; ez = m.z; }
+        if (d < bestMobD) { bestMobD = d; mx = m.x; mz = m.z; }
+      }
+      if (bestEliteD < Infinity) { tx = ex; tz = ez; }
+      else if (bestMobD < Infinity) { tx = mx; tz = mz; }
+    }
+    if (tx !== null && tz !== null) {
+      const dx = tx - p.x, dz = tz - p.z;
+      const dist = Math.hypot(dx, dz);
+      return {
+        x: tx,
+        z: tz,
+        dist,
+        angleDeg: minimapAngleDeg(dx, dz, g.camera.right, g.camera.fwd),
+        arcPct: questArcPercentage(dist, 8, 95),
+        readyToTurnIn,
+      };
+    }
+    return null;
+  }
+
   const b = p.char.journey.bounty;
   if (!b) return null;
 

@@ -673,4 +673,43 @@ html[lang="zh-Hant"] h1, html[lang="zh-Hant"] h2, html[lang="zh-Hant"] h3 { font
 .dish-foot { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 2px; }
 .dish-active-left { margin-right: auto; font-size: 0.84em; font-weight: 700; color: #8c2c06; }
 
+/* Party Item Trading & Endless Tower UI */
+.pm-actions { display: flex; gap: 4px; flex-shrink: 0; }
+.trade-panel, .tower-panel { display: flex; flex-direction: column; gap: 10px; }
+.trade-status-note { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.trade-trays { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px; }
+.trade-box { padding: 8px; border-radius: 7px; border: 1.6px solid rgba(78, 45, 20, 0.45); background: rgba(255, 251, 240, 0.78); display: flex; flex-direction: column; gap: 6px; }
+.trade-box.confirmed { border-color: #2f7a44; background: rgba(226, 250, 232, 0.84); box-shadow: inset 0 0 0 1px rgba(47, 122, 68, 0.35); }
+.trade-box-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 0.92em; }
+.trade-badge { font-size: 0.8em; font-weight: 700; padding: 1px 7px; border-radius: 10px; border: 1.2px solid rgba(98, 60, 30, 0.45); color: var(--dim); background: rgba(241, 235, 220, 0.9); }
+.trade-badge.ok { border-color: #2f7a44; color: #19542a; background: rgba(128, 214, 152, 0.42); }
+.trade-slots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+.trade-bag-sec { display: flex; flex-direction: column; gap: 6px; }
+
+.status-pills .tower-pill { cursor: pointer; border-color: #7a261c; color: #54140d; background: rgba(232, 134, 96, 0.34); transition: transform 0.1s ease, background 0.12s ease; }
+.status-pills .tower-pill:hover { transform: translateY(-1px); background: rgba(232, 134, 96, 0.52); }
+.status-pills .tower-pill.on { border-color: #9e180c; color: #fff5e6; background: linear-gradient(135deg, rgba(186, 36, 20, 0.92), rgba(118, 22, 18, 0.94)); box-shadow: 0 0 0 1px rgba(255, 190, 92, 0.65); }
+
+.tower-tracker { display: flex; flex-direction: column; gap: 4px; }
+.tower-tr-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.tower-tr-time { font-family: ui-monospace, Menlo, monospace; font-size: 12px; font-weight: 700; color: var(--ink); }
+.tracker-tower-bar { position: relative; height: 8px; border: 1.6px solid var(--hud-pen); border-radius: 4px; background: rgba(54, 24, 14, 0.18); overflow: hidden; }
+.tracker-tower-bar i { position: absolute; inset: 0; width: 100%; transform-origin: left; background: linear-gradient(90deg, #e07a24, #d63624); transition: transform 0.2s ease-out; }
+
+.tower-active-card { padding: 10px; border-radius: 8px; border: 1.8px solid #9e180c; background: rgba(255, 242, 232, 0.88); display: flex; flex-direction: column; gap: 8px; }
+.tower-timer { font-family: ui-monospace, Menlo, monospace; font-weight: 700; color: #8c1c10; }
+.tower-xp-bar { height: 10px; border-radius: 5px; border: 1.6px solid var(--hud-pen); background: rgba(78, 45, 20, 0.18); overflow: hidden; }
+.tower-xp-bar i { display: block; height: 100%; background: linear-gradient(90deg, #e89828, #d63222); transition: width 0.2s ease-out; }
+.tower-preview { display: grid; gap: 6px; padding: 6px 8px; border-radius: 6px; background: rgba(255, 252, 244, 0.72); border: 1px solid rgba(154, 71, 8, 0.3); }
+
+.tower-board { display: flex; flex-direction: column; gap: 8px; }
+.tower-board-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 360px; overflow-y: auto; }
+.tower-rec { display: grid; grid-template-columns: 34px 1fr auto auto; align-items: center; gap: 8px; padding: 6px 9px; border-radius: 7px; border: 1.4px solid rgba(78, 45, 20, 0.35); background: rgba(255, 252, 244, 0.78); }
+.tower-rec.top { border-color: #c88b26; background: rgba(255, 247, 222, 0.92); }
+.tr-rank { font-weight: 700; text-align: center; font-size: 1.05em; }
+.tr-who { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; }
+.tr-who strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tr-tier { font-size: 0.84em; font-weight: 700; padding: 2px 7px; border-radius: 9px; border: 1.2px solid #9e180c; color: #7a140c; background: rgba(232, 124, 96, 0.22); white-space: nowrap; }
+.tr-time { font-family: ui-monospace, Menlo, monospace; font-weight: 700; font-size: 0.92em; color: #2b180b; white-space: nowrap; }
+
 

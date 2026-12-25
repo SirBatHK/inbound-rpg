@@ -68,6 +68,7 @@ export interface GameEvents {
   daybreak: void;
   'zone:enter': { zone: ZoneRef; name: string };
   'dungeon:cleared': { name: string; first: boolean };
+  'tower:cleared': { hellLevel: number; clearMs: number };
   'npc:talk': Npc;
   'interact:prompt': { text: string; key: string } | null;
 

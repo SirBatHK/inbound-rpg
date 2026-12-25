@@ -2,11 +2,14 @@ import {
   AOI_FULL_RADIUS,
   DEFAULT_ROOM_CAPACITY,
   MAX_ROOM_PLAYERS,
+  TRADE_MAX_SLOTS,
   sanitizeRoomCode,
   type ClientMsg,
   type PlayerJoinInfo,
   type RemotePlayerState,
   type ServerMsg,
+  type TradeOfferEntry,
+  type TradeSessionState,
 } from '../src/net/protocol';
 
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -15,6 +18,13 @@ export interface PeerSocket {
   uid: string;
   displayName: string;
   send(msg: ServerMsg): void;
+}
+
+interface ManagedTrade {
+  id: string;
+  roomCode: string;
+  pending: boolean;
+  session: TradeSessionState;
 }
 
 export interface Room {
@@ -26,10 +36,29 @@ export interface Room {
   peers: Map<string, { sock: PeerSocket; state: RemotePlayerState; dirty: boolean }>;
 }
 
+function sanitizeOfferItems(raw: TradeOfferEntry[] | undefined): TradeOfferEntry[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<number>();
+  const out: TradeOfferEntry[] = [];
+  for (const entry of raw) {
+    if (!entry || typeof entry.bagIndex !== 'number' || !Number.isInteger(entry.bagIndex)) continue;
+    if (entry.bagIndex < 0 || entry.bagIndex >= 60 || seen.has(entry.bagIndex)) continue;
+    const it = entry.item;
+    if (!it || typeof it !== 'object' || typeof it.base !== 'string' || typeof it.rarity !== 'string' || typeof it.ilvl !== 'number') continue;
+    seen.add(entry.bagIndex);
+    out.push({ bagIndex: entry.bagIndex, item: it });
+    if (out.length >= TRADE_MAX_SLOTS) break;
+  }
+  return out;
+}
+
 export class RoomManager {
   readonly rooms = new Map<string, Room>();
   private readonly peerRoom = new Map<string, string>();
+  private readonly trades = new Map<string, ManagedTrade>();
+  private readonly peerTrade = new Map<string, string>();
   private tickCount = 0;
+  private tradeSeq = 0;
 
   private genCode(): string {
     for (let attempt = 0; attempt < 40; attempt++) {
@@ -43,6 +72,7 @@ export class RoomManager {
   private toState(peer: PeerSocket, hero: PlayerJoinInfo, isHost: boolean): RemotePlayerState {
     return {
       ...hero,
+      safe: !!hero.safe,
       uid: peer.uid,
       displayName: peer.displayName,
       name: (hero.name || peer.displayName || 'Hero').slice(0, 24),
@@ -109,6 +139,7 @@ export class RoomManager {
   }
 
   leaveRoom(uid: string): void {
+    this.abortTradeFor(uid, 'left_room', '隊友已離開房間，交易取消。');
     const code = this.peerRoom.get(uid);
     if (!code) return;
     this.peerRoom.delete(uid);
@@ -132,6 +163,30 @@ export class RoomManager {
   roomOf(uid: string): Room | null {
     const code = this.peerRoom.get(uid);
     return code ? (this.rooms.get(code) ?? null) : null;
+  }
+
+  private abortTradeFor(uid: string, reason: 'cancelled' | 'declined' | 'left_safe' | 'left_room', message: string): void {
+    const tradeId = this.peerTrade.get(uid);
+    if (!tradeId) return;
+    const tr = this.trades.get(tradeId);
+    if (!tr) {
+      this.peerTrade.delete(uid);
+      return;
+    }
+    this.trades.delete(tradeId);
+    this.peerTrade.delete(tr.session.a.uid);
+    this.peerTrade.delete(tr.session.b.uid);
+    const room = this.rooms.get(tr.roomCode);
+    if (!room) return;
+    for (const pid of [tr.session.a.uid, tr.session.b.uid]) {
+      room.peers.get(pid)?.sock.send({ t: 'trade_closed', tradeId, reason, message });
+    }
+  }
+
+  private sendTradeState(room: Room, tr: ManagedTrade): void {
+    const msg: ServerMsg = { t: 'trade_state', session: tr.session };
+    room.peers.get(tr.session.a.uid)?.sock.send(msg);
+    room.peers.get(tr.session.b.uid)?.sock.send(msg);
   }
 
   handleMessage(peer: PeerSocket, msg: ClientMsg): void {
@@ -162,16 +217,153 @@ export class RoomManager {
     switch (msg.t) {
       case 'state': {
         const s = entry.state;
+        const wasSafe = !!s.safe;
         s.x = msg.x; s.y = msg.y; s.z = msg.z; s.yaw = msg.yaw;
         s.move = msg.move; s.action = msg.action; s.actionT = msg.actionT;
         s.hp = msg.hp; s.maxHp = msg.maxHp; s.barrier = msg.barrier; s.dead = msg.dead;
         s.level = msg.level; s.zone = msg.zone;
+        if (msg.safe !== undefined) s.safe = !!msg.safe;
         if (msg.name) s.name = msg.name.slice(0, 24);
         if (msg.classId) s.classId = msg.classId;
         if (msg.look) s.look = msg.look;
         if (msg.weaponBase !== undefined) s.weaponBase = msg.weaponBase;
         if (msg.offhandBase !== undefined) s.offhandBase = msg.offhandBase;
         entry.dirty = true;
+        if (wasSafe && !s.safe) {
+          this.abortTradeFor(peer.uid, 'left_safe', `${s.name} 已離開村鎮安全區，裝備交換已取消。`);
+        }
+        break;
+      }
+      case 'trade_request': {
+        if (msg.targetUid === peer.uid) return;
+        const target = room.peers.get(msg.targetUid);
+        if (!target) {
+          peer.send({ t: 'error', code: 'TRADE_NO_TARGET', message: '找不到同房的交易對象。' });
+          return;
+        }
+        if (!entry.state.safe || !target.state.safe) {
+          peer.send({ t: 'error', code: 'TRADE_TOWN_ONLY', message: '雙方都必須位於村鎮安全區內才可交換裝備。' });
+          return;
+        }
+        if (this.peerTrade.has(peer.uid) || this.peerTrade.has(target.sock.uid)) {
+          peer.send({ t: 'error', code: 'TRADE_BUSY', message: '目前已有進行中的交易，請稍後再試。' });
+          return;
+        }
+        const tradeId = `tr_${++this.tradeSeq}_${Date.now().toString(36)}`;
+        const tr: ManagedTrade = {
+          id: tradeId,
+          roomCode: room.code,
+          pending: true,
+          session: {
+            id: tradeId,
+            a: { uid: peer.uid, name: entry.state.name, items: [], confirmed: false, freeBagSlots: Math.max(0, Math.floor(msg.freeBagSlots || 0)) },
+            b: { uid: target.sock.uid, name: target.state.name, items: [], confirmed: false, freeBagSlots: 0 },
+          },
+        };
+        this.trades.set(tradeId, tr);
+        this.peerTrade.set(peer.uid, tradeId);
+        this.peerTrade.set(target.sock.uid, tradeId);
+        target.sock.send({ t: 'trade_invite', tradeId, fromUid: peer.uid, fromName: entry.state.name });
+        break;
+      }
+      case 'trade_accept': {
+        const tr = this.trades.get(msg.tradeId);
+        if (!tr || !tr.pending || tr.session.b.uid !== peer.uid) return;
+        const peerA = room.peers.get(tr.session.a.uid);
+        if (!peerA || !peerA.state.safe || !entry.state.safe) {
+          this.abortTradeFor(peer.uid, 'left_safe', '雙方必須在村鎮安全區內才可開始交易。');
+          return;
+        }
+        tr.pending = false;
+        tr.session.b.freeBagSlots = Math.max(0, Math.floor(msg.freeBagSlots || 0));
+        this.sendTradeState(room, tr);
+        break;
+      }
+      case 'trade_decline': {
+        const tr = this.trades.get(msg.tradeId);
+        if (!tr || (tr.session.a.uid !== peer.uid && tr.session.b.uid !== peer.uid)) return;
+        this.abortTradeFor(peer.uid, 'declined', `${entry.state.name} 已婉拒交換邀請。`);
+        break;
+      }
+      case 'trade_cancel': {
+        const tr = this.trades.get(msg.tradeId);
+        if (!tr || (tr.session.a.uid !== peer.uid && tr.session.b.uid !== peer.uid)) return;
+        this.abortTradeFor(peer.uid, 'cancelled', `${entry.state.name} 已取消裝備交換。`);
+        break;
+      }
+      case 'trade_offer': {
+        const tr = this.trades.get(msg.tradeId);
+        if (!tr || tr.pending) return;
+        const side = tr.session.a.uid === peer.uid ? tr.session.a : tr.session.b.uid === peer.uid ? tr.session.b : null;
+        if (!side) return;
+        const peerA = room.peers.get(tr.session.a.uid);
+        const peerB = room.peers.get(tr.session.b.uid);
+        if (!peerA?.state.safe || !peerB?.state.safe) {
+          this.abortTradeFor(peer.uid, 'left_safe', '有玩家離開村鎮安全區，裝備交換已取消。');
+          return;
+        }
+        side.items = sanitizeOfferItems(msg.items);
+        side.freeBagSlots = Math.max(0, Math.floor(msg.freeBagSlots || 0));
+        // Any offer modification resets both confirmations to prevent bait-and-switch
+        tr.session.a.confirmed = false;
+        tr.session.b.confirmed = false;
+        this.sendTradeState(room, tr);
+        break;
+      }
+      case 'trade_confirm': {
+        const tr = this.trades.get(msg.tradeId);
+        if (!tr || tr.pending) return;
+        const side = tr.session.a.uid === peer.uid ? tr.session.a : tr.session.b.uid === peer.uid ? tr.session.b : null;
+        if (!side) return;
+        const peerA = room.peers.get(tr.session.a.uid);
+        const peerB = room.peers.get(tr.session.b.uid);
+        if (!peerA?.state.safe || !peerB?.state.safe) {
+          this.abortTradeFor(peer.uid, 'left_safe', '雙方都必須位於村鎮安全區內才可確認交換。');
+          return;
+        }
+        side.freeBagSlots = Math.max(0, Math.floor(msg.freeBagSlots || 0));
+        side.confirmed = !!msg.confirmed;
+        if (tr.session.a.confirmed && tr.session.b.confirmed) {
+          const totalItems = tr.session.a.items.length + tr.session.b.items.length;
+          if (totalItems === 0) {
+            tr.session.a.confirmed = false;
+            tr.session.b.confirmed = false;
+            this.sendTradeState(room, tr);
+            peer.send({ t: 'error', code: 'TRADE_EMPTY', message: '交換欄內至少要放入 1 件裝備。' });
+            return;
+          }
+          const aRoom = tr.session.a.freeBagSlots + tr.session.a.items.length >= tr.session.b.items.length;
+          const bRoom = tr.session.b.freeBagSlots + tr.session.b.items.length >= tr.session.a.items.length;
+          if (!aRoom || !bRoom) {
+            tr.session.a.confirmed = false;
+            tr.session.b.confirmed = false;
+            this.sendTradeState(room, tr);
+            const msgText = !aRoom ? `${tr.session.a.name} 背包空間不足，無法完成交換。` : `${tr.session.b.name} 背包空間不足，無法完成交換。`;
+            peerA.sock.send({ t: 'error', code: 'TRADE_BAG_FULL', message: msgText });
+            peerB.sock.send({ t: 'error', code: 'TRADE_BAG_FULL', message: msgText });
+            return;
+          }
+          // Atomic trade commit
+          this.trades.delete(tr.id);
+          this.peerTrade.delete(tr.session.a.uid);
+          this.peerTrade.delete(tr.session.b.uid);
+          peerA.sock.send({
+            t: 'trade_commit',
+            tradeId: tr.id,
+            giveBagIndices: tr.session.a.items.map((x) => x.bagIndex),
+            receiveItems: tr.session.b.items.map((x) => x.item),
+            partnerName: tr.session.b.name,
+          });
+          peerB.sock.send({
+            t: 'trade_commit',
+            tradeId: tr.id,
+            giveBagIndices: tr.session.b.items.map((x) => x.bagIndex),
+            receiveItems: tr.session.a.items.map((x) => x.item),
+            partnerName: tr.session.a.name,
+          });
+          return;
+        }
+        this.sendTradeState(room, tr);
         break;
       }
       case 'fx':

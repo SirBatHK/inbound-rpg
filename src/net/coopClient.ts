@@ -10,6 +10,7 @@ import { damp, dampAngle } from '../core/math.js';
 import { getAuthIdToken, signInWithGoogle } from '../cloud/firebase';
 import {
   DEFAULT_ROOM_CAPACITY,
+  TRADE_MAX_SLOTS,
   sanitizeRoomCode,
   type AppliedStatusNet,
   type ClientMsg,
@@ -17,8 +18,10 @@ import {
   type RemotePlayerState,
   type ServerMsg,
   type SyncedMonster,
+  type TradeOfferEntry,
+  type TradeSessionState,
 } from './protocol';
-import { log, toast, ui } from '../ui/store';
+import { closePanel, isOpen, log, openPanel, toast, ui } from '../ui/store';
 import { t } from '../i18n';
 
 function remoteColors(classId: RemotePlayerState['classId'], look?: Look): Pencils {
@@ -38,6 +41,12 @@ export interface ChatEntry {
   ts: number;
 }
 
+export interface TradeInvite {
+  tradeId: string;
+  fromUid: string;
+  fromName: string;
+}
+
 export interface CoopUiState {
   status: 'offline' | 'connecting' | 'connected' | 'error';
   code: string | null;
@@ -48,6 +57,8 @@ export interface CoopUiState {
   chat: ChatEntry[];
   error: string | null;
   pendingInvite: string | null;
+  tradeInvite: TradeInvite | null;
+  trade: TradeSessionState | null;
 }
 
 function readInitialInvite(): string | null {
@@ -68,6 +79,8 @@ export const coopState = signal<CoopUiState>({
   chat: [],
   error: null,
   pendingInvite: readInitialInvite(),
+  tradeInvite: null,
+  trade: null,
 });
 
 function setCoop(patch: Partial<CoopUiState>): void {
@@ -142,6 +155,7 @@ export class CoopSystem {
       maxHp: p.maxHp,
       barrier: Math.ceil(p.barrier),
       zone: this.currentZone,
+      safe: p.safe,
       weaponBase: c.equipment.mainhand?.base,
       offhandBase: c.equipment.offhand?.base,
     };
@@ -207,8 +221,11 @@ export class CoopSystem {
               code: null,
               hostUid: null,
               players: [],
+              trade: null,
+              tradeInvite: null,
               error: wasInRoom ? t('已與派對房間斷開連線。', 'Disconnected from party room.') : coopState.value.error,
             });
+            if (isOpen('trade')) closePanel('trade');
           }
           done(false);
         });
@@ -246,7 +263,8 @@ export class CoopSystem {
       this.send({ t: 'leave_room' });
     }
     this.clearRemoteEntities();
-    setCoop({ status: 'offline', code: null, hostUid: null, players: [], error: null, pendingInvite: null });
+    setCoop({ status: 'offline', code: null, hostUid: null, players: [], error: null, pendingInvite: null, trade: null, tradeInvite: null });
+    if (isOpen('trade')) closePanel('trade');
     this.closeSocket(true);
   }
 
@@ -328,6 +346,76 @@ export class CoopSystem {
     const u = new URL(window.location.href);
     u.searchParams.set('room', code);
     return u.toString();
+  }
+
+  freeBagSlots(): number {
+    return this.game.player.char.bag.filter((x) => !x).length;
+  }
+
+  requestTrade(targetUid: string): boolean {
+    const g = this.game, p = g.player;
+    if (!this.inRoom) return false;
+    if (!p.safe) {
+      toast(t('無法交換裝備', 'Cannot Trade'), t('請先返回村鎮安全區域再發起交換。', 'Return to a town safe zone to trade items.'), 3);
+      g.bus.emit('deny');
+      return false;
+    }
+    const target = coopState.value.players.find((pl) => pl.uid === targetUid);
+    if (!target || target.uid === coopState.value.myUid) return false;
+    if (!target.safe) {
+      toast(t('對方不在安全區', 'Partner Not in Town'), t(`需等「${target.name}」回到村鎮安全區才可交換裝備。`, `${target.name} must also be in a town safe zone to trade.`), 3);
+      g.bus.emit('deny');
+      return false;
+    }
+    this.send({ t: 'trade_request', targetUid, freeBagSlots: this.freeBagSlots() });
+    toast(t('已發送交換邀請', 'Trade Invite Sent'), t(`等待「${target.name}」接受村鎮裝備交換…`, `Waiting for ${target.name} to accept…`), 2.6);
+    return true;
+  }
+
+  acceptTrade(tradeId: string): void {
+    const g = this.game;
+    if (!g.player.safe) {
+      toast(t('無法接受交易', 'Cannot Accept'), t('請先返回村鎮安全區再接受交換。', 'Return to a town safe zone first.'), 3);
+      g.bus.emit('deny');
+      return;
+    }
+    setCoop({ tradeInvite: null });
+    this.send({ t: 'trade_accept', tradeId, freeBagSlots: this.freeBagSlots() });
+  }
+
+  declineTrade(tradeId: string): void {
+    setCoop({ tradeInvite: null });
+    this.send({ t: 'trade_decline', tradeId });
+  }
+
+  updateTradeOffer(bagIndices: number[]): void {
+    const tr = coopState.value.trade;
+    if (!tr || !this.inRoom) return;
+    const bag = this.game.player.char.bag;
+    const seen = new Set<number>();
+    const items: TradeOfferEntry[] = [];
+    for (const idx of bagIndices) {
+      if (seen.has(idx) || idx < 0 || idx >= bag.length) continue;
+      const item = bag[idx];
+      if (!item) continue;
+      seen.add(idx);
+      items.push({ bagIndex: idx, item });
+      if (items.length >= TRADE_MAX_SLOTS) break;
+    }
+    this.send({ t: 'trade_offer', tradeId: tr.id, items, freeBagSlots: this.freeBagSlots() });
+  }
+
+  setTradeConfirmed(confirmed: boolean): void {
+    const tr = coopState.value.trade;
+    if (!tr || !this.inRoom) return;
+    this.send({ t: 'trade_confirm', tradeId: tr.id, confirmed, freeBagSlots: this.freeBagSlots() });
+  }
+
+  cancelTrade(): void {
+    const tr = coopState.value.trade;
+    if (tr) this.send({ t: 'trade_cancel', tradeId: tr.id });
+    setCoop({ trade: null });
+    if (isOpen('trade')) closePanel('trade');
   }
 
   private onServerMsg(msg: ServerMsg): void {
@@ -496,6 +584,60 @@ export class CoopSystem {
         }
         break;
       }
+      case 'trade_invite': {
+        setCoop({ tradeInvite: { tradeId: msg.tradeId, fromUid: msg.fromUid, fromName: msg.fromName } });
+        toast(
+          t(`🤝 ${msg.fromName} 邀請你交換裝備`, `🤝 Trade invite from ${msg.fromName}`),
+          t('點擊底部「🤝 交易邀請」或開啟派對面板即可接受。', 'Tap the Trade Invite pill or open Party panel to accept.'),
+          5,
+        );
+        log(t(`🤝 隊友 <em>${msg.fromName}</em> 向你發起裝備交換邀請！`, `🤝 Teammate <em>${msg.fromName}</em> invited you to trade!`));
+        ui.rev.value++;
+        break;
+      }
+      case 'trade_state': {
+        setCoop({ trade: msg.session, tradeInvite: null, error: null });
+        if (!isOpen('trade')) openPanel('trade');
+        ui.rev.value++;
+        break;
+      }
+      case 'trade_commit': {
+        const c = g.player.char;
+        for (const idx of msg.giveBagIndices) {
+          if (idx >= 0 && idx < c.bag.length) c.bag[idx] = null;
+        }
+        for (const rawItem of msg.receiveItems) {
+          const clone = { ...rawItem, uid: g.rng.uid('i'), fresh: true, junk: false };
+          const free = c.bag.findIndex((x) => !x);
+          if (free >= 0) c.bag[free] = clone;
+        }
+        setCoop({ trade: null, tradeInvite: null });
+        if (isOpen('trade')) closePanel('trade');
+        g.bus.emit('inventory:changed');
+        g.bus.emit('trade', { made: 'party_trade' });
+        g.save();
+        toast(
+          t('🤝 裝備交換完成！', '🤝 Trade Completed!'),
+          t(
+            `已與「${msg.partnerName}」交換：送出 ${msg.giveBagIndices.length} 件、收到 ${msg.receiveItems.length} 件裝備。`,
+            `Traded with ${msg.partnerName}: gave ${msg.giveBagIndices.length}, received ${msg.receiveItems.length}.`,
+          ),
+          3.8,
+        );
+        log(t(`🤝 已與 <em>${msg.partnerName}</em> 完成裝備交換（送出 ${msg.giveBagIndices.length} 件、獲得 ${msg.receiveItems.length} 件）！`, `🤝 Completed item trade with <em>${msg.partnerName}</em>.`));
+        ui.rev.value++;
+        break;
+      }
+      case 'trade_closed': {
+        setCoop({ trade: null, tradeInvite: null });
+        if (isOpen('trade')) closePanel('trade');
+        if (msg.message) {
+          toast(t('裝備交換已結束', 'Trade Closed'), msg.message, 3);
+          log(`🤝 ${msg.message}`);
+        }
+        ui.rev.value++;
+        break;
+      }
       case 'chat': {
         const entry: ChatEntry = { id: ++this.chatSeq, fromUid: msg.fromUid, fromName: msg.fromName, text: msg.text, ts: msg.ts };
         setCoop({ chat: [...coopState.value.chat.slice(-24), entry] });
@@ -637,6 +779,7 @@ export class CoopSystem {
         dead: p.dead,
         level: c.level,
         zone,
+        safe: p.safe,
         name: c.name,
         classId: c.classId,
         look: c.look,

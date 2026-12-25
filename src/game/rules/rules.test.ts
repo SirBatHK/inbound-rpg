@@ -748,5 +748,71 @@ describe('Uncapped Hell difficulty', () => {
   });
 });
 
+describe('Endless Tower (無盡高塔)', () => {
+  it('enforces Hell Lv.10 minimum in +10 increments, scales Floor Boss as floor Elite +10 Hell, drops rich gear, and generates a larger tower map', async () => {
+    const { MONSTERS, scaleMonster } = await import('../content/monsters');
+    const {
+      formatClearTime,
+      rollTowerBossDrops,
+      sanitizeTowerHellLevel,
+      scaleTowerBoss,
+      sortTowerRecords,
+      towerXpForKill,
+    } = await import('./tower');
+    const { requiredLevel } = await import('./items');
+    const { createDungeonGen } = await import('../../world/dungeon.js');
+
+    // Minimum Hell Lv.10, steps of 10, uncapped
+    expect(sanitizeTowerHellLevel(1)).toBe(10);
+    expect(sanitizeTowerHellLevel(10)).toBe(10);
+    expect(sanitizeTowerHellLevel(24)).toBe(20);
+    expect(sanitizeTowerHellLevel(26)).toBe(30);
+    expect(sanitizeTowerHellLevel(150)).toBe(150);
+
+    // Elites grant much more Tower XP than normal mobs
+    expect(towerXpForKill('normal')).toBeGreaterThan(0);
+    expect(towerXpForKill('elite')).toBeGreaterThan(towerXpForKill('normal') * 2);
+
+    // Floor Boss = that floor's Elite monster at +10 Hell levels
+    const boss20 = scaleTowerBoss(MONSTERS.cragling, 40, 20);
+    const eliteAt30 = scaleMonster(MONSTERS.cragling, 40, 'elite', 'hell', 30);
+    expect(boss20.hellLevel).toBe(30);
+    expect(boss20.maxHp).toBe(eliteAt30.maxHp);
+    expect(boss20.atk).toBeCloseTo(eliteAt30.atk, 6);
+
+    // Rich boss drops: 6-8 items, >=3 legendary/unique, boosted ilvl, equippable
+    const drops = rollTowerBossDrops(new Rng(2026), {
+      level: 40,
+      classId: 'elementalist',
+      magicFind: 1.2,
+      goldFind: 1,
+      towerHellLevel: 20,
+      def: MONSTERS.cragling,
+    });
+    const items = drops.filter((d): d is { type: 'item'; item: ItemInstance } => d.type === 'item');
+    expect(items.length).toBeGreaterThanOrEqual(6);
+    const highRar = items.filter((d) => d.item.rarity === 'legendary' || d.item.rarity === 'unique');
+    expect(highRar.length).toBeGreaterThanOrEqual(3);
+    expect(items[0].item.ilvl).toBe(40 + 30 * 2);
+    expect(requiredLevel(items[0].item)).toBeLessThanOrEqual(40);
+
+    // Larger tower map with more rooms than standard dungeon
+    const std = createDungeonGen({ seed: 1234, theme: 'crypt', size: 'standard' });
+    const tw = createDungeonGen({ seed: 1234, theme: 'spire', size: 'tower' });
+    expect(tw.size).toBeGreaterThan(std.size);
+    expect(tw.rooms.length).toBeGreaterThan(std.rooms.length);
+
+    // Clear time formatting & leaderboard sorting (higher tier first; fastest clear within tier)
+    expect(formatClearTime(84600)).toBe('01:24.6');
+    const sorted = sortTowerRecords([
+      { id: '1', heroName: 'A', classId: 'swordsman', heroLevel: 50, hellLevel: 20, clearMs: 90000, partySize: 1, clearedAt: 10 },
+      { id: '2', heroName: 'B', classId: 'chef', heroLevel: 60, hellLevel: 30, clearMs: 120000, partySize: 2, clearedAt: 11 },
+      { id: '3', heroName: 'C', classId: 'merchant', heroLevel: 55, hellLevel: 20, clearMs: 65000, partySize: 1, clearedAt: 12 },
+    ]);
+    expect(sorted.map((r) => r.id)).toEqual(['2', '3', '1']);
+    expect(sortTowerRecords(sorted, 20).map((r) => r.id)).toEqual(['3', '1']);
+  });
+});
+
 
 

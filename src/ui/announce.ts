@@ -1,6 +1,7 @@
 import type { Game } from '../game/game';
 import { log, toast } from './store';
 import { RARITY_COLORS } from '../settings/settings';
+import { formatClearTime } from '../game/rules/tower';
 import { t } from '../i18n';
 import { trBoonDesc, trBoonName, trGlint, trSiteName } from '../i18n/content';
 
@@ -49,7 +50,35 @@ export function announce(g: Game): void {
   bus.on('monster:died', (m) => { if (m.elite) log(t(`你擊敗了 <em>${m.name}</em>！`, `You felled <em>${m.name}</em>.`)); });
   bus.on('boon', (d) => toast(trBoonName(d.id, d.name), t(`${trBoonDesc(d.id, d.desc)} 石碑賜予你數分鐘的祝福。`, `${d.desc} The stones lend it for a few minutes.`), 3.6));
   bus.on('travel:arrive', (d) => log(t(`已傳送至 <em>${trSiteName(d.name)}</em>。`, `Travelled to <em>${d.name}</em>.`)));
-  bus.on('zone:enter', (d) => { if (d.zone.kind === 'dungeon') toast(trSiteName(d.name), t('墨境頭目正在地城最深處等待挑戰。', 'An Inkbound waits in the deepest hall.'), 3.6); });
+  bus.on('zone:enter', (d) => {
+    if (d.zone.kind === 'dungeon') {
+      const tw = g.zones.tower;
+      if (tw) {
+        toast(
+          t(`🗼 無盡高塔 · 地獄 Lv.${tw.hellLevel}`, `🗼 Endless Spire · Hell Lv.${tw.hellLevel}`),
+          t('擊殺怪物與精英累積高塔經驗至 100%，召喚高塔層主！', 'Slay monsters & elites to hit 100% Tower XP and summon the Spire Guardian!'),
+          4,
+        );
+      } else {
+        toast(trSiteName(d.name), t('墨境頭目正在地城最深處等待挑戰。', 'An Inkbound waits in the deepest hall.'), 3.6);
+      }
+    }
+  });
+  bus.on('boss:spawn', (m) => {
+    const tw = g.zones.tower;
+    if (tw) {
+      toast(
+        t('🔥 高塔層主降臨！', '🔥 Spire Guardian Appeared!'),
+        t(`${m.name}（地獄 Lv.${tw.hellLevel + 10} 精英級）`, `${m.name} (Hell Lv.${tw.hellLevel + 10} Elite-tier)`),
+        4.2,
+      );
+    }
+  });
+  bus.on('tower:cleared', (d) => toast(
+    t(`🏆 高塔通關！地獄 Lv.${d.hellLevel}`, `🏆 Spire Cleared! Hell Lv.${d.hellLevel}`),
+    t(`通關時間 ${formatClearTime(d.clearMs)}，紀錄已公開至高塔排行榜！`, `Clear time ${formatClearTime(d.clearMs)} posted to the leaderboard!`),
+    5,
+  ));
   bus.on('dungeon:cleared', (d) => toast(
     t('地城通關！', 'Dungeon cleared'),
     d.first

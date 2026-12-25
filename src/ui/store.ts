@@ -5,7 +5,7 @@ import type { GameEvents } from '../game/events';
 import { announce } from './announce';
 
 export type Screen = 'title' | 'heroes' | 'create' | 'game';
-export type PanelId = 'inventory' | 'character' | 'skills' | 'pet' | 'cooking' | 'party' | 'map' | 'journal' | 'view' | 'vendor' | 'stash' | 'bounty' | 'settings' | 'menu' | 'help';
+export type PanelId = 'inventory' | 'character' | 'skills' | 'pet' | 'cooking' | 'party' | 'trade' | 'tower' | 'map' | 'journal' | 'view' | 'vendor' | 'stash' | 'bounty' | 'settings' | 'menu' | 'help';
 
 export interface Toast { id: number; title: string; sub?: string; seconds: number }
 export interface LogLine { id: number; html: string; old: boolean }

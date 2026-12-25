@@ -47,12 +47,89 @@ const MIME: Record<string, string> = {
 
 const manager = new RoomManager();
 
+const VALID_CLASSES = new Set(['swordsman', 'elementalist', 'cleric', 'necromancer', 'chef', 'merchant']);
+interface ServerTowerRecord {
+  id: string;
+  heroName: string;
+  classId: string;
+  heroLevel: number;
+  hellLevel: number;
+  clearMs: number;
+  partySize: number;
+  clearedAt: number;
+}
+const towerRecords = new Map<string, ServerTowerRecord>();
+
+function sanitizeServerTowerRecord(raw: unknown): ServerTowerRecord | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Record<string, unknown>;
+  const id = typeof r.id === 'string' && /^[a-zA-Z0-9_-]{3,80}$/.test(r.id) ? r.id : `tw_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+  const heroName = typeof r.heroName === 'string' ? r.heroName.trim().slice(0, 24) : '';
+  const classId = typeof r.classId === 'string' && VALID_CLASSES.has(r.classId) ? r.classId : '';
+  const heroLevel = Math.round(Number(r.heroLevel));
+  const hellLevel = Math.round(Number(r.hellLevel));
+  const clearMs = Math.round(Number(r.clearMs));
+  const partySize = Math.round(Number(r.partySize));
+  const clearedAt = Math.round(Number(r.clearedAt)) || Date.now();
+  if (!heroName || !classId) return null;
+  if (!Number.isFinite(heroLevel) || heroLevel < 1 || heroLevel > 1_000_000) return null;
+  if (!Number.isFinite(hellLevel) || hellLevel < 10 || hellLevel > 100_000 || hellLevel % 10 !== 0) return null;
+  if (!Number.isFinite(clearMs) || clearMs < 1000 || clearMs > 86_400_000) return null;
+  if (!Number.isFinite(partySize) || partySize < 1 || partySize > 20) return null;
+  return { id, heroName, classId, heroLevel, hellLevel, clearMs, partySize, clearedAt };
+}
+
+function sortedServerTowerRecords(): ServerTowerRecord[] {
+  return [...towerRecords.values()]
+    .sort((a, b) => (b.hellLevel !== a.hellLevel ? b.hellLevel - a.hellLevel : a.clearMs - b.clearMs))
+    .slice(0, 150);
+}
+
 const server = http.createServer((req, res) => {
   const urlPath = (req.url || '/').split('?')[0];
 
   if (urlPath === '/healthz') {
     res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ ok: true, rooms: manager.rooms.size }));
+    res.end(JSON.stringify({ ok: true, rooms: manager.rooms.size, towerRecords: towerRecords.size }));
+    return;
+  }
+
+  if (urlPath === '/api/tower-records') {
+    if (req.method === 'GET') {
+      res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+      res.end(JSON.stringify({ records: sortedServerTowerRecords() }));
+      return;
+    }
+    if (req.method === 'POST') {
+      let body = '';
+      req.on('data', (chunk) => {
+        body += chunk;
+        if (body.length > 4096) req.destroy();
+      });
+      req.on('end', () => {
+        try {
+          const rec = sanitizeServerTowerRecord(JSON.parse(body));
+          if (!rec) {
+            res.writeHead(400, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ ok: false, error: 'Invalid tower record' }));
+            return;
+          }
+          towerRecords.set(rec.id, rec);
+          if (towerRecords.size > 240) {
+            const keep = new Set(sortedServerTowerRecords().map((x) => x.id));
+            for (const k of towerRecords.keys()) if (!keep.has(k)) towerRecords.delete(k);
+          }
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ ok: true, record: rec }));
+        } catch {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ ok: false, error: 'Bad JSON' }));
+        }
+      });
+      return;
+    }
+    res.writeHead(405);
+    res.end('Method Not Allowed');
     return;
   }
 

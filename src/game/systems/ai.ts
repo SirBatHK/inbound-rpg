@@ -19,7 +19,7 @@ export class MonsterAI {
     const mons = g.monsters;
     const night = g.stakes.night();
     const leash = g.world === g.overworld ? LEASH : 60;
-    const tele = g.settings.telegraphScale * DIFFICULTY[p.char.difficulty].telegraph;
+    const tele = g.settings.telegraphScale * DIFFICULTY[g.zones.activeDifficulty().difficulty].telegraph;
     for (let i = 0; i < mons.length; i++) {
       const m = mons[i];
       m.flash = Math.max(0, m.flash - dt * 5);

@@ -11,7 +11,7 @@ interface Special<S> {
 }
 
 const reach = (m: Monster) => (m.boss ? 1.4 : m.elite ? 1.25 : 1);
-const windup = (g: Game, m: Monster, t: number) => t * (m.elite ? 0.85 : 1) * g.settings.telegraphScale * DIFFICULTY[g.player.char.difficulty].telegraph;
+const windup = (g: Game, m: Monster, t: number) => t * (m.elite ? 0.85 : 1) * g.settings.telegraphScale * DIFFICULTY[g.zones.activeDifficulty().difficulty].telegraph;
 const still: Move = { dx: 0, dz: 0, done: false };
 const finished: Move = { dx: 0, dz: 0, done: true };
 const num = (v: unknown, d = 0) => (typeof v === 'number' ? v : d);

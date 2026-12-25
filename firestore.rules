@@ -18,6 +18,16 @@ rules_version = '2';
 //     payloadJson: string (required, size 2..150000)
 //     updatedAt: int (required, > 0)
 //
+// - Collection /towerRecords/{recordId} (ID: ^[a-zA-Z0-9_-]{3,80}$) -> fields:
+//     ownerId: string (required, immutable, == request.auth.uid, size 1..128)
+//     heroName: string (required, size 1..24)
+//     classId: string (required, enum ['swordsman', 'elementalist', 'cleric', 'necromancer', 'chef', 'merchant'])
+//     heroLevel: int (required, 1..1000000)
+//     hellLevel: int (required, 10..100000, multiple of 10)
+//     clearMs: int (required, 1000..86400000)
+//     partySize: int (required, 1..20)
+//     clearedAt: int (required, > 0)
+//
 // Access Matrix:
 // - /accounts/{userId}:
 //     get, delete: owner only (request.auth.uid == userId)
@@ -28,6 +38,11 @@ rules_version = '2';
 //     get, list, delete: owner only (request.auth.uid == userId)
 //     create: owner only, ownerId == userId, heroId == path heroId, strict schema & size validation
 //     update: owner only, ownerId & heroId immutable, strict schema & size validation
+// - /towerRecords/{recordId}:
+//     get, list: public (shared game leaderboard containing only hero name, class, level, tower tier, clear time)
+//     create: authenticated user with ownerId == request.auth.uid and strict schema/bounds validation
+//     update: owner only (resource.data.ownerId == request.auth.uid), ownerId immutable, strict validation
+//     delete: owner only (resource.data.ownerId == request.auth.uid)
 // - All other paths: denied by default.
 
 service cloud.firestore {
@@ -99,6 +114,36 @@ service cloud.firestore {
         && data.updatedAt > 0;
     }
 
+    function isValidTowerRecord(data, recordId) {
+      return recordId.matches('^[a-zA-Z0-9_-]{3,80}$')
+        && hasRequiredFields(data, ['ownerId', 'heroName', 'classId', 'heroLevel', 'hellLevel', 'clearMs', 'partySize', 'clearedAt'])
+        && hasOnlyAllowedFields(data, ['ownerId', 'heroName', 'classId', 'heroLevel', 'hellLevel', 'clearMs', 'partySize', 'clearedAt'])
+        && data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && data.ownerId.size() >= 1
+        && data.ownerId.size() <= 128
+        && data.heroName is string
+        && data.heroName.size() >= 1
+        && data.heroName.size() <= 24
+        && data.classId is string
+        && data.classId in ['swordsman', 'elementalist', 'cleric', 'necromancer', 'chef', 'merchant']
+        && data.heroLevel is int
+        && data.heroLevel >= 1
+        && data.heroLevel <= 1000000
+        && data.hellLevel is int
+        && data.hellLevel >= 10
+        && data.hellLevel <= 100000
+        && data.hellLevel % 10 == 0
+        && data.clearMs is int
+        && data.clearMs >= 1000
+        && data.clearMs <= 86400000
+        && data.partySize is int
+        && data.partySize >= 1
+        && data.partySize <= 20
+        && data.clearedAt is int
+        && data.clearedAt > 0;
+    }
+
     match /accounts/{userId} {
       allow get, delete: if isOwner(userId);
       allow list: if false;
@@ -116,6 +161,18 @@ service cloud.firestore {
           && areImmutableFieldsUnchanged(['ownerId', 'heroId'])
           && isValidHero(request.resource.data, userId, heroId);
       }
+    }
+
+    match /towerRecords/{recordId} {
+      allow read: if true;
+      allow create: if isAuthenticated()
+        && isValidTowerRecord(request.resource.data, recordId);
+      allow update: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid
+        && areImmutableFieldsUnchanged(['ownerId'])
+        && isValidTowerRecord(request.resource.data, recordId);
+      allow delete: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid;
     }
 
     match /{document=**} {

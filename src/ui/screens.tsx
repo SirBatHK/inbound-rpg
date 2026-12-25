@@ -229,6 +229,7 @@ export function PauseMenu({ session }: { session: Session }) {
       <AccountBar session={session} />
       <button ref={first} type="button" class="btn primary" onClick={() => closeAll()}>{LABELS.resume()}</button>
       <button type="button" class="btn" onClick={() => openPanel('cooking')}>{t('🍳 隨身料理鍋', '🍳 Cooking Pot')}</button>
+      <button type="button" class="btn" onClick={() => openPanel('tower')}>{t('🗼 無盡高塔與排行榜', '🗼 Endless Spire & Board')}</button>
       <button type="button" class="btn" onClick={() => openPanel('party')}>{t('👥 多人派對房間', '👥 Party Room')}</button>
       <button type="button" class="btn" onClick={() => openPanel('skills')}>{LABELS.skillTree()}</button>
       <button type="button" class="btn" onClick={() => openPanel('character')}>{LABELS.character()}</button>

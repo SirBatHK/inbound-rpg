@@ -6,7 +6,6 @@ import { propById } from './props.js';
 
 const N = WORLD.CHUNK, CELL = WORLD.CELL, CPC = N / CELL;
 export const TILE = CELL;
-const GRID = 30;
 const FLOOR = 2, WALL = 6.2;
 const ROCK = 0, OPEN = 1, POOL = 2;
 
@@ -19,11 +18,21 @@ export const DUNGEON_THEMES = {
     biome: 'cave', floor: [0.62, 0.54, 0.44], floor2: [0.55, 0.50, 0.43], path: 0.5, sand: 0.35, moss: 0.25,
     wobble: 1.7, torch: 0.45, decor: [['rock', 1.0], ['crystal', 0.3], ['mushroom', 0.35], ['stump', 0.15]], pools: 2,
   },
+  spire: {
+    biome: 'crypt', floor: [0.66, 0.58, 0.54], floor2: [0.56, 0.48, 0.46], path: 1, sand: 0.1, moss: 0.02,
+    wobble: 0, torch: 1.0, decor: [['pillar', 1.0], ['crystal', 0.45], ['cairn', 0.3]], pools: 0,
+  },
 };
 
-export function createDungeonGen({ seed, theme = 'crypt' }) {
+export function createDungeonGen({ seed, theme = 'crypt', size = 'standard' }) {
   const S = seed | 0;
   const T = DUNGEON_THEMES[theme] || DUNGEON_THEMES.crypt;
+  const isTower = size === 'tower';
+  const GRID = isTower ? 46 : 30;
+  const maxRooms = isTower ? 18 : 9;
+  const minDim = isTower ? 4 : 3;
+  const spanDim = isTower ? 4 : 4;
+  const extraLoops = isTower ? 6 : 2;
   const biomeIndex = biomeById(T.biome).index;
   const rnd = mulberry32(S);
   const grid = new Uint8Array(GRID * GRID);
@@ -31,8 +40,8 @@ export function createDungeonGen({ seed, theme = 'crypt' }) {
   const at = (tx, tz) => (tx < 0 || tz < 0 || tx >= GRID || tz >= GRID ? ROCK : grid[tz * GRID + tx]);
 
   const rooms = [];
-  for (let t = 0; t < 400 && rooms.length < 9; t++) {
-    const w = 3 + Math.floor(rnd() * 4), h = 3 + Math.floor(rnd() * 4);
+  for (let t = 0; t < (isTower ? 900 : 400) && rooms.length < maxRooms; t++) {
+    const w = minDim + Math.floor(rnd() * spanDim), h = minDim + Math.floor(rnd() * spanDim);
     const x = 1 + Math.floor(rnd() * (GRID - w - 2)), z = 1 + Math.floor(rnd() * (GRID - h - 2));
     if (rooms.some((r) => x < r.x + r.w + 1 && x + w + 1 > r.x && z < r.z + r.h + 1 && z + h + 1 > r.z)) continue;
     rooms.push({ x, z, w, h, links: 0 });
@@ -66,9 +75,9 @@ export function createDungeonGen({ seed, theme = 'crypt' }) {
     edges.push([best.i, best.j]);
   }
   for (const [i, j] of edges) carve(rooms[i], rooms[j]);
-  for (let k = 0; k < 2 && rooms.length > 4; k++) {
+  for (let k = 0; k < extraLoops && rooms.length > 4; k++) {
     const i = Math.floor(rnd() * rooms.length), j = Math.floor(rnd() * rooms.length);
-    if (i !== j && dist(rooms[i], rooms[j]) < 14) carve(rooms[i], rooms[j]);
+    if (i !== j && dist(rooms[i], rooms[j]) < (isTower ? 18 : 14)) carve(rooms[i], rooms[j]);
   }
 
   const order = rooms.map((_, i) => i).sort((a, b) => (rooms[b].z + rooms[b].h) - (rooms[a].z + rooms[a].h));

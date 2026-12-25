@@ -2,17 +2,27 @@ import { World } from '../../world/world.js';
 import { createDungeonGen } from '../../world/dungeon.js';
 import { biomeById } from '../../world/biomes.js';
 import type { Game } from '../game';
-import type { Monster } from '../types';
+import type { Difficulty, Monster } from '../types';
 import type { Env } from '../environment';
 import type { ZoneRef } from '../state/character';
 import { MONSTERS } from '../content/monsters';
 import { Rng } from '../../engine/rng';
 import { levelAt } from '../rules/stats';
+import { formatClearTime, sanitizeTowerHellLevel, scaleTowerBoss, TOWER_XP_MAX, towerXpForKill } from '../rules/tower';
+import { submitTowerRecord } from '../../cloud/towerBoard';
 import { keyName, padName } from '../../engine/bindings';
 import { t } from '../../i18n';
-import { trSiteName } from '../../i18n/content';
+import { trMonsterDisplay, trSiteName } from '../../i18n/content';
 
 interface Interactable { x: number; z: number; r: number; label: string; act: () => void; priority?: number }
+export interface TowerRunState {
+  hellLevel: number;
+  xp: number;
+  maxXp: number;
+  elapsed: number;
+  bossSpawned: boolean;
+  clearMs: number | null;
+}
 interface DungeonState {
   ref: Extract<ZoneRef, { kind: 'dungeon' }>;
   world: World;
@@ -21,10 +31,19 @@ interface DungeonState {
   killed: number;
   boss: Monster | null;
   cleared: boolean;
+  tower?: TowerRunState;
 }
 type Site = { kind: string; key: string; x: number; z: number; name: string; delve?: string; door?: { x: number; z: number }; biome?: string };
 
 const NEAR = 2.8;
+const TOWER_MONSTER_POOL: [string, number][] = [
+  ['sproutling', 1.1],
+  ['puffcap', 1.2],
+  ['bristlehog', 1.3],
+  ['wisp', 1.25],
+  ['shellsnap', 1.2],
+  ['cragling', 1.0],
+];
 
 export class Zones {
   private readonly game: Game;
@@ -44,9 +63,18 @@ export class Zones {
   }
 
   get dungeonName(): string | null { return this.d?.ref.name ?? null; }
-  get progress(): { killed: number; total: number; cleared: boolean; bossAlive: boolean } | null {
+  get tower(): TowerRunState | null { return this.d?.tower ?? null; }
+  get progress(): { killed: number; total: number; cleared: boolean; bossAlive: boolean; tower?: TowerRunState } | null {
     const d = this.d;
-    return d ? { killed: d.killed, total: d.total, cleared: d.cleared, bossAlive: !!d.boss && !d.boss.dead } : null;
+    return d ? { killed: d.killed, total: d.total, cleared: d.cleared, bossAlive: !!d.boss && !d.boss.dead, tower: d.tower } : null;
+  }
+
+  activeDifficulty(): { difficulty: Difficulty; hellLevel: number } {
+    if (this.d?.tower) {
+      return { difficulty: 'hell', hellLevel: this.d.tower.hellLevel };
+    }
+    const c = this.game.player.char;
+    return { difficulty: c.difficulty, hellLevel: c.hellLevel };
   }
 
   goal(): { x: number; z: number } | null {
@@ -71,9 +99,12 @@ export class Zones {
       return out;
     }
     const d = this.d, gen = d.gen;
-    if (gen.entrance) out.push({ x: gen.entrance.x, z: gen.entrance.z, r: NEAR + 0.6, label: t(`離開「${trSiteName(d.ref.name)}」`, `Leave ${d.ref.name}`), act: () => this.leaveWithFade() });
+    const leaveName = d.tower
+      ? t(`離開高塔（地獄 Lv.${d.tower.hellLevel}）`, `Leave Spire (Hell Lv.${d.tower.hellLevel})`)
+      : t(`離開「${trSiteName(d.ref.name)}」`, `Leave ${d.ref.name}`);
+    if (gen.entrance) out.push({ x: gen.entrance.x, z: gen.entrance.z, r: NEAR + 0.6, label: leaveName, act: () => this.leaveWithFade() });
     if (gen.hoard && !gen.opened.has(gen.hoardKey)) out.push({ x: gen.hoard.x, z: gen.hoard.z, r: NEAR, label: t('開啟地城寶箱', 'Open the hoard'), act: () => this.openHoard() });
-    if (d.cleared) out.push({ x: p.x, z: p.z, r: 1e9, label: t(`離開「${trSiteName(d.ref.name)}」`, `Leave ${d.ref.name}`), act: () => this.leaveWithFade(), priority: -1 });
+    if (d.cleared) out.push({ x: p.x, z: p.z, r: 1e9, label: leaveName, act: () => this.leaveWithFade(), priority: -1 });
     return out;
   }
 
@@ -121,6 +152,9 @@ export class Zones {
       return;
     }
     if (g.paused) return;
+    if (this.d?.tower && !this.d.cleared) {
+      this.d.tower.elapsed += dt;
+    }
     if (this.heading && Math.hypot(this.heading.x - p.x, this.heading.z - p.z) <= this.heading.r) {
       const it = this.heading; this.heading = null; it.act();
     } else if (this.heading && !p.moveTo) this.heading = null;
@@ -140,7 +174,7 @@ export class Zones {
 
   dressEnv(env: Env): void {
     if (!this.d) return;
-    env.night = 0.62; env.gold = 0; env.cloud = 0.6;
+    env.night = this.d.tower ? 0.72 : 0.62; env.gold = 0; env.cloud = 0.6;
     env.keyDir = [0.12, 0.98, 0.16]; env.sunDir = [0.12, 0.98, 0.16]; env.moonDir = [0.12, 0.98, 0.16];
   }
 
@@ -158,6 +192,41 @@ export class Zones {
     };
     g.bus.emit('travel', { name: site.name });
     this.fade(() => this.build(ref, site.biome ?? g.overworld.biome(site.x, site.z).id));
+  }
+
+  enterTower(rawHellLevel: number): boolean {
+    const g = this.game, p = g.player;
+    if (this.d || this.trip) {
+      g.bus.emit('log', { text: t('你目前已經在地城或高塔內。', 'You are already inside a dungeon or tower.') });
+      g.bus.emit('deny');
+      return false;
+    }
+    if (!p.safe) {
+      g.bus.emit('log', { text: t('請先返回村鎮安全區再進入無盡高塔。', 'Return to a town safe zone to enter the Endless Tower.') });
+      g.bus.emit('deny');
+      return false;
+    }
+    const hellLevel = sanitizeTowerHellLevel(rawHellLevel);
+    const seed = ((Date.now() ^ Rng.hash(`tower:${hellLevel}`, g.seed)) >>> 0) || 1;
+    const name = t(`無盡高塔 · 地獄 Lv.${hellLevel}`, `Endless Spire · Hell Lv.${hellLevel}`);
+    const ref: Extract<ZoneRef, { kind: 'dungeon' }> = {
+      kind: 'dungeon',
+      key: `tower_${hellLevel}_${seed}`,
+      name,
+      theme: 'spire',
+      level: Math.max(1, p.char.level),
+      seed,
+      x: p.x - 1.5,
+      z: p.z - 4.2,
+    };
+    g.bus.emit('travel', { name });
+    this.fade(() => this.buildTower(ref, hellLevel));
+    return true;
+  }
+
+  leaveTower(): void {
+    if (!this.d || this.trip) return;
+    this.leaveWithFade();
   }
 
   private build(ref: Extract<ZoneRef, { kind: 'dungeon' }>, biomeId: string): void {
@@ -185,6 +254,124 @@ export class Zones {
     g.bus.emit('zone:enter', { zone: ref, name: ref.name });
     g.bus.emit('travel:arrive', { x: p.x, y: p.y, z: p.z, name: ref.name });
     g.save();
+  }
+
+  private buildTower(ref: Extract<ZoneRef, { kind: 'dungeon' }>, hellLevel: number): void {
+    const g = this.game, p = g.player;
+    const gen = createDungeonGen({ seed: ref.seed, theme: 'spire', size: 'tower' });
+    const world = new World(ref.seed, gen);
+    this.clearStage();
+    g.useWorld(world);
+    p.char.zone = ref;
+    const start = gen.entrance ?? gen.rooms[0];
+    p.x = start.x + 2.2; p.z = start.z + 2.2; p.y = world.surface(p.x, p.z);
+    g.camera.target = [p.x, p.y + 1, p.z];
+    this.outsideView = [g.camera.goal.pitch, g.camera.goal.distance];
+    g.camera.goal.pitch = Math.max(g.camera.goal.pitch, 1.02);
+    g.camera.goal.distance = Math.min(g.camera.goal.distance, 16);
+    g.fillWorld();
+    this.d = {
+      ref,
+      world,
+      gen,
+      total: 0,
+      killed: 0,
+      boss: null,
+      cleared: false,
+      tower: { hellLevel, xp: 0, maxXp: TOWER_XP_MAX, elapsed: 0, bossSpawned: false, clearMs: null },
+    };
+    this.stockTower(this.d);
+    g.bus.emit('zone:enter', { zone: ref, name: ref.name });
+    g.bus.emit('travel:arrive', { x: p.x, y: p.y, z: p.z, name: ref.name });
+    g.bus.emit('log', {
+      text: t(
+        `🗼 進入無盡高塔（地獄 Lv.${hellLevel}）！擊殺高密度怪物與精英累積高塔經驗至 100%，召喚高塔層主（地獄 Lv.${hellLevel + 10} 精英級）！`,
+        `🗼 Entered Endless Spire (Hell Lv.${hellLevel})! Slay dense packs & elites to reach 100% Tower XP and summon the Spire Guardian!`,
+      ),
+    });
+  }
+
+  private stockTower(d: DungeonState): void {
+    const g = this.game, rng = new Rng(d.ref.seed ^ 0x6b91f2a3);
+    const lvl = d.ref.level;
+    const sp = g.spawner;
+    for (const room of d.gen.rooms) {
+      if (room.kind === 'entrance') continue;
+      const place = (): [number, number] => {
+        for (let k = 0; k < 24; k++) {
+          const x = room.x0 + 1.4 + rng.next() * Math.max(0.5, room.x1 - room.x0 - 2.8);
+          const z = room.z0 + 1.4 + rng.next() * Math.max(0.5, room.z1 - room.z0 - 2.8);
+          if (d.gen.open(x, z)) return [x, z];
+        }
+        return [room.x, room.z];
+      };
+      // Higher monster density than overworld or standard dungeons + lots of elites
+      const count = Math.max(5, Math.min(12, Math.round(room.tiles * 0.52)));
+      const eliteCount = room.kind === 'boss' || room.tiles >= 28 ? 2 : rng.chance(0.68) ? 1 : 0;
+      for (let k = 0; k < count; k++) {
+        const [x, z] = place();
+        const isElite = k < eliteCount;
+        const m = sp.spawnMonster(
+          rng.weighted(TOWER_MONSTER_POOL),
+          x,
+          z,
+          lvl,
+          isElite ? { rank: 'elite', affixes: sp.rollAffixes(lvl, 2), resident: true } : { resident: true },
+        );
+        this.resident(m);
+      }
+      d.total += count;
+    }
+  }
+
+  private spawnTowerBoss(d: DungeonState): void {
+    if (!d.tower || d.tower.bossSpawned) return;
+    d.tower.bossSpawned = true;
+    const g = this.game, p = g.player, sp = g.spawner;
+    const rng = new Rng((d.ref.seed ^ 0x9e3779b9) >>> 0);
+    const bossPool = ['cragling', 'bristlehog', 'shellsnap', 'wisp'];
+    const defId = rng.pick(bossPool);
+    const def = MONSTERS[defId] ?? MONSTERS.cragling;
+    const lvl = d.ref.level;
+
+    // Pick a nearby walkable open spot 8..15 units away so the Floor Boss arrives dramatically nearby
+    let bx = p.x + 6, bz = p.z + 6;
+    let found = false;
+    for (let radius = 9; radius <= 16 && !found; radius += 2.5) {
+      for (let k = 0; k < 16; k++) {
+        const ang = (k / 16) * Math.PI * 2 + rng.next() * 0.3;
+        const tx = p.x + Math.cos(ang) * radius;
+        const tz = p.z + Math.sin(ang) * radius;
+        if (d.gen.open(tx, tz)) { bx = tx; bz = tz; found = true; break; }
+      }
+    }
+    if (!found) {
+      const fallback = d.gen.boss ?? d.gen.rooms[d.gen.rooms.length - 1];
+      bx = fallback.x; bz = fallback.z;
+    }
+
+    const stats = scaleTowerBoss(def, lvl, d.tower.hellLevel);
+    const baseName = trMonsterDisplay(def.id, def.name, 'normal');
+    const bossName = t(`高塔層主 · ${baseName}`, `Spire Guardian · ${def.name}`);
+    const boss = sp.spawnMonster(def.id, bx, bz, lvl, {
+      rank: 'boss',
+      affixes: sp.rollAffixes(lvl + 20, 2, true),
+      resident: true,
+      name: bossName,
+      overrideStats: { maxHp: stats.maxHp, atk: stats.atk, xp: stats.xp, armor: stats.armor },
+    });
+    boss.ai.provoked = true;
+    boss.ai.state = 'chase';
+    boss.ai.target = p;
+    d.boss = boss;
+    d.total++;
+    g.fx.spawn('ring', bx, g.world.surface(bx, bz) + 0.4, bz, { size: 4.2, life: 0.9, color: [0.92, 0.24, 0.16] });
+    g.bus.emit('log', {
+      text: t(
+        `🔥 高塔經驗已滿！<em>${bossName}</em>（地獄 Lv.${stats.hellLevel} 精英級）已降臨！`,
+        `🔥 Tower XP full! <em>${bossName}</em> (Hell Lv.${stats.hellLevel} Elite-tier) has appeared!`,
+      ),
+    });
   }
 
   private stock(d: DungeonState, biomeId: string): void {
@@ -227,6 +414,46 @@ export class Zones {
     const d = this.d, g = this.game;
     if (!d || !m.resident) return;
     d.killed++;
+
+    if (d.tower) {
+      if (!d.tower.bossSpawned) {
+        const gain = towerXpForKill(m.rank);
+        if (gain > 0) {
+          d.tower.xp = Math.min(d.tower.maxXp, d.tower.xp + gain);
+          if (d.tower.xp >= d.tower.maxXp) {
+            this.spawnTowerBoss(d);
+          }
+        }
+      }
+      if (m === d.boss && !d.cleared) {
+        d.cleared = true;
+        const clearMs = Math.max(1000, Math.round(d.tower.elapsed * 1000));
+        d.tower.clearMs = clearMs;
+        g.loot.towerBossReward(m, d.tower.hellLevel);
+        const c = g.player.char;
+        c.tally.dungeons++;
+        g.combat.grantXp(Math.round(120 + d.ref.level * 45 + d.tower.hellLevel * 25));
+        g.bounties.progress();
+        g.bus.emit('tower:cleared', { hellLevel: d.tower.hellLevel, clearMs });
+        g.bus.emit('log', {
+          text: t(
+            `🏆 通關無盡高塔（地獄 Lv.${d.tower.hellLevel}）！用時 <em>${formatClearTime(clearMs)}</em>，紀錄已登錄至高塔排行榜！`,
+            `🏆 Cleared Endless Spire (Hell Lv.${d.tower.hellLevel}) in <em>${formatClearTime(clearMs)}</em>! Time posted to leaderboard!`,
+          ),
+        });
+        void submitTowerRecord({
+          heroName: c.name,
+          classId: c.classId,
+          heroLevel: c.level,
+          hellLevel: d.tower.hellLevel,
+          clearMs,
+          partySize: g.coop.partySize,
+        });
+        g.save();
+      }
+      return;
+    }
+
     if (m === d.boss && !d.cleared) {
       d.cleared = true;
       const j = g.player.char.journey;

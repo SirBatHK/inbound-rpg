@@ -21,7 +21,14 @@ const NPC_LOOKS: Record<NpcRole, { extra: number; colors: [number, number, numbe
   sage: { extra: 2, colors: [[136, 90, 120], [226, 176, 52], [232, 226, 212]], title: 'Sage' },
 };
 
-export interface SpawnOptions { rank?: MonsterRank; affixes?: string[]; resident?: boolean; name?: string; hide?: [number, number, number] }
+export interface SpawnOptions {
+  rank?: MonsterRank;
+  affixes?: string[];
+  resident?: boolean;
+  name?: string;
+  hide?: [number, number, number];
+  overrideStats?: { maxHp: number; atk: number; xp: number; armor: number };
+}
 
 export class Spawner {
   private readonly game: Game;
@@ -103,7 +110,8 @@ export class Spawner {
   spawnMonster(id: string, x: number, z: number, level: number, o: SpawnOptions = {}): Monster {
     const g = this.game, def = MONSTERS[id] ?? MONSTERS.sproutling, rank = o.rank ?? 'normal';
     const affixes = o.affixes ?? [];
-    const s = scaleMonster(def, level, rank, g.player.char.difficulty, g.player.char.hellLevel);
+    const activeDiff = g.zones.activeDifficulty();
+    const s = o.overrideStats ?? scaleMonster(def, level, rank, activeDiff.difficulty, activeDiff.hellLevel);
     const hpMul = g.coop.isGuestInRoom ? 1 : partyHpMultiplier(g.coop.partySize);
     const maxHp = Math.round(s.maxHp * hpMul);
     const aff = Combat.affixNumbers(affixes);
