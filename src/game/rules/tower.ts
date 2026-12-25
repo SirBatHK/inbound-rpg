@@ -27,6 +27,31 @@ export function sanitizeTowerHellLevel(raw?: number | null): number {
   return Math.max(TOWER_MIN_HELL, Math.round(raw / TOWER_STEP_HELL) * TOWER_STEP_HELL);
 }
 
+/**
+ * Resolves the default Endless Tower difficulty for a hero:
+ * 1. The hero's previously cleared difficulty (`towerClearedHell`), if recorded.
+ * 2. Fallback to the hero's latest matching record on the leaderboard (for saves before tracking was added).
+ * 3. Otherwise the starting floor (`TOWER_MIN_HELL`).
+ */
+export function defaultTowerTier(
+  clearedHell?: number | null,
+  fallbackRecords?: readonly TowerRecord[],
+  heroName?: string,
+  classId?: ClassId,
+): number {
+  if (typeof clearedHell === 'number' && Number.isFinite(clearedHell) && clearedHell >= TOWER_MIN_HELL) {
+    return sanitizeTowerHellLevel(clearedHell);
+  }
+  if (fallbackRecords?.length && heroName) {
+    const matches = fallbackRecords.filter((r) => r.heroName === heroName && (!classId || r.classId === classId));
+    if (matches.length) {
+      matches.sort((a, b) => (b.clearedAt - a.clearedAt) || (b.hellLevel - a.hellLevel));
+      return sanitizeTowerHellLevel(matches[0].hellLevel);
+    }
+  }
+  return TOWER_MIN_HELL;
+}
+
 /** Tower progress gained from defeating a tower monster (normal or elite). */
 export function towerXpForKill(rank: MonsterRank): number {
   if (rank === 'elite') return TOWER_XP_ELITE;

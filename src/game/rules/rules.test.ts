@@ -1088,6 +1088,27 @@ describe('Paladin (聖騎士) class', () => {
     expect(powerText(shield)).toContain('星輝裁決壁壘');
     setLang('en');
   });
+
+  it('defaults Tower menu difficulty to the hero’s previously cleared tier with leaderboard fallback', async () => {
+    const { defaultTowerTier, TOWER_MIN_HELL } = await import('./tower');
+
+    expect(defaultTowerTier(undefined)).toBe(TOWER_MIN_HELL);
+    expect(defaultTowerTier(0)).toBe(TOWER_MIN_HELL);
+    expect(defaultTowerTier(40)).toBe(40);
+    expect(defaultTowerTier(46)).toBe(50);
+
+    const records = [
+      { id: 'r1', heroName: '阿明', classId: 'swordsman' as const, heroLevel: 50, hellLevel: 30, clearMs: 70000, partySize: 1, clearedAt: 100 },
+      { id: 'r2', heroName: '阿明', classId: 'swordsman' as const, heroLevel: 55, hellLevel: 60, clearMs: 85000, partySize: 1, clearedAt: 200 },
+      { id: 'r3', heroName: '別人', classId: 'swordsman' as const, heroLevel: 70, hellLevel: 90, clearMs: 60000, partySize: 1, clearedAt: 300 },
+    ];
+    // Saved towerClearedHell takes priority over fallback records
+    expect(defaultTowerTier(40, records, '阿明', 'swordsman')).toBe(40);
+    // Falls back to hero's latest matching leaderboard clear when save predates towerClearedHell
+    expect(defaultTowerTier(undefined, records, '阿明', 'swordsman')).toBe(60);
+    // Different class/hero does not match
+    expect(defaultTowerTier(undefined, records, '阿明', 'chef')).toBe(TOWER_MIN_HELL);
+  });
 });
 
 

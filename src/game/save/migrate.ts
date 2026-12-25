@@ -8,6 +8,7 @@ import { LEVEL_CAP } from '../rules/stats';
 import { Rng } from '../../engine/rng';
 import { grantedSkillsOfEquipment, type ItemInstance } from '../rules/items';
 import { DISH, MAX_ACTIVE_DISHES } from '../content/cooking';
+import { sanitizeTowerHellLevel, TOWER_MIN_HELL } from '../rules/tower';
 
 interface V1 {
   seed?: number; hour?: number; x?: number; z?: number; hp?: number; view?: [number, number];
@@ -108,6 +109,11 @@ export function sanitizeCharacter(raw: unknown): Character | null {
   if (!c.zone || (c.zone.kind !== 'overworld' && c.zone.kind !== 'dungeon')) c.zone = { kind: 'overworld' };
   c.difficulty = (r.difficulty && r.difficulty in DIFFICULTY ? r.difficulty : 'normal') as Difficulty;
   c.hellLevel = sanitizeHellLevel(r.hellLevel);
+  if (typeof r.towerClearedHell === 'number' && Number.isFinite(r.towerClearedHell) && r.towerClearedHell >= TOWER_MIN_HELL) {
+    c.towerClearedHell = sanitizeTowerHellLevel(r.towerClearedHell);
+  } else {
+    delete c.towerClearedHell;
+  }
   c.level = Math.max(1, Math.min(LEVEL_CAP, Math.round(c.level || 1)));
   c.gold = Math.max(0, Math.round(c.gold || 0));
   return c;

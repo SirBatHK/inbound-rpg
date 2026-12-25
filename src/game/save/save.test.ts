@@ -67,10 +67,16 @@ describe('saves', () => {
   it('exports and imports everything', () => {
     const a = new SaveStore(new Memory()), b = new SaveStore(new Memory());
     const acc = a.loadAccount();
-    a.saveCharacter(newCharacter('elementalist', 'Ash', 5), acc);
+    const hero = newCharacter('elementalist', 'Ash', 5);
+    hero.towerClearedHell = 40;
+    a.saveCharacter(hero, acc);
     expect(b.importAll(a.exportAll(acc))).toBe(true);
-    expect(b.summaries(b.loadAccount())[0].name).toBe('Ash');
+    const loaded = b.loadCharacter(b.loadAccount().heroes[0])!;
+    expect(loaded.name).toBe('Ash');
+    expect(loaded.towerClearedHell).toBe(40);
     expect(b.importAll('not a save')).toBe(false);
+    expect(sanitizeCharacter({ ...hero, towerClearedHell: 5 })!.towerClearedHell).toBeUndefined();
+    expect(sanitizeCharacter({ ...hero, towerClearedHell: 70 })!.towerClearedHell).toBe(70);
   });
 });
 

@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { Panel } from './components';
 import { closePanel, getGame, ui } from './store';
 import { difficultyMultipliers, formatMultiplier } from '../game/content/monsters';
 import {
+  defaultTowerTier,
   formatClearTime,
   sanitizeTowerHellLevel,
   sortTowerRecords,
@@ -19,21 +20,35 @@ export function TowerPanel() {
   ui.rev.value;
   ui.frame.value;
   lang.value;
-  const g = getGame(), p = g.player;
+  const g = getGame(), p = g.player, c = p.char;
   const activeTower = g.zones.tower;
   const board = towerBoardState.value;
 
+  const resolvedDefault = defaultTowerTier(c.towerClearedHell, board.records, c.name, c.classId);
   const [tab, setTab] = useState<'challenge' | 'board'>('challenge');
-  const [tier, setTier] = useState<number>(TOWER_MIN_HELL);
-  const [draft, setDraft] = useState<string>(String(TOWER_MIN_HELL));
+  const [tier, setTier] = useState<number>(() => resolvedDefault);
+  const [draft, setDraft] = useState<string>(() => String(resolvedDefault));
   const [editing, setEditing] = useState<boolean>(false);
   const [filterHell, setFilterHell] = useState<number | null>(null);
+  const touchedRef = useRef<boolean>(false);
 
   useEffect(() => {
     void refreshTowerBoard();
   }, []);
 
+  useEffect(() => {
+    touchedRef.current = false;
+  }, [c.id]);
+
+  useEffect(() => {
+    if (!touchedRef.current) {
+      setTier(resolvedDefault);
+      setDraft(String(resolvedDefault));
+    }
+  }, [resolvedDefault]);
+
   const applyTier = (raw: number) => {
+    touchedRef.current = true;
     const next = sanitizeTowerHellLevel(raw);
     setTier(next);
     setDraft(String(next));
@@ -151,6 +166,11 @@ export function TowerPanel() {
                     <button type="button" class="btn small" onClick={() => applyTier(tier + 50)}>+50</button>
                   </div>
                 </div>
+                {(!!c.towerClearedHell || board.records.some((r) => r.heroName === c.name && r.classId === c.classId)) && (
+                  <div class="dim small">
+                    {t(`🏆 上次通關難度：地獄 Lv.${resolvedDefault}（已自動預設）`, `🏆 Last cleared: Hell Lv.${resolvedDefault} (auto-selected)`)}
+                  </div>
+                )}
 
                 <div class="tower-preview">
                   <div>

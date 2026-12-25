@@ -493,6 +493,7 @@ export class Zones {
         g.loot.towerBossReward(m, d.tower.hellLevel);
         const c = g.player.char;
         c.tally.dungeons++;
+        c.towerClearedHell = sanitizeTowerHellLevel(d.tower.hellLevel);
         g.combat.grantXp(Math.round(120 + d.ref.level * 45 + d.tower.hellLevel * 25));
         g.bounties.progress();
         g.bus.emit('tower:cleared', { hellLevel: d.tower.hellLevel, clearMs });

@@ -88,6 +88,7 @@ export interface Character {
   potionTier: number;
   difficulty: Difficulty;
   hellLevel: number;
+  towerClearedHell?: number;
   journey: Journey;
   quests: Record<string, QuestProgress>;
   pet: PetConfig;
