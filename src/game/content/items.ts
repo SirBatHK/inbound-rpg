@@ -147,13 +147,65 @@ export const AFFIXES: AffixDef[] = [
 ];
 export const AFFIX: Record<string, AffixDef> = Object.fromEntries(AFFIXES.map((a) => [a.id, a]));
 
+const CAPPED_PCT_STATS = new Set<StatId>([
+  'critChance', 'dodge', 'block', 'cdr', 'costReduction', 'moveSpeed', 'attackSpeed',
+  'resistAll', 'resistFire', 'resistFrost', 'resistStorm', 'resistPoison', 'resistShadow', 'resistHoly',
+]);
+
+export function highIlvlStep(ilvl: number): number {
+  return Math.max(0, ilvl - 20);
+}
+
+/** Progressive high-ilvl scaling for weapon damage. */
+export function weaponIlvlScale(ilvl: number): number {
+  const k = Math.max(0, ilvl - 1);
+  const high = highIlvlStep(ilvl);
+  return (1 + 0.28 * k) * Math.pow(1 + high / 32, 1.35);
+}
+
+/** Progressive high-ilvl scaling for base armor. */
+export function armorIlvlScale(ilvl: number): number {
+  const k = Math.max(0, ilvl - 1);
+  const high = highIlvlStep(ilvl);
+  return (1 + 0.22 * k) * Math.pow(1 + high / 36, 1.25);
+}
+
+/** Progressive high-ilvl scaling for uncapped offensive / bonus percentage stats. */
+export function powerPctIlvlScale(ilvl: number): number {
+  const k = Math.max(0, ilvl - 1);
+  const high = highIlvlStep(ilvl);
+  return 1 + 0.016 * k + 0.024 * high * Math.pow(1 + high / 60, 0.35);
+}
+
+/** Gentle bounded scaling for capped utility / defensive chance stats. */
+export function cappedPctIlvlScale(ilvl: number): number {
+  const k = Math.max(0, ilvl - 1);
+  return 1 + 0.008 * Math.min(k, 180);
+}
+
+export function isCappedPctStat(statId: StatId): boolean {
+  return CAPPED_PCT_STATS.has(statId);
+}
+
 export function affixValue(a: AffixDef, roll: number, ilvl: number): number {
   const [lo, hi] = a.range;
   let v = lo + (hi - lo) * roll;
   const k = Math.max(0, ilvl - 1);
-  if (a.scale === 'flat') v *= 1 + 0.2 * k;
-  else if (a.scale === 'attr') v *= 1 + 0.12 * k;
-  else if (a.scale === 'pct') v *= 1 + 0.008 * k;
+  const high = highIlvlStep(ilvl);
+  if (a.scale === 'flat') {
+    v *= (1 + 0.2 * k) * Math.pow(1 + high / 32, 1.3);
+  } else if (a.scale === 'attr') {
+    v *= (1 + 0.12 * k) * Math.pow(1 + high / 38, 1.2);
+  } else if (a.scale === 'pct') {
+    const capped = a.stat !== 'ranks' && CAPPED_PCT_STATS.has(a.stat);
+    v *= capped ? cappedPctIlvlScale(ilvl) : powerPctIlvlScale(ilvl);
+  } else if (a.scale === 'none') {
+    if (a.stat === 'resourceMax' || a.stat === 'resourceOnKill') {
+      v *= 1 + 0.02 * k;
+    } else if (a.stat === 'ranks') {
+      v += Math.floor(high / (a.id === 'rank' ? 35 : 50));
+    }
+  }
   if (a.whole) v = Math.max(1, Math.round(v));
   return v;
 }

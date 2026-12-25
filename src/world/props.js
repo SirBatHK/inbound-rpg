@@ -893,3 +893,66 @@ void mat_torch(vec3 q, float mat, Prop pr, inout Surf s) {
   s.albedo = P_APRICOT; s.cover = 0.08; s.glow = 1.0;
 }`,
 });
+
+registerProp({
+  id: 'spire', reach: 1.85, height: 8.9, collide: 1.35, map: [0.85, 0.28, 0.22],
+  light: { color: [1.0, 0.45, 0.25], radius: 11, y: 4.2, always: true },
+  glsl: glsl`
+float sdf_spire(vec3 q, Prop pr, out float mat) {
+  float base1 = sdCylinder(q, 1.62, 0.24);
+  float base2 = sdCylinder(q, 1.3, 0.48);
+  float shaft = sdTaper(q, vec3(0.0, 0.3, 0.0), vec3(0.0, 5.4, 0.0), 1.04, 0.46);
+  float crown = sdConeUp(q - vec3(0.0, 5.3, 0.0), 0.62, 2.35);
+  float collar = sdTorusY(q - vec3(0.0, 5.3, 0.0), 0.56, 0.11);
+  vec3 bq = vec3(abs(q.x), q.y, abs(q.z));
+  if (bq.z > bq.x) bq.xz = bq.zx;
+  float fin = sdRoundBox(bq - vec3(0.92 - 0.11 * clamp(q.y, 0.0, 4.0), 1.65, 0.0), vec3(0.18, 1.4, 0.11), 0.04);
+  float stone = min(min(base1, base2), min(min(shaft, crown), min(collar, fin)));
+
+  vec3 d = q - vec3(0.0, 0.0, 0.88);
+  float arch = min(sdBox(vec3(d.x, d.y - 0.72, 0.0), vec3(0.42, 0.72, 1.0)), length(d.xy - vec2(0.0, 1.42)) - 0.42);
+  float hole = max(arch, abs(d.z) - 0.55);
+  stone = max(stone, -hole);
+
+  float gate = max(arch - 0.02, abs(q.z - 0.62) - 0.1);
+  vec3 oq = q - vec3(0.0, 8.12 + 0.1 * sin(uTime * 1.8), 0.0);
+  oq.xz = rot2(uTime * 0.9) * oq.xz;
+  float gem = (abs(oq.x) + abs(oq.y) * 0.58 + abs(oq.z) - 0.28) * 0.65;
+
+  mat = 0.0;
+  float res = stone;
+  if (gate < res) { res = gate; mat = 2.0; }
+  if (gem < res) { res = gem; mat = 1.0; }
+  return res * 0.82;
+}
+void mat_spire(vec3 q, float mat, Prop pr, inout Surf s) {
+  if (mat > 1.5) {
+    float sw = 0.5 + 0.5 * sin(q.y * 6.0 - uTime * 3.8 + sin(q.x * 8.0));
+    s.albedo = mix(P_VERMILION, P_APRICOT, sw * 0.85);
+    s.cover = 0.15;
+    s.glow = 0.92;
+    s.solid = 1.0;
+    return;
+  }
+  if (mat > 0.5) {
+    s.albedo = mix(P_VERMILION, P_SUN, 0.45 + 0.3 * sin(uTime * 2.8));
+    s.cover = 0.08;
+    s.glow = 1.0;
+    return;
+  }
+  float n = vnoise(q.xy * 3.5 + q.z * 2.8);
+  s.albedo = mix(P_CHARCOAL, P_SLATE, 0.28 + 0.22 * n);
+  s.cover = mix(0.62, 0.86, n);
+  float course = abs(fract(q.y * 1.5) - 0.5) / 1.5;
+  float ang = atan(q.z, q.x);
+  float flute = abs(fract(ang * 2.5465) - 0.5) / 2.5465 * max(length(q.xz), 0.3);
+  s.ink = max(penLine(course) * 0.65 * step(q.y, 5.4), penLine(flute) * 0.45 * step(0.4, q.y) * step(q.y, 7.5));
+  float spiral = smoothstep(0.08, 0.02, abs(fract(q.y * 0.65 - ang / TAU) - 0.5)) * step(0.6, q.y) * step(q.y, 5.1);
+  float ring = smoothstep(0.06, 0.02, abs(length(q.xz) - 1.44)) * step(q.y, 0.28);
+  float rune = max(spiral, ring);
+  s.albedo = mix(s.albedo, P_VERMILION, rune);
+  s.cover = mix(s.cover, 0.92, rune);
+  s.glow = rune * (0.45 + 0.5 * uNight) * (0.65 + 0.35 * sin(uTime * 2.2 - q.y * 1.8));
+}`,
+});
+

@@ -368,6 +368,25 @@ vec4 fx_shock(vec2 uv, float life, float seed, vec4 col) {
   return c * step(life, 0.95) * min(col.a, 1.0);
 }`);
 
+registerFx('portal', glsl`
+vec4 fx_portal(vec2 uv, float life, float seed, vec4 col) {
+  vec2 q = vec2(uv.x * 1.15, uv.y);
+  float r = length(q), ang = atan(q.y, q.x);
+  float pulse = 0.03 * sin(uTime * 3.4 + ang * 3.0 + seed * 10.0);
+  float edge = 0.88 + pulse;
+  float inside = body(r - edge);
+  float sw = ang * 3.0 + 6.5 / (r + 0.24) - uTime * 3.6 + seed * 6.2832;
+  float swirl = smoothstep(0.22, 0.82, 0.5 + 0.5 * sin(sw));
+  float core = smoothstep(0.58, 0.05, r);
+  float rim = pen(r - edge) + pen(r - edge * 0.84) * 0.6;
+  float arcs = pen((fract(sw / 6.2832) - 0.5) * 0.32 * max(r, 0.25)) * inside * smoothstep(0.16, 0.4, r) * 0.72;
+  vec3 tint = mix(col.rgb * 0.78, mix(col.rgb, vec3(1.0), 0.52), saturate(swirl * 0.65 + core * 0.75));
+  vec4 c = mark(tint, inside * (0.62 + 0.34 * swirl + 0.15 * hatch(q * 1.4, seed)));
+  c = over(mark(vec3(0.95, 0.98, 1.0), core * 0.58), c);
+  c = over(mark(FX_INK, saturate(rim * 0.9 + arcs * 0.75)), c);
+  return c * min(col.a, 1.0);
+}`);
+
 export class FxPass {
   constructor(gl) {
     this.gl = gl;

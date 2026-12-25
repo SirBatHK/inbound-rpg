@@ -189,16 +189,21 @@ export class PlayerSystem {
       this.siteName = name;
       if (name) g.bus.emit('site:enter', { name: site.name, kind: site.kind });
     }
-    if (site && site.waystone && d < 3.2) {
-      const ws = j.waystone;
-      if (ws.x !== site.x || ws.z !== site.z) {
-        j.waystone = { x: site.x, z: site.z, name: site.name };
-        p.hp = p.maxHp;
-        p.char.potions = Math.max(p.char.potions, p.build.derived.potionCharges);
-        g.bus.emit('attune', { x: site.x, y: g.world.surface(site.x, site.z), z: site.z, name: site.name });
-      } else if (p.char.potions < p.build.derived.potionCharges && p.calm > 2) {
-        p.char.potions = p.build.derived.potionCharges;
-        g.bus.emit('log', { text: 'Your tonics are refilled.' });
+    if (site && site.waystone) {
+      const wsX = site.waystonePos ? site.waystonePos.x : site.x;
+      const wsZ = site.waystonePos ? site.waystonePos.z : site.z;
+      const dw = Math.hypot(wsX - p.x, wsZ - p.z);
+      if (dw < 3.2 || d < 3.5) {
+        const ws = j.waystone;
+        if (ws.x !== site.x || ws.z !== site.z) {
+          j.waystone = { x: site.x, z: site.z, name: site.name };
+          p.hp = p.maxHp;
+          p.char.potions = Math.max(p.char.potions, p.build.derived.potionCharges);
+          g.bus.emit('attune', { x: wsX, y: g.world.surface(wsX, wsZ), z: wsZ, name: site.name });
+        } else if (p.char.potions < p.build.derived.potionCharges && p.calm > 2) {
+          p.char.potions = p.build.derived.potionCharges;
+          g.bus.emit('log', { text: 'Your tonics are refilled.' });
+        }
       }
     }
     p.safe = !!(site && site.safe && d < site.safe);

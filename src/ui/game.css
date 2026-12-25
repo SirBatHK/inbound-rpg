@@ -290,7 +290,7 @@ body:not(.touch) { --hl: 336px; --hr: 224px; --dock: 236px; }
 body:not(.touch) .hud-col, body:not(.touch) .hud-dock { position: absolute; z-index: 2; zoom: var(--ui-scale); display: flex; flex-direction: column; gap: 10px; }
 body:not(.touch) .hud-left { left: 16px; top: 16px; bottom: var(--dock); width: var(--hl); }
 body:not(.touch) .hud-right { right: 16px; top: 16px; bottom: var(--dock); width: var(--hr); align-items: flex-end; }
-body:not(.touch) .hud-center { top: 16px; left: 50%; transform: translateX(-50%); width: min(420px, calc(100vw - 2 * (max(var(--hl), var(--hr)) + 44px))); align-items: center; }
+body:not(.touch) .hud-center { top: 10px; left: 50%; transform: translateX(-50%); width: min(360px, calc(100vw - 2 * (max(var(--hl), var(--hr)) + 44px))); align-items: center; gap: 6px; }
 body:not(.touch) .hud-dock { left: 16px; right: 16px; bottom: 16px; align-items: center; justify-content: flex-end; }
 body:not(.touch).onehand-right .hud-dock { align-items: flex-end; }
 body:not(.touch).onehand-left .hud-dock { align-items: flex-start; }
@@ -298,9 +298,11 @@ body:not(.touch).onehand .hud-row { gap: 10px; }
 body:not(.touch) .hud-row { display: flex; align-items: flex-end; justify-content: center; gap: 18px; flex-wrap: wrap-reverse; max-width: 100%; }
 body:not(.touch) #log, body:not(.touch) #toast, body:not(.touch) #guide { zoom: var(--ts); }
 body:not(.touch) #status { width: 100%; }
-body:not(.touch) #target, body:not(.touch) #toast { width: 100%; }
-body:not(.touch) #toast strong { font-size: 27px; }
-body:not(.touch) #log { flex: 1 1 auto; min-height: 0; overflow: hidden; }
+body:not(.touch) #target { width: 100%; }
+body:not(.touch) #toast { width: auto; max-width: 100%; }
+body:not(.touch) #toast strong { font-size: 18px; }
+body:not(.touch) #toast span { font-size: 12.5px; }
+body:not(.touch) #log { flex: 0 1 auto; max-height: 82px; min-height: 0; overflow: hidden; max-width: min(276px, 100%); }
 body:not(.touch) #compass { width: auto; }
 body:not(.touch) #map-ring { width: calc(var(--hr) - 20px); height: calc(var(--hr) - 20px); }
 body:not(.touch) #place { max-width: var(--hr); }

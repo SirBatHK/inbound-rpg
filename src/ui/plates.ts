@@ -4,7 +4,7 @@ import { ELITE_AFFIXES } from '../game/content/monsters';
 import { MATERIAL } from '../game/content/items';
 import { displayName } from '../game/rules/items';
 import { RARITY_COLORS } from '../settings/settings';
-import { trNpcRole } from '../i18n';
+import { t, trNpcRole } from '../i18n';
 import { trEliteAffixName, trGlint, trMaterialName, trTonicName } from '../i18n/content';
 
 const GAP = 4;
@@ -12,7 +12,7 @@ const RISE = 44;
 const SIZES: Record<string, [number, number]> = { '': [27, 22], hurt: [27, 22], crit: [38, 30], heal: [22, 18], xp: [20, 18], miss: [20, 18], dot: [19, 16] };
 const RARITY_RANK = { common: 0, magic: 1, rare: 2, legendary: 3, unique: 4 } as const;
 
-interface Node { el: HTMLDivElement; fill: HTMLElement | null; hp: number; w: number; h: number; lift: number; shown: boolean; goal?: boolean }
+interface Node { el: HTMLDivElement; fill: HTMLElement | null; hp: number; w: number; h: number; lift: number; shown: boolean; goal?: boolean; html?: string }
 interface Floater { e: AnyEntity | null; x?: number; y?: number; z?: number; text: string; cls: string; dx: number; ph: number; el?: HTMLDivElement; t: number; life: number; w: number; h: number; up: number }
 interface Box { l: number; t: number; r: number; b: number; hud?: boolean }
 
@@ -34,6 +34,7 @@ export class Plates {
   private readonly root: HTMLElement;
   private readonly floatRoot: HTMLElement;
   private readonly nodes = new Map<number, Node>();
+  private readonly landmarks = new Map<string, Node>();
   private floaters: Floater[] = [];
   private pool: HTMLDivElement[] = [];
   private hud: Box[] = [];
@@ -61,6 +62,8 @@ export class Plates {
   clear(): void {
     for (const n of this.nodes.values()) n.el.remove();
     this.nodes.clear();
+    for (const n of this.landmarks.values()) n.el.remove();
+    this.landmarks.clear();
     for (const f of this.floaters) if (f.el) { f.el.style.display = 'none'; this.pool.push(f.el); }
     this.floaters = [];
   }
@@ -199,6 +202,68 @@ export class Plates {
       }
     }
     for (const [id, n] of this.nodes) if (!seen.has(id)) { n.el.remove(); this.nodes.delete(id); }
+
+    const seenMarks = new Set<string>();
+    if (g.world === g.overworld) {
+      const marks: { key: string; x: number; y: number; z: number; cls: string; html: string }[] = [];
+      const rp = g.discover.returnPortal;
+      if (rp && Math.hypot(rp.portalX - p.x, rp.portalZ - p.z) < 32) {
+        marks.push({
+          key: 'return-portal',
+          x: rp.portalX,
+          y: g.world.surface(rp.portalX, rp.portalZ) + 2.85,
+          z: rp.portalZ,
+          cls: 'np portal',
+          html: `${t('🌀 返回傳送門', '🌀 Return Portal')}<small>${esc(rp.destName)}</small>`,
+        });
+      }
+      for (const site of g.world.sites.inRange(p.x, p.z, 34) as { key: string; town?: boolean; spire?: { x: number; z: number } }[]) {
+        if (!site.town || !site.spire) continue;
+        marks.push({
+          key: `spire:${site.key}`,
+          x: site.spire.x,
+          y: g.world.surface(site.spire.x, site.spire.z) + 3.8,
+          z: site.spire.z,
+          cls: 'np spire',
+          html: `${t('🗼 無盡高塔', '🗼 Endless Spire')}<small>${t('點擊進入', 'Enter')}</small>`,
+        });
+      }
+      for (const mk of marks) {
+        const s = cam.project(mk.x, mk.y, mk.z);
+        if (!s || s.x < -0.1 || s.x > 1.1 || s.y < -0.1 || s.y > 1.1) continue;
+        seenMarks.add(mk.key);
+        let n = this.landmarks.get(mk.key);
+        if (!n) {
+          const el = this.root.appendChild(document.createElement('div'));
+          el.className = mk.cls;
+          el.innerHTML = mk.html;
+          n = { el: el as HTMLDivElement, fill: null, hp: -1, w: el.offsetWidth, h: el.offsetHeight, lift: 0, shown: true, html: mk.html };
+          this.landmarks.set(mk.key, n);
+        } else if (n.html !== mk.html) {
+          n.html = mk.html;
+          n.el.innerHTML = mk.html;
+          n.w = n.el.offsetWidth;
+          n.h = n.el.offsetHeight;
+        }
+        const sx = s.x * W, sy = s.y * H;
+        const l = sx - n.w / 2, r = sx + n.w / 2;
+        let need = 0, room = false;
+        for (let tries = 0; tries < 6 && !room; tries++) {
+          const hit = blocked(l, r, need, sy, n.h);
+          if (!hit) room = true;
+          else if (hit.hud || need > 90) break;
+          else need = sy - hit.t + GAP;
+        }
+        if (room !== n.shown) { n.shown = room; n.el.style.visibility = room ? '' : 'hidden'; if (!room) n.lift = 0; }
+        if (!room) continue;
+        let lift = need;
+        if (n.lift > need) { lift = Math.max(need, n.lift - 120 * dt); if (blocked(l, r, lift, sy, n.h)) lift = need; }
+        n.lift = lift;
+        placed.push({ l, r, t: sy - lift - n.h, b: sy - lift });
+        n.el.style.transform = `translate(${sx.toFixed(1)}px, ${(sy - n.lift).toFixed(1)}px) translate(-50%, -100%)`;
+      }
+    }
+    for (const [key, n] of this.landmarks) if (!seenMarks.has(key)) { n.el.remove(); this.landmarks.delete(key); }
 
     let w = 0;
     for (const f of this.floaters) {

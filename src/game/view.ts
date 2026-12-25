@@ -115,7 +115,13 @@ export class View {
       if (s.satchel) mark(s.satchel.x, s.satchel.z, 3, 3.2);
       const lead = g.discover.lead;
       if (lead && !s.known[lead.key]) mark(lead.x, lead.z, 5, 2.2);
-      for (const site of g.world.sites.inRange(p.x, p.z, 110)) mm.add(site.x, site.z, site.kind === 'dungeon' ? 4 : 2, site.kind === 'town' || site.kind === 'dungeon' ? 4 : 3.2);
+      for (const site of g.world.sites.inRange(p.x, p.z, 110)) {
+        mm.add(site.x, site.z, site.kind === 'dungeon' ? 4 : site.town ? 4 : 2, site.kind === 'town' || site.kind === 'dungeon' || site.town ? 4 : 3.2);
+      }
+      const rp = g.discover.returnPortal;
+      if (rp && Math.hypot(rp.portalX - p.x, rp.portalZ - p.z) < 110) {
+        mm.add(rp.portalX, rp.portalZ, 2, 3.6);
+      }
     } else {
       const goal = g.zones.goal();
       if (goal) mark(goal.x, goal.z, 4, 3.4);

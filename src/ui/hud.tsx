@@ -161,6 +161,16 @@ function StatusTray() {
             {diffLabel}
           </button>
         )}
+        {!p.safe && !g.zones.tower && (
+          <button
+            type="button"
+            class="pill portal-pill"
+            title={t('開啟回城傳送門返回城鎮（城鎮內會保留傳送門返回此處）', 'Open a Town Portal to town (leaves a return portal in town)')}
+            onClick={() => { g.discover.returnToTown(); }}
+          >
+            {t('🌀 回城', '🌀 Portal')}
+          </button>
+        )}
         <button
           type="button"
           class={`pill tower-pill ${g.zones.tower ? 'on' : ''}`}

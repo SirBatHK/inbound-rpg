@@ -26,7 +26,7 @@ export const ELEMENT_COLOR: Record<Element, Vec3> = {
 };
 
 export type FxType = 'mote' | 'leaf' | 'spark' | 'burst' | 'slash' | 'ring' | 'orb' | 'puff' | 'heal' | 'mark' | 'click' | 'beam' | 'zone' | 'lane' | 'cloud' | 'ripple' | 'streak'
-  | 'laser' | 'arc' | 'sigil' | 'vortex' | 'hex' | 'bit' | 'shock';
+  | 'laser' | 'arc' | 'sigil' | 'vortex' | 'hex' | 'bit' | 'shock' | 'portal';
 
 export interface FxOpts {
   size?: number; life?: number; color?: Vec3; alpha?: number;
@@ -58,7 +58,7 @@ export class Fx {
 
   constructor(game: Game) {
     this.game = game;
-    const ids: FxType[] = ['mote', 'leaf', 'spark', 'burst', 'slash', 'ring', 'orb', 'puff', 'heal', 'mark', 'click', 'beam', 'zone', 'lane', 'cloud', 'ripple', 'streak', 'laser', 'arc', 'sigil', 'vortex', 'hex', 'bit', 'shock'];
+    const ids: FxType[] = ['mote', 'leaf', 'spark', 'burst', 'slash', 'ring', 'orb', 'puff', 'heal', 'mark', 'click', 'beam', 'zone', 'lane', 'cloud', 'ripple', 'streak', 'laser', 'arc', 'sigil', 'vortex', 'hex', 'bit', 'shock', 'portal'];
     this.T = Object.fromEntries(ids.map((id) => [id, fxType(id)])) as Record<FxType, number>;
     this.wire();
   }
@@ -85,6 +85,10 @@ export class Fx {
 
   release(p: Particle | null | undefined): void {
     if (p) { p.hold = false; p.life = Math.max(p.life, 0.6); }
+  }
+
+  isLive(p: Particle | null | undefined): boolean {
+    return !!p && this.live.includes(p);
   }
 
   light(x: number, y: number, z: number, r: number, life = 0.25): void {

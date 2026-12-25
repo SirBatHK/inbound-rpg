@@ -77,6 +77,7 @@ export interface GameEvents {
 
   log: { text: string; big?: boolean };
   'ui:toggle': string;
+  'ui:open': string;
   'ui:click': void;
   guide: { id: string; index?: number; total?: number; tip?: boolean; at?: XYZ | null; entity?: AnyEntity | null } | null;
   'guide:step': { id: string | null };

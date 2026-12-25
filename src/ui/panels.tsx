@@ -883,6 +883,18 @@ export function MapPanel() {
       <div class="label">{t(`長途跋涉：已踏足 ${lands} / ${g.discover.totalCountries} 個地區`, `The Long Walk: ${lands} of ${g.discover.totalCountries} countries`)}</div>
       <p class="dim">{g.discover.nextMark() ? t(`踏足 ${g.discover.nextMark()} 個地區時可獲得額外 1 點技能點。`, `The road teaches a skill point at ${g.discover.nextMark()}.`) : t('你已走遍這片世界的所有地區！', 'You have walked them all.')}</p>
       {j.boon && <p>{trBoonName(j.boon.id, BOONS[j.boon.id]?.name)}：{trBoonDesc(j.boon.id, BOONS[j.boon.id]?.desc)}</p>}
+      {g.discover.returnPortal && (
+        <>
+          <div class="label">{t('城鎮返回傳送門', 'Town Return Portal')}</div>
+          <div class="way">
+            <strong>{t(`🌀 返回「${g.discover.returnPortal.destName}」`, `🌀 Return to ${g.discover.returnPortal.destName}`)}</strong>
+            <small>{t(`位於 ${trSiteName(g.discover.returnPortal.townName)} 廣場，靠近或點擊傳送門即可返回`, `Open in ${g.discover.returnPortal.townName} plaza — interact to return`)}</small>
+            {p.safe && g.world === g.overworld && (
+              <button type="button" class="btn primary" onClick={() => { if (g.discover.useReturnPortal()) closePanel('map'); }}>{t('返回', 'Return')}</button>
+            )}
+          </div>
+        </>
+      )}
       <div class="label">{t('已共鳴的傳送石', 'Waystones you are attuned to')}</div>
       {ways.map(({ w, i, d }) => (
         <div class="way">
@@ -891,7 +903,7 @@ export function MapPanel() {
           <button type="button" class="btn" disabled={d < 12} onClick={() => { if (g.discover.travel(i)) closePanel('map'); }}>{t('傳送', 'Go')}</button>
         </div>
       ))}
-      <p class="dim">{ways.length < 2 ? t('靠近各地城鎮與神殿的傳送石即可共鳴解鎖快速傳送。', 'Walk up to a waystone to attune to it. Every town and shrine has one.') : t('傳送需要片刻時間，且戰鬥中無法使用。', 'Travel takes a moment, and cannot be done in the middle of a fight.')}</p>
+      <p class="dim">{ways.length < 2 ? t('靠近各地城鎮與神殿的傳送石即可共鳴解鎖快速傳送。', 'Walk up to a waystone to attune to it. Every town and shrine has one.') : t('傳送回城後，城鎮內會開啟對應傳送門讓你返回剛離開的位置。', 'Portaling to town opens a return portal in town back to where you left.')}</p>
       {holes.length > 0 && <>
         <div class="label">{t('已發現的地城', 'Dungeons found')}</div>
         {holes.map((h: { key: string; name: string; x: number; z: number }) => (

@@ -814,5 +814,172 @@ describe('Endless Tower (無盡高塔)', () => {
   });
 });
 
+describe('Town Return Portal and Town Center Endless Tower Spire', () => {
+  it('determines when a town return portal should spawn and selects home town cleanly', async () => {
+    const {
+      pickHomeTownWaypoint,
+      shouldCreateReturnPortal,
+      townPortalPosition,
+    } = await import('./portal');
+
+    expect(shouldCreateReturnPortal({
+      destIsTown: true,
+      destTownX: 0,
+      destTownZ: 0,
+      destTownSafeRadius: 30,
+      fromInOverworld: true,
+      fromInTower: false,
+      fromX: 120,
+      fromZ: -45,
+    })).toBe(true);
+
+    expect(shouldCreateReturnPortal({
+      destIsTown: true,
+      destTownX: 0,
+      destTownZ: 0,
+      destTownSafeRadius: 30,
+      fromInOverworld: true,
+      fromInTower: false,
+      fromX: 8,
+      fromZ: 6,
+    })).toBe(false);
+
+    expect(shouldCreateReturnPortal({
+      destIsTown: true,
+      destTownX: 0,
+      destTownZ: 0,
+      destTownSafeRadius: 30,
+      fromInOverworld: false,
+      fromInTower: false,
+      fromX: 14,
+      fromZ: 18,
+    })).toBe(true);
+    expect(shouldCreateReturnPortal({
+      destIsTown: true,
+      destTownX: 0,
+      destTownZ: 0,
+      destTownSafeRadius: 30,
+      fromInOverworld: false,
+      fromInTower: true,
+      fromX: 14,
+      fromZ: 18,
+    })).toBe(false);
+
+    expect(shouldCreateReturnPortal({
+      destIsTown: false,
+      destTownX: 256,
+      destTownZ: 0,
+      destTownSafeRadius: 0,
+      fromInOverworld: true,
+      fromInTower: false,
+      fromX: 0,
+      fromZ: 0,
+    })).toBe(false);
+
+    const ways = [
+      { x: 0, z: 0, name: 'Hearthmere' },
+      { x: 256, z: 0, name: 'Oakford Shrine' },
+      { x: 512, z: 0, name: 'Aldwick' },
+    ];
+    const isTown = (x: number, z: number) => (x === 0 && z === 0) || (x === 512 && z === 0);
+    expect(pickHomeTownWaypoint(ways, ways[2], isTown, 100, 0).name).toBe('Aldwick');
+    expect(pickHomeTownWaypoint(ways, ways[1], isTown, 400, 0).name).toBe('Aldwick');
+    expect(pickHomeTownWaypoint(ways, ways[1], isTown, 100, 0).name).toBe('Hearthmere');
+
+    const pPos = townPortalPosition(0, 0);
+    expect(pPos.x).toBeLessThan(0);
+    expect(Math.hypot(pPos.x, pPos.z)).toBeGreaterThan(3);
+  });
+
+  it('places the Endless Tower spire at town center with valid height and zero SDF cell overlaps', async () => {
+    const { WORLD, GAME } = await import('../../config.js');
+    const { propById } = await import('../../world/props.js');
+    const { createWorldGen } = await import('../../world/worldgen.js');
+    const { townPortalPosition } = await import('./portal');
+
+    const spireDef = propById('spire');
+    expect(spireDef).toBeTruthy();
+    expect(spireDef.height).toBeLessThanOrEqual(WORLD.PROP_HMAX);
+    expect(spireDef.reach).toBeLessThan(WORLD.CELL / 2);
+
+    const gen = createWorldGen(GAME.SEED);
+    const town = gen.sites.siteAt(0, 0);
+    expect(town?.town).toBe(true);
+    expect(town?.spire).toEqual({ x: 0, z: 0 });
+    expect(town?.structures.some((s: { id: string; x: number; z: number }) => s.id === 'spire' && s.x === 0 && s.z === 0)).toBe(true);
+    expect(town?.structures.some((s: { id: string }) => s.id === 'waystone')).toBe(true);
+
+    const warnings: string[] = [];
+    const origWarn = console.warn;
+    console.warn = (...args: unknown[]) => { warnings.push(args.map(String).join(' ')); };
+    try {
+      for (const cx of [-1, 0]) {
+        for (const cz of [-1, 0]) {
+          gen.generateChunk(cx, cz);
+        }
+      }
+    } finally {
+      console.warn = origWarn;
+    }
+    expect(warnings.filter((w) => w.includes('overlaps'))).toEqual([]);
+
+    const rp = townPortalPosition(town.x, town.z);
+    for (const s of town.structures as { id: string; x: number; z: number }[]) {
+      const def = propById(s.id);
+      const minClear = (def?.collide ?? 0) + 1.5;
+      expect(Math.hypot(s.x - rp.x, s.z - rp.z)).toBeGreaterThan(minClear);
+    }
+  });
+});
+
+describe('High-level equipment proportional stat scaling', () => {
+  it('scales high-ilvl weapons, armor, affixes, implicits, and aspects proportionally while keeping capped utility stats bounded', async () => {
+    const { armorOf, aspectValue, implicitValue, weaponOf } = await import('./items');
+
+    const mk = (base: string, ilvl: number): ItemInstance => ({
+      uid: `t_${base}_${ilvl}`, base, rarity: 'legendary', ilvl, affixes: [],
+    });
+
+    // Early ilvl 1 stays anchored at base values
+    const w1 = weaponOf(mk('sword', 1))!;
+    const w20 = weaponOf(mk('sword', 20))!;
+    const w60 = weaponOf(mk('sword', 60))!;
+    const w100 = weaponOf(mk('sword', 100))!;
+    expect(w1.min).toBe(10);
+    expect(w1.max).toBe(14);
+    expect(w60.max).toBeGreaterThan(w20.max * 4);
+    expect(w100.max).toBeGreaterThan(w60.max * 2.5);
+
+    // Armor scales progressively at high ilvl
+    const a1 = armorOf(mk('jerkin', 1));
+    const a60 = armorOf(mk('jerkin', 60));
+    const a100 = armorOf(mk('jerkin', 100));
+    expect(a1).toBe(12);
+    expect(a60).toBeGreaterThan(a1 * 25);
+    expect(a100).toBeGreaterThan(a60 * 2.5);
+
+    // Flat, attribute, offensive %, and skill rank affixes scale up strongly at high ilvl
+    expect(affixValue(AFFIX.life, 1, 100)).toBeGreaterThan(affixValue(AFFIX.life, 1, 20) * 15);
+    expect(affixValue(AFFIX.might, 1, 100)).toBeGreaterThan(affixValue(AFFIX.might, 1, 20) * 10);
+    expect(affixValue(AFFIX.damage, 1, 100)).toBeGreaterThan(affixValue(AFFIX.damage, 1, 1) * 4);
+    expect(affixValue(AFFIX.critDamage, 1, 100)).toBeGreaterThan(affixValue(AFFIX.critDamage, 1, 1) * 4);
+    expect(affixValue(AFFIX.rank, 1, 100)).toBeGreaterThan(affixValue(AFFIX.rank, 1, 1));
+
+    // Capped utility stats remain bounded even at very high ilvl
+    expect(affixValue(AFFIX.critChance, 1, 50)).toBeLessThan(affixValue(AFFIX.critChance, 1, 1) * 1.5);
+    expect(affixValue(AFFIX.critChance, 1, 300)).toBeLessThan(0.15);
+
+    // Offensive aspects scale meaningfully, while chance / defensive aspects stay safely capped
+    expect(aspectValue(ASPECT.elderbane, 1, 100)).toBeGreaterThan(aspectValue(ASPECT.elderbane, 1, 1) * 3);
+    expect(aspectValue(ASPECT.auto_chain, 1, 300)).toBeLessThanOrEqual(0.95);
+    expect(aspectValue(UNIQUE.hearthkeeper.power, 1, 300)).toBeLessThanOrEqual(0.55);
+    expect(aspectValue(UNIQUE.longwalk.power, 1, 110)).toBeGreaterThan(1);
+
+    // Implicits scale smoothly with ilvl
+    expect(implicitValue('critDamage', 0.12, 100)).toBeGreaterThan(0.35);
+    expect(implicitValue('resourceMax', 10, 100)).toBeGreaterThan(25);
+  });
+});
+
 
 

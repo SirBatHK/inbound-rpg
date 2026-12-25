@@ -98,14 +98,14 @@ body.titled #ui { opacity: 0; }
 
 #tracker { padding: 8px 13px 10px; }
 
-#log { display: flex; flex-direction: column; gap: 5px; pointer-events: none !important; }
-#log p { margin: 0; padding: 4px 11px 5px; align-self: flex-start; background: var(--hud-bg); border: 2px solid var(--hud-pen); border-radius: var(--wobble); font-size: 15px; backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); box-shadow: 2px 2px 0 rgba(52, 29, 12, 0.25); transition: opacity 0.8s ease; }
+#log { display: flex; flex-direction: column; gap: 3px; pointer-events: none !important; max-width: 280px; }
+#log p { margin: 0; padding: 2px 8px 3px; align-self: flex-start; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: rgba(241, 235, 220, 0.66); border: 1.5px solid var(--hud-pen); border-radius: var(--wobble); font-size: 12.5px; line-height: 1.25; backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); box-shadow: 1.5px 1.5px 0 rgba(52, 29, 12, 0.2); transition: opacity 0.65s ease; }
 #log p.old { opacity: 0; }
 #log em { font-style: normal; color: var(--red-ink); font-weight: 700; }
-#toast { padding: 12px 32px 15px; text-align: center; opacity: 0; transition: opacity 0.5s ease; pointer-events: none; }
+#toast { padding: 6px 16px 7px; text-align: center; opacity: 0; transition: opacity 0.4s ease; pointer-events: none; max-width: min(340px, calc(100vw - 32px)); }
 #toast.show { opacity: 1; }
-#toast strong { display: block; font: 700 31px/1.15 var(--hand); color: var(--ink); }
-#toast span { display: block; color: var(--dim); margin-top: 2px; }
+#toast strong { display: block; font: 700 18px/1.15 var(--hand); color: var(--ink); }
+#toast span { display: block; color: var(--dim); font-size: 12.5px; line-height: 1.2; margin-top: 1px; }
 
 #hotbar { display: flex; gap: 9px; padding-top: 20px; }
 .slot {
@@ -263,8 +263,8 @@ body.touch #status { left: 16px; top: 16px; width: 306px; }
 body.touch #target { left: 50%; top: 16px; transform: translateX(-50%); width: 280px; }
 body.touch #compass { right: 16px; top: 16px; width: 176px; }
 #compass #tracker { position: static; width: 100%; text-align: left; }
-body.touch #log { left: 16px; bottom: 16px; width: 330px; }
-body.touch #toast { left: 50%; top: 21%; transform: translateX(-50%); }
+body.touch #log { left: 10px; top: 100px; bottom: auto; width: auto; max-width: min(230px, 56vw); }
+body.touch #toast { left: 50%; top: calc(10px + var(--st)); transform: translateX(-50%); }
 body.touch #guide { left: 50%; bottom: 104px; transform: translateX(-50%); }
 body.touch #menu { right: 16px; bottom: 16px; }
 body.touch #prompt { left: 50%; transform: translateX(-50%); bottom: calc(60 * var(--u) + var(--sb)); }
@@ -350,9 +350,9 @@ body.touch .btn.small { min-height: 36px; padding: 5px 10px 6px; }
 
   body.touch #target { left: 50%; top: calc(100px + var(--st)); transform: translateX(-50%); width: min(220px, 58vw); padding: 5px 12px 8px; gap: 4px; }
   body.touch #target .who { font-size: 16px; }
-  body.touch #toast { top: calc(32% + var(--st)); transform: translate(-50%, -50%); padding: 7px 20px 9px; width: max-content; max-width: calc(100vw - 24px); }
-  body.touch #toast strong { font-size: 24px; }
-  body.touch #toast span { font-size: 16px; }
+  body.touch #toast { top: calc(96px + var(--st)); transform: translateX(-50%); padding: 5px 12px 6px; width: max-content; max-width: min(270px, calc(100vw - 24px)); }
+  body.touch #toast strong { font-size: 16px; }
+  body.touch #toast span { font-size: 11.5px; }
 
   body.touch #status-tray { left: calc(8px + var(--sl)); right: calc(8px + var(--sr)); bottom: calc(55.5 * var(--u) + var(--sb)); align-items: flex-start; gap: 4px; }
   body.touch #status-tray .status-pills { justify-content: flex-start; gap: 4px; }
@@ -360,11 +360,12 @@ body.touch .btn.small { min-height: 36px; padding: 5px 10px 6px; }
   body.touch #status-tray .buffs { justify-content: flex-start; gap: 4px; }
   body.touch #status-tray .buffs li { font-size: 12px; padding: 1px 6px 2px; }
 
-  body.touch .hud-notes { position: absolute; left: calc(8px + var(--sl)); right: calc(8px + var(--sr)); top: calc(104px + var(--st)); bottom: calc(74 * var(--u) + var(--sb)); display: flex; flex-direction: column; gap: 5px; pointer-events: none; }
+  body.touch .hud-notes { position: absolute; left: calc(8px + var(--sl)); right: calc(8px + var(--sr)); top: calc(104px + var(--st)); bottom: calc(66 * var(--u) + var(--sb)); display: flex; flex-direction: column; justify-content: flex-end; gap: 4px; pointer-events: none; }
   body.touch .hud-notes #guide, body.touch .hud-notes #log, body.touch .hud-notes #prompt { position: relative; left: auto; right: auto; top: auto; bottom: auto; transform: none; flex: none; }
-  body.touch .hud-notes #guide { width: auto; max-width: none; padding: 6px 10px 8px 12px; }
-  body.touch .hud-notes #guide p { font-size: 15px; }
-  body.touch .hud-notes #log { flex: 1 1 auto; min-height: 0; width: auto; justify-content: flex-end; overflow: hidden; }
+  body.touch .hud-notes #guide { margin-bottom: auto; width: auto; max-width: none; padding: 6px 10px 8px 12px; }
+  body.touch .hud-notes #guide p { font-size: 14px; }
+  body.touch .hud-notes #log { width: auto; max-width: min(228px, 60vw); max-height: 70px; align-self: flex-start; justify-content: flex-end; overflow: hidden; }
+  body.touch .hud-notes #log p { font-size: 11.5px; padding: 1.5px 7px 2px; }
   body.touch .hud-notes #prompt { align-self: center; }
 
   body.touch #menu { left: 8px; right: auto; top: auto; bottom: calc(44 * var(--u) + var(--sb)); flex-direction: row; gap: calc(1.3 * var(--u)); }
@@ -378,11 +379,11 @@ body.touch .btn.small { min-height: 36px; padding: 5px 10px 6px; }
 
   body.touch.onehand-right #status-tray { left: calc(14px + 10.5 * var(--u) + var(--sl)); right: calc(8px + var(--sr)); bottom: calc(58.5 * var(--u) + var(--sb)); align-items: flex-end; }
   body.touch.onehand-right #status-tray .status-pills, body.touch.onehand-right #status-tray .buffs { justify-content: flex-end; }
-  body.touch.onehand-right .hud-notes { left: calc(14px + 10.5 * var(--u) + var(--sl)); bottom: calc(76 * var(--u) + var(--sb)); }
+  body.touch.onehand-right .hud-notes { left: calc(14px + 10.5 * var(--u) + var(--sl)); bottom: calc(68 * var(--u) + var(--sb)); }
 
   body.touch.onehand-left #status-tray { left: calc(8px + var(--sl)); right: calc(14px + 10.5 * var(--u) + var(--sr)); bottom: calc(58.5 * var(--u) + var(--sb)); align-items: flex-start; }
   body.touch.onehand-left #status-tray .status-pills, body.touch.onehand-left #status-tray .buffs { justify-content: flex-start; }
-  body.touch.onehand-left .hud-notes { right: calc(14px + 10.5 * var(--u) + var(--sr)); bottom: calc(76 * var(--u) + var(--sb)); }
+  body.touch.onehand-left .hud-notes { right: calc(14px + 10.5 * var(--u) + var(--sr)); bottom: calc(68 * var(--u) + var(--sb)); }
 }
 
 @media (orientation: landscape) {
@@ -403,14 +404,15 @@ body.touch .btn.small { min-height: 36px; padding: 5px 10px 6px; }
   body.touch #place .dim { font-size: 13px; }
   body.touch #compass #tracker { width: auto; max-width: 196px; padding: 4px 10px 5px; font-size: 13px; line-height: 1.25; }
   body.touch #compass #tracker .label { font-size: 12px; }
-  body.touch #toast { top: 8px; padding: 6px 24px 8px; max-width: calc(100vw - 500px); }
-  body.touch #toast strong { font-size: 25px; }
+  body.touch #toast { top: 8px; padding: 4px 14px 5px; max-width: min(300px, calc(100vw - 440px)); }
+  body.touch #toast strong { font-size: 16px; }
+  body.touch #toast span { font-size: 11.5px; }
   body.touch #status-tray { left: 50%; right: auto; transform: translateX(-50%); bottom: calc(40px + var(--sb)); max-width: calc(100vw - 104 * var(--u)); align-items: center; gap: 4px; }
   body.touch #status-tray .status-pills, body.touch #status-tray .buffs { justify-content: center; gap: 4px; }
   body.touch #status-tray .status-pills .pill { font-size: 0.72em; padding: 1.5px 6px; }
   body.touch #status-tray .buffs li { font-size: 12px; padding: 1px 6px 2px; }
-  body.touch #log { display: flex; left: 50%; right: auto; transform: translateX(-50%); bottom: calc(8px + var(--sb)); width: max-content; max-width: calc(100vw - 144 * var(--u)); align-items: center; }
-  body.touch #log p { align-self: center; font-size: 15px; }
+  body.touch #log { display: flex; left: calc(10px + var(--sl)); right: auto; top: 148px; bottom: auto; transform: none; width: auto; max-width: min(240px, 36vw); max-height: 68px; overflow: hidden; align-items: flex-start; justify-content: flex-start; }
+  body.touch #log p { align-self: flex-start; font-size: 11.5px; padding: 1.5px 7px 2px; }
   body.touch #guide { top: 66px; bottom: auto; max-width: calc(100vw - 500px); padding: 6px 10px 8px 14px; gap: 10px; }
   body.touch #guide p { font-size: 16px; }
   body.touch #stick { left: 0; bottom: 0; width: 40vw; height: 52vh; }
@@ -427,7 +429,7 @@ body.touch .btn.small { min-height: 36px; padding: 5px 10px 6px; }
   body.touch #target { width: 176px; }
   body.touch #toast { left: calc(264px + var(--sl)); right: calc(130px + var(--sr)); top: 8px; transform: none; max-width: none; }
   body.touch #guide { left: calc(264px + var(--sl)); right: calc(130px + var(--sr)); top: 8px; transform: none; width: auto; max-width: none; }
-  body.touch #log { left: calc(10px + var(--sl)); transform: none; bottom: auto; top: 148px; max-width: 44vw; max-height: 64px; overflow: hidden; align-items: flex-start; justify-content: flex-end; }
+  body.touch #log { left: calc(10px + var(--sl)); transform: none; bottom: auto; top: 148px; max-width: min(210px, 40vw); max-height: 62px; overflow: hidden; align-items: flex-start; justify-content: flex-start; }
   body.touch #log p { align-self: flex-start; }
   body.touch #status-tray { bottom: calc(8px + var(--sb)); max-width: calc(100vw - 92 * var(--u)); }
 }
@@ -711,5 +713,13 @@ html[lang="zh-Hant"] h1, html[lang="zh-Hant"] h2, html[lang="zh-Hant"] h3 { font
 .tr-who strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tr-tier { font-size: 0.84em; font-weight: 700; padding: 2px 7px; border-radius: 9px; border: 1.2px solid #9e180c; color: #7a140c; background: rgba(232, 124, 96, 0.22); white-space: nowrap; }
 .tr-time { font-family: ui-monospace, Menlo, monospace; font-weight: 700; font-size: 0.92em; color: #2b180b; white-space: nowrap; }
+
+/* Town Return Portal & Endless Tower Spire */
+.status-pills .portal-pill { cursor: pointer; border-color: #1f5f8f; color: #123c5c; background: rgba(120, 198, 240, 0.44); transition: transform 0.1s ease, background 0.12s ease; }
+.status-pills .portal-pill:hover { transform: translateY(-1px); background: rgba(120, 198, 240, 0.68); }
+.np.portal { border-width: 2px; border-color: #1f5f8f; color: #12436b; background: rgba(236, 248, 255, 0.92); font-weight: 700; }
+.np.portal small { color: #2a5f85; }
+.np.spire { border-width: 2.2px; border-color: #9e180c; color: #6e120a; background: rgba(255, 244, 232, 0.92); font-weight: 700; }
+.np.spire small { color: #9c3818; }
 
 

@@ -6,9 +6,10 @@ import type { ClassDef } from '../content/skills';
 import { CLASSES, skillDef } from '../content/classes';
 import {
   AFFIX, AFFIXES, ASPECT, ASPECTS, BASE, BASES, RARE_FIRST, RARE_SECOND, RARITY_INFO, UNIQUE, UNIQUES,
-  affixValue, tierName, type AffixDef, type AspectDef, type ItemBase, type SlotGroup,
+  affixValue, armorIlvlScale, highIlvlStep, isCappedPctStat, tierName, weaponIlvlScale,
+  type AffixDef, type AspectDef, type ItemBase, type SlotGroup,
 } from '../content/items';
-import { LEVEL_CAP, type Weapon } from './stats';
+import { LEVEL_CAP, type StatId, type Weapon } from './stats';
 import { lang, t } from '../../i18n';
 import { AFFIX_ZH, ASPECT_ZH, EXTRA_STAT_ZH, UNIQUE_ZH, trBase, trRareName, trTier } from '../../i18n/content';
 
@@ -39,27 +40,61 @@ export const itemPower = (it: ItemInstance): number => effectiveIlvl(it) * 10 + 
 export const requiredLevel = (it: ItemInstance): number =>
   it.reqLevel != null ? Math.max(1, Math.min(LEVEL_CAP, Math.round(it.reqLevel))) : Math.max(1, Math.min(LEVEL_CAP, it.ilvl - 2));
 
-const growth = (ilvl: number, per: number) => 1 + per * Math.max(0, ilvl - 1);
+const ASPECT_CAPS: Partial<Record<string, number>> = {
+  auto_chain: 0.95,
+  auto_flame_arc: 0.95,
+  auto_judgment: 0.95,
+  auto_skeleton: 0.95,
+  auto_meteor: 0.95,
+  u_hearthkeeper: 0.55,
+  frostbitten: 0.55,
+  thirsting: 0.08,
+  wayfarer: 0.45,
+  hearthward: 0.85,
+  u_starglass: 1.2,
+};
 
 export function weaponOf(it: ItemInstance | null | undefined): Weapon | null {
   if (!it) return null;
   const b = BASE[it.base];
   if (!b?.dmg) return null;
   const up = itemUpgradeLevel(it);
-  const g = growth(it.ilvl, 0.28) * (1 + 0.08 * up);
+  const g = weaponIlvlScale(it.ilvl) * (1 + 0.1 * up);
   return { min: Math.round(b.dmg[0] * g), max: Math.round(b.dmg[1] * g), speed: b.speed ?? 1.2 };
 }
 
 export function armorOf(it: ItemInstance): number {
   const b = BASE[it.base];
   const up = itemUpgradeLevel(it);
-  return b?.armor ? Math.round(b.armor * growth(it.ilvl, 0.22) * (1 + 0.08 * up)) : 0;
+  return b?.armor ? Math.round(b.armor * armorIlvlScale(it.ilvl) * (1 + 0.1 * up)) : 0;
 }
 
 export function aspectValue(a: AspectDef, roll: number, ilvl: number): number {
   const [lo, hi] = a.range;
   const v = lo + (hi - lo) * roll;
-  return a.format === 'int' ? Math.round(v) : v * (1 + 0.004 * Math.max(0, ilvl - 1));
+  const k = Math.max(0, ilvl - 1);
+  const high = highIlvlStep(ilvl);
+  if (a.format === 'int') {
+    const base = Math.round(v);
+    if (a.id === 'u_longwalk') return base + Math.floor(high / 45);
+    if (a.id === 'necrolord' || a.id === 'legion_a' || a.id === 'u_bonecrown' || a.id === 'u_midaspouch') {
+      return base + Math.min(4, Math.floor(high / 45));
+    }
+    return base + Math.min(3, Math.floor(high / 50));
+  }
+  const cap = ASPECT_CAPS[a.id];
+  if (cap !== undefined) {
+    return Math.min(cap, v * (1 + 0.006 * k));
+  }
+  const scale = 1 + 0.012 * k + 0.016 * high * Math.pow(1 + high / 60, 0.3);
+  return v * scale;
+}
+
+export function implicitValue(statId: StatId, value: number, ilvl: number): number {
+  const k = Math.max(0, ilvl - 1);
+  if (statId === 'resourceMax') return Math.round(value * (1 + 0.02 * k));
+  if (isCappedPctStat(statId)) return value * (1 + 0.006 * Math.min(k, 120));
+  return value * (1 + 0.012 * k + 0.016 * highIlvlStep(ilvl) * Math.pow(1 + highIlvlStep(ilvl) / 60, 0.3));
 }
 
 export function powerOf(it: ItemInstance): { def: AspectDef; value: number } | null {
@@ -80,7 +115,7 @@ export function itemEffects(it: ItemInstance): Effect[] {
   const b = BASE[it.base];
   if (!b) return out;
   const eff = effectiveIlvl(it);
-  for (const imp of b.implicit ?? []) out.push({ kind: 'stat', stat: imp.stat, value: imp.value });
+  for (const imp of b.implicit ?? []) out.push({ kind: 'stat', stat: imp.stat, value: implicitValue(imp.stat, imp.value, eff) });
   const armor = armorOf(it);
   if (armor) out.push({ kind: 'stat', stat: 'armor', value: armor });
   for (const r of it.affixes) {
@@ -118,14 +153,15 @@ export function affixLines(it: ItemInstance): AffixLine[] {
   const out: AffixLine[] = [];
   const eff = effectiveIlvl(it);
   for (const imp of b?.implicit ?? []) {
+    const iv = implicitValue(imp.stat, imp.value, eff);
     const a = AFFIXES.find((x) => x.stat === imp.stat);
     if (a) {
-      out.push({ text: affixText(a, imp.value), implicit: true });
+      out.push({ text: affixText(a, iv), implicit: true });
     } else if (EXTRA_STAT_ZH[imp.stat]) {
       const pair = EXTRA_STAT_ZH[imp.stat];
-      out.push({ text: t(pair[0], pair[1]).replace('{v}', pctText(imp.value)), implicit: true });
+      out.push({ text: t(pair[0], pair[1]).replace('{v}', pctText(iv)), implicit: true });
     } else {
-      out.push({ text: `${imp.stat} ${imp.value}`, implicit: true });
+      out.push({ text: `${imp.stat} ${iv}`, implicit: true });
     }
   }
   for (const r of it.affixes) {

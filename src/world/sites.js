@@ -70,7 +70,10 @@ export function createSites(seed, naturalHeight, biomeIdAt) {
 const dry = (c) => c.natural > 1.6 && c.natural < 15;
 
 function townLayout(x, z, seedOff) {
-  const structures = [{ id: 'waystone', x, z, rot: 0 }];
+  const structures = [
+    { id: 'spire', x, z, rot: 0 },
+    { id: 'waystone', x: x + 6.0, z: z + 2.0, rot: 0 },
+  ];
   for (let k = 0; k < 4; k++) {
     for (const off of [-18, 18]) {
       const a = (45 + k * 90 + off) * Math.PI / 180;
@@ -95,6 +98,8 @@ const townsfolk = (x, z, names) => [
 
 registerSiteKind('town', ({ x, z }) => ({
   name: 'Hearthmere', r: 26, fade: 22, h: 3.0, plaza: 13.5, clear: 27, safe: 30, waystone: true, town: true,
+  spire: { x, z },
+  waystonePos: { x: x + 6.0, z: z + 2.0 },
   structures: townLayout(x, z, 0),
   npcs: townsfolk(x, z, ['Odette', 'Bram', 'Tamsin', 'Pell']),
 }));
@@ -106,6 +111,8 @@ registerSiteKind('market', (c) => {
   const pick = (k) => FIRST[Math.floor(c.rand(40 + k) * FIRST.length)];
   return {
     name: c.name, r: 26, fade: 22, h: Math.max(1.6, c.natural), plaza: 13.5, clear: 27, safe: 30, waystone: true, town: true,
+    spire: { x, z },
+    waystonePos: { x: x + 6.0, z: z + 2.0 },
     structures: townLayout(x, z, c.rand(1)),
     npcs: townsfolk(x, z, [pick(1), pick(2), pick(3), pick(4)]),
   };

@@ -14,7 +14,7 @@ import { keyName, padName } from '../../engine/bindings';
 import { t } from '../../i18n';
 import { trMonsterDisplay, trSiteName } from '../../i18n/content';
 
-interface Interactable { x: number; z: number; r: number; label: string; act: () => void; priority?: number }
+interface Interactable { x: number; z: number; r: number; label: string; act: () => void; priority?: number; height?: number; hitR?: number }
 export interface TowerRunState {
   hellLevel: number;
   xp: number;
@@ -25,6 +25,7 @@ export interface TowerRunState {
 }
 interface DungeonState {
   ref: Extract<ZoneRef, { kind: 'dungeon' }>;
+  biomeId: string;
   world: World;
   gen: ReturnType<typeof createDungeonGen>;
   total: number;
@@ -33,7 +34,7 @@ interface DungeonState {
   cleared: boolean;
   tower?: TowerRunState;
 }
-type Site = { kind: string; key: string; x: number; z: number; name: string; delve?: string; door?: { x: number; z: number }; biome?: string };
+type Site = { kind: string; key: string; x: number; z: number; name: string; delve?: string; door?: { x: number; z: number }; spire?: { x: number; z: number }; town?: boolean; biome?: string };
 
 const NEAR = 2.8;
 const TOWER_MONSTER_POOL: [string, number][] = [
@@ -64,6 +65,10 @@ export class Zones {
 
   get dungeonName(): string | null { return this.d?.ref.name ?? null; }
   get tower(): TowerRunState | null { return this.d?.tower ?? null; }
+  currentDungeonInfo(): { ref: Extract<ZoneRef, { kind: 'dungeon' }>; biomeId: string } | null {
+    if (!this.d || this.d.tower) return null;
+    return { ref: this.d.ref, biomeId: this.d.biomeId };
+  }
   get progress(): { killed: number; total: number; cleared: boolean; bossAlive: boolean; tower?: TowerRunState } | null {
     const d = this.d;
     return d ? { killed: d.killed, total: d.total, cleared: d.cleared, bossAlive: !!d.boss && !d.boss.dead, tower: d.tower } : null;
@@ -87,7 +92,31 @@ export class Zones {
   private interactables(): Interactable[] {
     const g = this.game, p = g.player, out: Interactable[] = [];
     if (!this.d) {
+      const rp = g.discover.returnPortal;
+      if (rp && Math.hypot(rp.portalX - p.x, rp.portalZ - p.z) < 42) {
+        out.push({
+          x: rp.portalX,
+          z: rp.portalZ,
+          r: 2.9,
+          hitR: 1.7,
+          height: 2.9,
+          label: t(`經傳送門返回「${rp.destName}」`, `Return to ${rp.destName}`),
+          act: () => { g.discover.useReturnPortal(); },
+          priority: 1,
+        });
+      }
       for (const s of g.world.sites.inRange(p.x, p.z, 40) as Site[]) {
+        if (s.town && s.spire) {
+          out.push({
+            x: s.spire.x,
+            z: s.spire.z,
+            r: 3.6,
+            hitR: 2.0,
+            height: 8.5,
+            label: t('進入「無盡高塔」', 'Enter Endless Spire'),
+            act: () => g.bus.emit('ui:open', 'tower'),
+          });
+        }
         if (s.kind !== 'dungeon' || !s.door) continue;
         const cleared = !!p.char.journey.dungeons[s.key];
         out.push({
@@ -126,15 +155,37 @@ export class Zones {
     return true;
   }
 
+  private rayHitsInteractable(ray: { origin: number[]; dir: number[] }, it: Interactable): boolean {
+    const h = it.height ?? 2.4;
+    const r = it.hitR ?? 1.6;
+    const baseY = this.game.world.surface(it.x, it.z);
+    const o = ray.origin, d = ray.dir;
+    const samples = Math.max(2, Math.ceil(h / 1.4));
+    for (let i = 0; i <= samples; i++) {
+      const cy = baseY + (h * i) / samples;
+      const cx = it.x - o[0], dy = cy - o[1], cz = it.z - o[2];
+      const b = cx * d[0] + dy * d[1] + cz * d[2];
+      if (b < 0) continue;
+      const distSq = cx * cx + dy * dy + cz * cz - b * b;
+      if (distSq < r * r) return true;
+    }
+    return false;
+  }
+
   clickInteract(ray: { origin: number[]; dir: number[] }): boolean {
     const g = this.game;
     const hit = g.world.raycast(ray.origin, ray.dir);
-    if (!hit) return false;
     for (const it of this.interactables()) {
       if (it.r > 100) continue;
-      if (Math.hypot(hit.x - it.x, hit.z - it.z) < 2.4) {
-        this.heading = it;
+      const groundHit = hit ? Math.hypot(hit.x - it.x, hit.z - it.z) < Math.max(2.4, it.hitR ?? 2.4) : false;
+      if (groundHit || this.rayHitsInteractable(ray, it)) {
         const p = g.player;
+        if (Math.hypot(it.x - p.x, it.z - p.z) <= it.r) {
+          this.heading = null;
+          it.act();
+          return true;
+        }
+        this.heading = it;
         p.moveTo = { x: it.x, z: it.z }; p.pursue = false; p.target = null; p.queued = null;
         return true;
       }
@@ -229,7 +280,11 @@ export class Zones {
     this.leaveWithFade();
   }
 
-  private build(ref: Extract<ZoneRef, { kind: 'dungeon' }>, biomeId: string): void {
+  reenterDungeon(ref: Extract<ZoneRef, { kind: 'dungeon' }>, biomeId: string, x: number, z: number): void {
+    this.build(ref, biomeId, { x, z });
+  }
+
+  private build(ref: Extract<ZoneRef, { kind: 'dungeon' }>, biomeId: string, spawnAt?: { x: number; z: number }): void {
     const g = this.game, p = g.player;
     let world = this.cache.get(ref.key);
     if (!world) {
@@ -243,13 +298,18 @@ export class Zones {
     g.useWorld(world);
     p.char.zone = ref;
     const start = gen.entrance ?? gen.rooms[0];
-    p.x = start.x + 2.2; p.z = start.z + 2.2; p.y = world.surface(p.x, p.z);
+    if (spawnAt && gen.open(spawnAt.x, spawnAt.z)) {
+      p.x = spawnAt.x; p.z = spawnAt.z;
+    } else {
+      p.x = start.x + 2.2; p.z = start.z + 2.2;
+    }
+    p.y = world.surface(p.x, p.z);
     g.camera.target = [p.x, p.y + 1, p.z];
     this.outsideView = [g.camera.goal.pitch, g.camera.goal.distance];
     g.camera.goal.pitch = Math.max(g.camera.goal.pitch, 1.02);
     g.camera.goal.distance = Math.min(g.camera.goal.distance, 15);
     g.fillWorld();
-    this.d = { ref, world, gen, total: 0, killed: 0, boss: null, cleared: false };
+    this.d = { ref, biomeId, world, gen, total: 0, killed: 0, boss: null, cleared: false };
     this.stock(this.d, biomeId);
     g.bus.emit('zone:enter', { zone: ref, name: ref.name });
     g.bus.emit('travel:arrive', { x: p.x, y: p.y, z: p.z, name: ref.name });
@@ -272,6 +332,7 @@ export class Zones {
     g.fillWorld();
     this.d = {
       ref,
+      biomeId: 'spire',
       world,
       gen,
       total: 0,

@@ -47,10 +47,10 @@ export function toast(title: string, sub = '', seconds = 2.8): void {
 }
 export function log(html: string): void {
   const line: LogLine = { id: ++logId, html, old: false };
-  ui.log.value = [...ui.log.value.slice(-4), line];
+  ui.log.value = [...ui.log.value.slice(-2), line];
   const scale = game ? game.settings.toastSeconds : 1;
-  setTimeout(() => { ui.log.value = ui.log.value.map((l) => (l.id === line.id ? { ...l, old: true } : l)); }, 5200 * scale);
-  setTimeout(() => { ui.log.value = ui.log.value.filter((l) => l.id !== line.id); }, 6200 * scale);
+  setTimeout(() => { ui.log.value = ui.log.value.map((l) => (l.id === line.id ? { ...l, old: true } : l)); }, 3200 * scale);
+  setTimeout(() => { ui.log.value = ui.log.value.filter((l) => l.id !== line.id); }, 3900 * scale);
 }
 
 export function isOpen(id: PanelId): boolean { return ui.open.value.includes(id); }
@@ -139,5 +139,9 @@ export function bindGame(g: Game): void {
       return;
     }
     togglePanel(id as PanelId);
+  });
+  bus.on('ui:open', (id) => {
+    if (ui.screen.value !== 'game') return;
+    openPanel(id as PanelId);
   });
 }
