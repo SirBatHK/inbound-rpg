@@ -104,6 +104,7 @@ export const DIFFICULTY_NAME: Record<string, [string, string, string, string]> =
   normal: ['普通', 'Normal', '平衡的開放世界冒險體驗。', 'Balanced open-world adventure.'],
   veteran: ['老兵', 'Veteran', '敵人更強，同時獲得更高經驗與掉寶率。', 'Tougher foes with better XP and loot drops.'],
   nightmare: ['夢魘', 'Nightmare', '極高風險與豐厚傳說裝備回報。', 'High stakes and rich legendary rewards.'],
+  hell: ['地獄', 'Hell', '由 1 級起無上限自由輸入！每升 1 級線性提升金幣、裝備等級與經驗值；怪物每 3 級血量與攻擊力翻倍。', 'Uncapped from Lv.1! Linear gold, gear level & XP scaling per level; monster HP & ATK double every 3 levels.'],
 };
 
 export const SLOT_NAME: Record<string, [string, string]> = {

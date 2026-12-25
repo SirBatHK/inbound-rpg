@@ -1,7 +1,7 @@
 import type { ClassId, Difficulty, LootPayload, MonsterRank } from '../types';
 import type { Rng } from '../../engine/rng';
 import type { MonsterDef } from '../content/monsters';
-import { DIFFICULTY } from '../content/monsters';
+import { difficultyMultipliers } from '../content/monsters';
 import { MONSTER_INGREDIENT } from '../content/cooking';
 import { generateItem, rollRarity } from './items';
 
@@ -12,6 +12,7 @@ export interface DropContext {
   magicFind: number;
   goldFind: number;
   difficulty: Difficulty;
+  hellLevel?: number;
   night: number;
   def?: MonsterDef;
 }
@@ -22,11 +23,11 @@ const GOLD_MUL = { normal: 1, elite: 4, boss: 12, chest: 6 };
 
 export function rollDrops(rng: Rng, c: DropContext): LootPayload[] {
   const out: LootPayload[] = [];
-  const d = DIFFICULTY[c.difficulty];
-  const mf = c.magicFind * d.find;
+  const dm = difficultyMultipliers(c.difficulty, c.hellLevel);
+  const mf = c.magicFind * dm.find;
 
   const range = c.def?.gold ?? [6, 12];
-  const gold = rng.int(range[0], range[1]) * (1 + (c.level - 1) * 0.3) * GOLD_MUL[c.rank] * c.goldFind * (1 + NIGHT_BONUS.gold * c.night);
+  const gold = rng.int(range[0], range[1]) * (1 + (c.level - 1) * 0.3) * GOLD_MUL[c.rank] * c.goldFind * dm.gold * (1 + NIGHT_BONUS.gold * c.night);
   if (gold >= 1) out.push({ type: 'gold', n: Math.round(gold) });
 
   let items = 0;
@@ -34,11 +35,13 @@ export function rollDrops(rng: Rng, c: DropContext): LootPayload[] {
   else if (c.rank === 'elite') items = 1 + (rng.chance(0.5) ? 1 : 0);
   else if (c.rank === 'boss') items = 3 + (rng.chance(0.5) ? 1 : 0);
   else items = 2 + (rng.chance(0.35) ? 1 : 0);
+  const dropIlvl = c.level + dm.ilvlBonus;
+  const reqLevel = dm.ilvlBonus > 0 ? Math.max(1, c.level - 2) : undefined;
   for (let i = 0; i < items; i++) {
-    let rarity = rollRarity(rng, { magicFind: mf, rank: c.rank, ilvl: c.level });
+    let rarity = rollRarity(rng, { magicFind: mf, rank: c.rank, ilvl: dropIlvl });
     if (c.rank === 'boss' && i === 0) rarity = rng.chance(0.15) ? 'unique' : 'legendary';
     if ((c.rank === 'chest' || c.rank === 'boss') && rarity === 'common') rarity = 'magic';
-    out.push({ type: 'item', item: generateItem(rng, { ilvl: c.level, rarity, classId: rng.chance(0.85) ? c.classId : undefined }) });
+    out.push({ type: 'item', item: generateItem(rng, { ilvl: dropIlvl, reqLevel, rarity, classId: rng.chance(0.85) ? c.classId : undefined }) });
   }
 
   for (const [id, chance, [lo, hi]] of c.def?.mats ?? []) {

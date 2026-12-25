@@ -2,7 +2,7 @@ import { GAME } from '../../config.js';
 import type { Game } from '../game';
 import type { Monster, MonsterRank, Npc, NpcRole } from '../types';
 import { baseEntity, pencils } from '../entities';
-import { ELITE_AFFIX_IDS, MONSTERS, RANK_SCALE, scaleMonster } from '../content/monsters';
+import { ELITE_AFFIX_IDS, MONSTERS, RANK_SCALE, sanitizeHellLevel, scaleMonster } from '../content/monsters';
 import { levelAt } from '../rules/stats';
 import { Combat } from './combat';
 import { trNpcRole } from '../../i18n';
@@ -75,7 +75,11 @@ export class Spawner {
     const id = g.rng.weighted(table);
     const pack = 1 + Math.floor(g.rng.next() * (id === 'cragling' ? 1.5 : 3.2));
     const level = Math.max(1, levelAt(Math.hypot(x, z)) + (g.rng.chance(0.3) ? 1 : 0));
-    const eliteChance = 0.05 + NIGHT_ELDERS * g.stakes.night() + (p.char.difficulty === 'veteran' ? 0.03 : p.char.difficulty === 'nightmare' ? 0.06 : 0);
+    const eliteChance = 0.05 + NIGHT_ELDERS * g.stakes.night()
+      + (p.char.difficulty === 'veteran' ? 0.03
+        : p.char.difficulty === 'nightmare' ? 0.06
+          : p.char.difficulty === 'hell' ? Math.min(0.25, 0.08 + (sanitizeHellLevel(p.char.hellLevel) - 1) * 0.01)
+            : 0);
     for (let i = 0; i < pack && g.monsters.length < GAME.MAX_MONSTERS; i++) {
       const ox = x + (g.rng.next() - 0.5) * 5, oz = z + (g.rng.next() - 0.5) * 5;
       if (!this.clear(ox, oz)) continue;
@@ -99,7 +103,7 @@ export class Spawner {
   spawnMonster(id: string, x: number, z: number, level: number, o: SpawnOptions = {}): Monster {
     const g = this.game, def = MONSTERS[id] ?? MONSTERS.sproutling, rank = o.rank ?? 'normal';
     const affixes = o.affixes ?? [];
-    const s = scaleMonster(def, level, rank, g.player.char.difficulty);
+    const s = scaleMonster(def, level, rank, g.player.char.difficulty, g.player.char.hellLevel);
     const hpMul = g.coop.isGuestInRoom ? 1 : partyHpMultiplier(g.coop.partySize);
     const maxHp = Math.round(s.maxHp * hpMul);
     const aff = Combat.affixNumbers(affixes);

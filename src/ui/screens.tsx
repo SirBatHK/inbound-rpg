@@ -129,7 +129,8 @@ export function Heroes({ session }: { session: Session }) {
         <ul class="hero-list">
           {heroes.map((h) => {
             const dn = DIFFICULTY_NAME[h.difficulty];
-            const diffTxt = dn ? t(dn[0], dn[1]) : (DIFFICULTY[h.difficulty as Difficulty]?.name ?? 'Normal');
+            const baseDiff = dn ? t(dn[0], dn[1]) : (DIFFICULTY[h.difficulty as Difficulty]?.name ?? 'Normal');
+            const diffTxt = h.difficulty === 'hell' ? `🔥 ${baseDiff} Lv.${Math.max(1, Math.floor(h.hellLevel || 1))}` : baseDiff;
             return (
               <li class="hero">
                 <button type="button" class="hero-play" onClick={() => session.play(h.id)}>
@@ -192,9 +193,9 @@ export function Create({ session }: { session: Session }) {
         <label class="name-field"><span>{LABELS.nameLabel()}</span><input type="text" maxLength={20} value={name} placeholder={clsName(cls)} onInput={(e) => setName((e.currentTarget as HTMLInputElement).value)} /></label>
         <Choice
           label={LABELS.difficulty()}
-          hint={(diffPair ? t(diffPair[2], diffPair[3]) : DIFFICULTY[diff].desc) + t('（之後可在城鎮隨時更改）', ' (Can be changed later in town.)')}
+          hint={(diffPair ? t(diffPair[2], diffPair[3]) : DIFFICULTY[diff].desc) + t('（之後可在城鎮隨時更改，含夢魘與無上限地獄難度）', ' (Can be changed later in town, including Nightmare & uncapped Hell.)')}
           value={diff}
-          options={Object.entries(DIFFICULTY).filter(([k]) => k !== 'nightmare').map(([k, v]) => [k, DIFFICULTY_NAME[k] ? t(DIFFICULTY_NAME[k][0], DIFFICULTY_NAME[k][1]) : v.name]) as [Difficulty, string][]}
+          options={Object.entries(DIFFICULTY).filter(([k]) => k !== 'nightmare' && k !== 'hell').map(([k, v]) => [k, DIFFICULTY_NAME[k] ? t(DIFFICULTY_NAME[k][0], DIFFICULTY_NAME[k][1]) : v.name]) as [Difficulty, string][]}
           onChange={setDiff}
         />
         <div class="pair">

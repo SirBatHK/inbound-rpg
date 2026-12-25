@@ -41,7 +41,6 @@ export function bindingLabel(action: ActionId): string {
 function Status() {
   ui.frame.value;
   lang.value;
-  const coop = coopState.value;
   const g = getGame(), p = g.player, c = p.char, res = p.build.cls.resource;
   const resNm = lang.value === 'zh' ? (res.nameZh ?? res.name) : res.name;
   const xpNeed = xpToNext(c.level);
@@ -50,6 +49,39 @@ function Status() {
     ? t('已達最高等級', 'Max level reached')
     : t(`經驗值 ${c.xp} / ${xpNeed} (${Math.round(xpFrac * 100)}%)`, `XP ${c.xp} / ${xpNeed} (${Math.round(xpFrac * 100)}%)`);
   const boon = c.journey.boon;
+  return (
+    <section id="status" class="plate" aria-label={t('你的英雄', 'Your hero')}>
+      <div class="badge" title={t('等級', 'Level')}>{c.level}</div>
+      <div class="bars">
+        <div class="who"><span id="pname">{c.name}</span>
+          {boon && <span class="boon">{trBoonName(boon.id, BOONS[boon.id]?.name)} {Math.floor(boon.left / 60)}:{String(Math.max(0, Math.ceil(boon.left) % 60)).padStart(2, '0')}</span>}
+          <span class="coin" title={t('金幣', 'Glint')}>{c.gold}</span></div>
+        <div class="meter">
+          <Icon svg={glyph('heart', '#d8584a')} />
+          <div class={`bar hp ${g.low ? 'low' : ''}`} role="meter" aria-label={t('生命', 'Health')} aria-valuemin={0} aria-valuemax={p.maxHp} aria-valuenow={Math.ceil(p.hp)}>
+            <i style={{ transform: pct(p.hp / p.maxHp) }} />
+            {p.barrier > 0 && <i class="ward" style={{ transform: pct(p.barrier / p.maxHp) }} />}
+          </div>
+          <b>{Math.ceil(p.hp)} / {p.maxHp}</b>
+        </div>
+        <div class="meter">
+          <Icon svg={glyph('orb', res.color)} />
+          <div class="bar res" style={{ '--res': res.color } as JSX.CSSProperties} role="meter" aria-label={resNm} aria-valuemin={0} aria-valuemax={p.build.derived.maxResource} aria-valuenow={Math.floor(p.resource)}>
+            <i style={{ transform: pct(p.resource / p.build.derived.maxResource) }} />
+          </div>
+          <b>{Math.floor(p.resource)} {resNm}</b>
+        </div>
+        <div class="bar xp" title={xpTitle} role="meter" aria-label={t('經驗值', 'Experience')} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(xpFrac * 100)}><i style={{ transform: pct(xpFrac) }} /></div>
+      </div>
+    </section>
+  );
+}
+
+function StatusTray() {
+  ui.frame.value;
+  lang.value;
+  const coop = coopState.value;
+  const g = getGame(), p = g.player, c = p.char;
   const statuses = p.statuses.filter((s) => s.id !== 'warded' || p.barrier > 0);
   const activeSummons = g.summons.activeCount;
   const showSummons = activeSummons > 0 || c.classId === 'necromancer' || c.classId === 'merchant';
@@ -79,6 +111,10 @@ function Status() {
     : oneHand === 'left'
       ? t('✋ 單手·左', '✋ 1H Left')
       : t('✋ 單手', '✋ 1H');
+  const diffBase = DIFFICULTY_NAME[c.difficulty] ? t(DIFFICULTY_NAME[c.difficulty][0], DIFFICULTY_NAME[c.difficulty][1]) : c.difficulty;
+  const diffLabel = c.difficulty === 'hell'
+    ? `🔥 ${diffBase} Lv.${Math.max(1, Math.floor(c.hellLevel || 1))}`
+    : `⚔️ ${t('難度', 'Diff')}·${diffBase}`;
   const toggleAuto = () => {
     updateSettings({ autoSkill: !autoOn });
     g.bus.emit('ui:click');
@@ -88,71 +124,54 @@ function Status() {
     g.bus.emit('ui:click');
   };
   return (
-    <section id="status" class="plate" aria-label={t('你的英雄', 'Your hero')}>
-      <div class="badge" title={t('等級', 'Level')}>{c.level}</div>
-      <div class="bars">
-        <div class="who"><span id="pname">{c.name}</span>
-          {boon && <span class="boon">{trBoonName(boon.id, BOONS[boon.id]?.name)} {Math.floor(boon.left / 60)}:{String(Math.max(0, Math.ceil(boon.left) % 60)).padStart(2, '0')}</span>}
-          <span class="coin" title={t('金幣', 'Glint')}>{c.gold}</span></div>
-        <div class="meter">
-          <Icon svg={glyph('heart', '#d8584a')} />
-          <div class={`bar hp ${g.low ? 'low' : ''}`} role="meter" aria-label={t('生命', 'Health')} aria-valuemin={0} aria-valuemax={p.maxHp} aria-valuenow={Math.ceil(p.hp)}>
-            <i style={{ transform: pct(p.hp / p.maxHp) }} />
-            {p.barrier > 0 && <i class="ward" style={{ transform: pct(p.barrier / p.maxHp) }} />}
-          </div>
-          <b>{Math.ceil(p.hp)} / {p.maxHp}</b>
-        </div>
-        <div class="meter">
-          <Icon svg={glyph('orb', res.color)} />
-          <div class="bar res" style={{ '--res': res.color } as JSX.CSSProperties} role="meter" aria-label={resNm} aria-valuemin={0} aria-valuemax={p.build.derived.maxResource} aria-valuenow={Math.floor(p.resource)}>
-            <i style={{ transform: pct(p.resource / p.build.derived.maxResource) }} />
-          </div>
-          <b>{Math.floor(p.resource)} {resNm}</b>
-        </div>
-        <div class="bar xp" title={xpTitle} role="meter" aria-label={t('經驗值', 'Experience')} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(xpFrac * 100)}><i style={{ transform: pct(xpFrac) }} /></div>
-        <div class="status-pills">
-          <button type="button" class={`pill cook-pill ${cookedBuffs.length > 0 || cookableCount > 0 ? 'on' : ''}`} title={t('開啟隨身料理鍋（用食材製作增益料理）', 'Open Cooking Pot')} onClick={() => togglePanel('cooking')}>
-            {cookLabel}
+    <section id="status-tray" aria-label={t('狀態與快捷切換', 'Status & quick toggles')}>
+      {(statuses.length > 0 || cookedBuffs.length > 0) && <ul class="buffs" aria-label={t('身上狀態', 'Effects on you')}>
+        {cookedBuffs.map((cb) => {
+          const dish = DISH[cb.id];
+          if (!dish) return null;
+          const nm = lang.value === 'zh' ? dish.nameZh : dish.name;
+          const ds = lang.value === 'zh' ? dish.descZh : dish.desc;
+          return <li key={`dish:${cb.id}`} class="dish-buff" title={`${nm}: ${ds}`}>
+            <span class="nm">{dish.icon} {nm} {formatDishDuration(cb.left, lang.value === 'zh')}</span>
+            <span class="t" style={{ transform: pct(cb.left / Math.max(1, cb.dur)) }} />
+          </li>;
+        })}
+        {statuses.map((s) => {
+          const def = STATUSES[s.id];
+          const nm = lang.value === 'zh' ? (def.nameZh ?? def.name) : def.name;
+          const ds = lang.value === 'zh' ? (def.descZh ?? def.desc) : def.desc;
+          return <li key={s.id} class={def.kind} title={`${nm}: ${ds}`}>
+            <span class="nm">{nm}{s.stacks > 1 ? ` ×${s.stacks}` : ''}</span>
+            <span class="t" style={{ transform: pct(s.left / s.dur) }} />
+          </li>;
+        })}
+      </ul>}
+      <div class="status-pills">
+        <button type="button" class={`pill cook-pill ${cookedBuffs.length > 0 || cookableCount > 0 ? 'on' : ''}`} title={t('開啟隨身料理鍋（用食材製作增益料理）', 'Open Cooking Pot')} onClick={() => togglePanel('cooking')}>
+          {cookLabel}
+        </button>
+        {(p.safe || c.difficulty === 'hell') && (
+          <button
+            type="button"
+            class={`pill diff-pill ${c.difficulty === 'hell' ? 'hell' : 'on'}`}
+            title={p.safe ? t('目前位於城鎮安全區：點擊更改遊戲難度', 'In town safe zone: click to change game difficulty') : t('目前難度（返回城鎮後可更改）', 'Current difficulty (return to town to change)')}
+            onClick={() => togglePanel('character')}
+          >
+            {diffLabel}
           </button>
-          {p.safe && (
-            <button type="button" class="pill diff-pill on" title={t('目前位於城鎮安全區：點擊更改遊戲難度', 'In town safe zone: click to change game difficulty')} onClick={() => togglePanel('character')}>
-              {`⚔️ ${t('難度', 'Diff')}·${DIFFICULTY_NAME[c.difficulty] ? t(DIFFICULTY_NAME[c.difficulty][0], DIFFICULTY_NAME[c.difficulty][1]) : c.difficulty}`}
-            </button>
-          )}
-          <button type="button" class={`pill party-pill ${inParty ? 'on' : ''} ${coop.pendingInvite && !inParty ? 'invite' : ''}`} title={t('開啟多人派對房間', 'Open Co-op Party Room')} onClick={() => togglePanel('party')}>
-            {partyLabel}
-          </button>
-          <button type="button" class={`pill auto-pill ${autoOn ? 'on' : ''}`} aria-pressed={autoOn} title={t('切換自動施放技能', 'Toggle Auto-Skill combat')} onClick={toggleAuto}>
-            {autoOn ? t('⚡ 自動技 ON', '⚡ Auto ON') : t('⚡ 自動技', '⚡ Auto')}
-          </button>
-          <button type="button" class={`pill hand-pill ${oneHand !== 'off' ? 'on' : ''}`} aria-pressed={oneHand !== 'off'} title={t('切換單手操作模式（關閉／右手／左手）', 'Cycle One-Handed mode (Off / Right / Left)')} onClick={cycleOneHand}>
-            {oneHandLabel}
-          </button>
-          <button type="button" class={`pill pet-pill ${petCfg?.enabled ? 'on' : ''}`} title={t('開啟寵物與自動分解設定 (P)', 'Pet & auto-salvage settings (P)')} onClick={() => togglePanel('pet')}>{petLabel}</button>
-          {showSummons && <span class="pill summon-pill">{LABELS.summonsActive(activeSummons, p.build.derived.summonCap)}</span>}
-          {showOrbs && <span class="pill holy-pill">{LABELS.passiveActive()}</span>}
-        </div>
-        {(statuses.length > 0 || cookedBuffs.length > 0) && <ul class="buffs" aria-label={t('身上狀態', 'Effects on you')}>
-          {cookedBuffs.map((cb) => {
-            const dish = DISH[cb.id];
-            if (!dish) return null;
-            const nm = lang.value === 'zh' ? dish.nameZh : dish.name;
-            const ds = lang.value === 'zh' ? dish.descZh : dish.desc;
-            return <li key={`dish:${cb.id}`} class="dish-buff" title={`${nm}: ${ds}`}>
-              <span class="nm">{dish.icon} {nm} {formatDishDuration(cb.left, lang.value === 'zh')}</span>
-              <span class="t" style={{ transform: pct(cb.left / Math.max(1, cb.dur)) }} />
-            </li>;
-          })}
-          {statuses.map((s) => {
-            const def = STATUSES[s.id];
-            const nm = lang.value === 'zh' ? (def.nameZh ?? def.name) : def.name;
-            const ds = lang.value === 'zh' ? (def.descZh ?? def.desc) : def.desc;
-            return <li key={s.id} class={def.kind} title={`${nm}: ${ds}`}>
-              <span class="nm">{nm}{s.stacks > 1 ? ` ×${s.stacks}` : ''}</span>
-              <span class="t" style={{ transform: pct(s.left / s.dur) }} />
-            </li>;
-          })}
-        </ul>}
+        )}
+        <button type="button" class={`pill party-pill ${inParty ? 'on' : ''} ${coop.pendingInvite && !inParty ? 'invite' : ''}`} title={t('開啟多人派對房間', 'Open Co-op Party Room')} onClick={() => togglePanel('party')}>
+          {partyLabel}
+        </button>
+        <button type="button" class={`pill auto-pill ${autoOn ? 'on' : ''}`} aria-pressed={autoOn} title={t('切換自動施放技能', 'Toggle Auto-Skill combat')} onClick={toggleAuto}>
+          {autoOn ? t('⚡ 自動技 ON', '⚡ Auto ON') : t('⚡ 自動技', '⚡ Auto')}
+        </button>
+        <button type="button" class={`pill hand-pill ${oneHand !== 'off' ? 'on' : ''}`} aria-pressed={oneHand !== 'off'} title={t('切換單手操作模式（關閉／右手／左手）', 'Cycle One-Handed mode (Off / Right / Left)')} onClick={cycleOneHand}>
+          {oneHandLabel}
+        </button>
+        <button type="button" class={`pill pet-pill ${petCfg?.enabled ? 'on' : ''}`} title={t('開啟寵物與自動分解設定 (P)', 'Pet & auto-salvage settings (P)')} onClick={() => togglePanel('pet')}>{petLabel}</button>
+        {showSummons && <span class="pill summon-pill">{LABELS.summonsActive(activeSummons, p.build.derived.summonCap)}</span>}
+        {showOrbs && <span class="pill holy-pill">{LABELS.passiveActive()}</span>}
       </div>
     </section>
   );
@@ -253,6 +272,7 @@ function Compass() {
         </div>
       )}
       <div id="place" class="plate small"><span id="zone">{place}</span><span id="clock" class="dim">{clock}</span></div>
+      <Tracker />
     </section>
   );
 }
@@ -489,9 +509,9 @@ export function Hud() {
     <>
       <div class="hud-col hud-left"><Status />{!upright && <Log />}</div>
       <div class="hud-col hud-center"><Target /><Toast /></div>
-      <div class="hud-col hud-right"><Compass />{!upright && <Tracker />}<Fps /></div>
-      {upright && <div class="hud-notes"><Tracker /><GuidePlate /><Log /><Prompt /></div>}
-      <div class="hud-dock">{!upright && <GuidePlate />}{!upright && <Prompt />}<div class="hud-row"><Hotbar /><Menu /></div></div>
+      <div class="hud-col hud-right"><Compass /><Fps /></div>
+      {upright && <div class="hud-notes"><GuidePlate /><Log /><Prompt /></div>}
+      <div class="hud-dock">{!upright && <GuidePlate />}{!upright && <Prompt />}<StatusTray /><div class="hud-row"><Hotbar /><Menu /></div></div>
       <Threats />
       <GuideArrow />
     </>

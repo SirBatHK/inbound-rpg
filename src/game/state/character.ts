@@ -87,6 +87,7 @@ export interface Character {
   potions: number;
   potionTier: number;
   difficulty: Difficulty;
+  hellLevel: number;
   journey: Journey;
   quests: Record<string, QuestProgress>;
   pet: PetConfig;
@@ -142,6 +143,7 @@ export function newCharacter(classId: ClassId, name: string, seed = Date.now()):
     materials: starterMats,
     potions: 4, potionTier: 0,
     difficulty: 'normal',
+    hellLevel: 1,
     journey: newJourney(),
     quests: {},
     pet: defaultPet(),

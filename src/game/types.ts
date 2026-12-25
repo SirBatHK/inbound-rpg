@@ -22,7 +22,7 @@ export type SkillCategory = typeof SKILL_CATEGORIES[number];
 export type SkillTag = SkillCategory | 'melee' | 'ranged' | 'projectile' | 'area' | 'movement' | 'shout' | 'trap' | 'buff' | 'heal' | 'summon' | 'aura' | 'passive_atk' | Element;
 export type SkillId = string;
 
-export type Difficulty = 'story' | 'normal' | 'veteran' | 'nightmare';
+export type Difficulty = 'story' | 'normal' | 'veteran' | 'nightmare' | 'hell';
 export type MonsterRank = 'normal' | 'elite' | 'boss';
 export type NpcRole = 'smith' | 'alchemist' | 'warden' | 'stash' | 'tinker' | 'sage';
 

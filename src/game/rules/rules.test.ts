@@ -683,5 +683,70 @@ describe('Uncapped hero level and skill ranks', () => {
   });
 });
 
+describe('Uncapped Hell difficulty', () => {
+  it('scales gold, gear ilvl, and XP linearly per level while doubling monster HP and ATK every 3 levels', async () => {
+    const { MONSTERS, difficultyMultipliers, scaleMonster, sanitizeHellLevel } = await import('../content/monsters');
+    const { requiredLevel } = await import('./items');
+    const { sanitizeCharacter } = await import('../save/migrate');
+
+    expect(sanitizeHellLevel(0)).toBe(1);
+    expect(sanitizeHellLevel(-5)).toBe(1);
+    expect(sanitizeHellLevel(1)).toBe(1);
+    expect(sanitizeHellLevel(125)).toBe(125);
+
+    const m1 = difficultyMultipliers('hell', 1);
+    const m2 = difficultyMultipliers('hell', 2);
+    const m3 = difficultyMultipliers('hell', 3);
+    const m4 = difficultyMultipliers('hell', 4);
+    const m7 = difficultyMultipliers('hell', 7);
+    const m10 = difficultyMultipliers('hell', 10);
+
+    // Linear gold, XP, and ilvlBonus steps per level
+    expect(m2.gold - m1.gold).toBeCloseTo(m3.gold - m2.gold, 8);
+    expect(m4.gold - m3.gold).toBeCloseTo(m2.gold - m1.gold, 8);
+    expect(m2.xp - m1.xp).toBeCloseTo(m3.xp - m2.xp, 8);
+    expect(m4.xp - m3.xp).toBeCloseTo(m2.xp - m1.xp, 8);
+    expect(m2.ilvlBonus - m1.ilvlBonus).toBe(m3.ilvlBonus - m2.ilvlBonus);
+    expect(m10.ilvlBonus).toBe(m1.ilvlBonus * 10);
+
+    // Exact 2x monster HP & ATK every +3 levels
+    expect(m4.hp / m1.hp).toBeCloseTo(2, 8);
+    expect(m4.atk / m1.atk).toBeCloseTo(2, 8);
+    expect(m7.hp / m4.hp).toBeCloseTo(2, 8);
+    expect(m7.atk / m4.atk).toBeCloseTo(2, 8);
+    expect(m10.hp / m1.hp).toBeCloseTo(8, 8);
+    expect(m10.atk / m1.atk).toBeCloseTo(8, 8);
+
+    // scaleMonster applies both 3-level doubling and linear XP
+    const s1 = scaleMonster(MONSTERS.cragling, 20, 'normal', 'hell', 1);
+    const s4 = scaleMonster(MONSTERS.cragling, 20, 'normal', 'hell', 4);
+    const s7 = scaleMonster(MONSTERS.cragling, 20, 'normal', 'hell', 7);
+    expect(s4.maxHp / s1.maxHp).toBeCloseTo(2, 2);
+    expect(s4.atk / s1.atk).toBeCloseTo(2, 6);
+    expect(s7.maxHp / s1.maxHp).toBeCloseTo(4, 2);
+    expect(s7.xp - s4.xp).toBeCloseTo(s4.xp - s1.xp, -1);
+
+    // Drops scale gold & gear ilvl linearly while staying equippable at hero level
+    const d1 = rollDrops(new Rng(77), { rank: 'boss', level: 20, classId: 'swordsman', magicFind: 1, goldFind: 1, difficulty: 'hell', hellLevel: 1, night: 0, def: MONSTERS.cragling });
+    const d10 = rollDrops(new Rng(77), { rank: 'boss', level: 20, classId: 'swordsman', magicFind: 1, goldFind: 1, difficulty: 'hell', hellLevel: 10, night: 0, def: MONSTERS.cragling });
+    const g1 = d1.find((x) => x.type === 'gold') as { type: 'gold'; n: number };
+    const g10 = d10.find((x) => x.type === 'gold') as { type: 'gold'; n: number };
+    expect(g10.n).toBeGreaterThan(g1.n * 3.5);
+    const it1 = d1.find((x) => x.type === 'item') as { type: 'item'; item: ItemInstance };
+    const it10 = d10.find((x) => x.type === 'item') as { type: 'item'; item: ItemInstance };
+    expect(it1.item.ilvl).toBe(20 + m1.ilvlBonus);
+    expect(it10.item.ilvl).toBe(20 + m10.ilvlBonus);
+    expect(requiredLevel(it10.item)).toBeLessThanOrEqual(20);
+
+    // Save sanitization preserves Hell difficulty and uncapped custom hellLevel
+    const raw = newCharacter('necromancer', 'Nicro', 99);
+    raw.difficulty = 'hell';
+    raw.hellLevel = 42;
+    const loaded = sanitizeCharacter(raw)!;
+    expect(loaded.difficulty).toBe('hell');
+    expect(loaded.hellLevel).toBe(42);
+  });
+});
+
 
 

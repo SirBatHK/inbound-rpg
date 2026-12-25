@@ -32,7 +32,7 @@ body.calm *, body.calm *::before, body.calm *::after { transition-duration: 0.01
 .bar .ward { position: absolute; inset: 0; transform-origin: left; background: repeating-linear-gradient(28deg, rgba(79, 134, 180, 0.9) 0 2px, rgba(241, 235, 220, 0.4) 2px 4px); border-right: 1.4px solid var(--ward); }
 .bar.res i { background: repeating-linear-gradient(118deg, var(--res, #4f86b4) 0 2.5px, color-mix(in srgb, var(--res, #4f86b4) 40%, transparent) 2.5px 3.6px); }
 .buffs { list-style: none; margin: 2px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px; }
-.buffs li { position: relative; padding: 0 6px 1px; font-size: 13px; line-height: 16px; border: 1.2px solid var(--blue-ink); border-radius: var(--wobble); color: var(--blue-ink); overflow: hidden; }
+.buffs li { position: relative; padding: 1px 7px 2px; font-size: 13px; font-weight: 700; line-height: 16px; border: 1.8px solid var(--blue-ink); border-radius: var(--wobble); color: var(--blue-ink); background: var(--hud-bg-strong); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); box-shadow: 1.5px 2px 0 rgba(52, 29, 12, 0.24); overflow: hidden; }
 .buffs li.debuff { border-color: var(--red-ink); color: var(--red-ink); }
 .buffs li .t { position: absolute; left: 0; bottom: 0; height: 2px; width: 100%; background: currentColor; transform-origin: left; }
 

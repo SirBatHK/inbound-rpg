@@ -19,6 +19,7 @@ export interface ItemInstance {
   base: string;
   rarity: Rarity;
   ilvl: number;
+  reqLevel?: number;
   upgrade?: number;
   name?: string;
   affixes: RolledAffix[];
@@ -35,7 +36,8 @@ export const RARITY_BONUS: Record<Rarity, number> = { common: 0, magic: 5, rare:
 export const itemUpgradeLevel = (it: ItemInstance): number => Math.max(0, Math.min(MAX_ITEM_UPGRADE, Math.floor(it.upgrade ?? 0)));
 export const effectiveIlvl = (it: ItemInstance): number => it.ilvl + itemUpgradeLevel(it) * 2;
 export const itemPower = (it: ItemInstance): number => effectiveIlvl(it) * 10 + RARITY_BONUS[it.rarity] + itemUpgradeLevel(it) * 5;
-export const requiredLevel = (it: ItemInstance): number => Math.max(1, Math.min(LEVEL_CAP, it.ilvl - 2));
+export const requiredLevel = (it: ItemInstance): number =>
+  it.reqLevel != null ? Math.max(1, Math.min(LEVEL_CAP, Math.round(it.reqLevel))) : Math.max(1, Math.min(LEVEL_CAP, it.ilvl - 2));
 
 const growth = (ilvl: number, per: number) => 1 + per * Math.max(0, ilvl - 1);
 
@@ -318,6 +320,7 @@ export function rollRarity(rng: Rng, o: RarityOdds): Rarity {
 
 export interface RollOptions {
   ilvl: number;
+  reqLevel?: number;
   rarity?: Rarity;
   base?: string;
   classId?: ClassId;
@@ -326,6 +329,7 @@ export interface RollOptions {
 
 export function generateItem(rng: Rng, o: RollOptions): ItemInstance {
   const ilvl = Math.max(1, Math.round(o.ilvl));
+  const reqLevel = o.reqLevel != null ? Math.max(1, Math.round(o.reqLevel)) : undefined;
   const cls = o.classId ? CLASSES[o.classId] : null;
 
   let rarity: Rarity = o.rarity ?? 'magic';
@@ -333,10 +337,12 @@ export function generateItem(rng: Rng, o: RollOptions): ItemInstance {
     const pool = UNIQUES.filter((u) => (o.unique ? u.id === o.unique : u.minIlvl <= ilvl && (!cls || !u.classes || u.classes.includes(cls.id))));
     const u = pool.length ? rng.pick(pool) : null;
     if (u) {
-      return {
+      const it: ItemInstance = {
         uid: rng.uid('i'), base: u.base, rarity: 'unique', ilvl, name: u.name, unique: u.id, classId: cls?.id,
         affixes: u.affixes.map((id) => ({ id, roll: rng.range(0.25, 1) })), aspect: { id: u.power.id, roll: rng.next() }, fresh: true,
       };
+      if (reqLevel != null) it.reqLevel = reqLevel;
+      return it;
     }
     rarity = 'legendary';
   }
@@ -351,6 +357,7 @@ export function generateItem(rng: Rng, o: RollOptions): ItemInstance {
   }
 
   const item: ItemInstance = { uid: rng.uid('i'), base: base.id, rarity, ilvl, affixes: [], classId: cls?.id, fresh: true };
+  if (reqLevel != null) item.reqLevel = reqLevel;
 
   const [lo, hi] = RARITY_INFO[rarity].affixes;
   const count = rarity === 'rare' && ilvl >= 30 ? 4 : rng.int(lo, hi);

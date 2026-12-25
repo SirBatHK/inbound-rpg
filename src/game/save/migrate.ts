@@ -1,7 +1,8 @@
-import type { Attr, ClassId, PetKind } from '../types';
+import type { Attr, ClassId, Difficulty, PetKind } from '../types';
 import { ATTRS, EQUIP_SLOTS, RARITIES } from '../types';
 import { BAG_SIZE, BAR_SIZE, defaultPet, newCharacter, newJourney, type Character, type Bounty } from '../state/character';
 import { CLASS_LIST, CLASSES } from '../content/classes';
+import { DIFFICULTY, sanitizeHellLevel } from '../content/monsters';
 import { buildTree } from '../rules/tree';
 import { LEVEL_CAP } from '../rules/stats';
 import { Rng } from '../../engine/rng';
@@ -105,6 +106,8 @@ export function sanitizeCharacter(raw: unknown): Character | null {
   if (!c.bar.some(Boolean)) c.bar = base.bar;
   if (!c.pos || !Number.isFinite(c.pos.x) || !Number.isFinite(c.pos.z)) c.pos = base.pos;
   if (!c.zone || (c.zone.kind !== 'overworld' && c.zone.kind !== 'dungeon')) c.zone = { kind: 'overworld' };
+  c.difficulty = (r.difficulty && r.difficulty in DIFFICULTY ? r.difficulty : 'normal') as Difficulty;
+  c.hellLevel = sanitizeHellLevel(r.hellLevel);
   c.level = Math.max(1, Math.min(LEVEL_CAP, Math.round(c.level || 1)));
   c.gold = Math.max(0, Math.round(c.gold || 0));
   return c;

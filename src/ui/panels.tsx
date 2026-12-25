@@ -11,7 +11,7 @@ import { applyAutoSalvagePreset, salvageBagByPetRules } from '../game/rules/pet'
 import { PET_LIST, petDisplayName } from '../game/systems/pet';
 import { AFFIX, MATERIAL, affixValue } from '../game/content/items';
 import { ATTRIBUTE_INFO, attrPointsEarned, attrPointsSpent, xpToNext, LEVEL_CAP, RESIST_CAP } from '../game/rules/stats';
-import { DIFFICULTY } from '../game/content/monsters';
+import { DIFFICULTY, difficultyMultipliers, formatMultiplier, sanitizeHellLevel } from '../game/content/monsters';
 import { BOONS } from '../game/content/boons';
 import { TONIC_TIERS, GAMBLE_KINDS } from '../game/systems/vendors';
 import { damageScore, toughScore } from './compare';
@@ -82,7 +82,7 @@ function ItemBrief({ item }: { item: ItemInstance }) {
   return (
     <div class="sel-brief">
       <div class="sel-meta">
-        <span>{trRarity(item.rarity)} {typeLine(item)}</span>
+        <span>{trRarity(item.rarity)} {typeLine(item)} · {t(`裝等 ${item.ilvl}`, `iLvl ${item.ilvl}`)}</span>
         {up > 0 && <span class="forge-lv-badge">+{up}</span>}
         {w && <span><b>{w.min}–{w.max}</b> {t('傷害', 'dmg')}</span>}
         {arm > 0 && <span><b>{arm}</b> {t('護甲', 'armor')}</span>}
@@ -254,12 +254,46 @@ function TownDifficultyBox() {
   ui.rev.value;
   lang.value;
   const g = getGame(), p = g.player, c = p.char;
+  const hellLv = sanitizeHellLevel(c.hellLevel);
+  const [draft, setDraft] = useState(String(hellLv));
+  const [editing, setEditing] = useState(false);
   const cur = DIFFICULTY[c.difficulty];
+  const dm = difficultyMultipliers(c.difficulty, hellLv);
   const curInfo = DIFFICULTY_NAME[c.difficulty];
+  const applyHellLevel = (nextRaw: number) => {
+    if (!p.safe) {
+      log(t('請先返回城鎮或安全區再更改遊戲難度。', 'Return to a town safe zone to change difficulty.'));
+      g.bus.emit('deny');
+      return;
+    }
+    const next = sanitizeHellLevel(nextRaw);
+    setDraft(String(next));
+    if (c.difficulty === 'hell' && sanitizeHellLevel(c.hellLevel) === next) return;
+    c.difficulty = 'hell';
+    c.hellLevel = next;
+    g.spawner.refreshOverworld();
+    const m = difficultyMultipliers('hell', next);
+    const title = t(`地獄 Lv.${next}`, `Hell Lv.${next}`);
+    toast(
+      t(`難度已更改：${title}`, `Difficulty: ${title}`),
+      t(
+        `怪物血量 ×${formatMultiplier(m.hp)} · 攻擊 ×${formatMultiplier(m.atk)} · 金幣 ×${formatMultiplier(m.gold)} · 裝等 +${m.ilvlBonus} · 經驗 ×${formatMultiplier(m.xp)}`,
+        `HP ×${formatMultiplier(m.hp)} · ATK ×${formatMultiplier(m.atk)} · Gold ×${formatMultiplier(m.gold)} · iLvl +${m.ilvlBonus} · XP ×${formatMultiplier(m.xp)}`,
+      ),
+      3.8,
+    );
+    log(t(`🔥 已在城鎮將難度調整為 <em>${title}</em>，城外怪物已重新刷新。`, `🔥 Difficulty changed to <em>${title}</em>. Wild monsters outside town refreshed.`));
+    g.bus.emit('build:changed');
+    g.bus.emit('ui:click');
+  };
   const onPick = (v: typeof c.difficulty) => {
     if (!p.safe) {
       log(t('請先返回城鎮或安全區再更改遊戲難度。', 'Return to a town safe zone to change difficulty.'));
       g.bus.emit('deny');
+      return;
+    }
+    if (v === 'hell') {
+      applyHellLevel(hellLv);
       return;
     }
     if (c.difficulty === v) return;
@@ -273,8 +307,18 @@ function TownDifficultyBox() {
     g.bus.emit('build:changed');
     g.bus.emit('ui:click');
   };
+  const submitDraft = () => {
+    setEditing(false);
+    const parsed = Number(draft.trim());
+    if (!Number.isFinite(parsed) || parsed < 1) {
+      setDraft(String(hellLv));
+      return;
+    }
+    applyHellLevel(parsed);
+  };
+  const shownDraft = editing ? draft : String(hellLv);
   return (
-    <div class={`town-diff-box ${p.safe ? 'safe' : 'locked'}`}>
+    <div class={`town-diff-box ${p.safe ? 'safe' : 'locked'} ${c.difficulty === 'hell' ? 'hell' : ''}`}>
       <div class="forge-upgrade-head">
         <span>{t('⚔️ 遊戲難度（城鎮可自由切換）', '⚔️ Game Difficulty (Change in Town)')}</span>
         <span class={`forge-chip ${p.safe ? 'ok' : 'short'}`}>
@@ -284,7 +328,8 @@ function TownDifficultyBox() {
       <div class="forge-tabs" role="radiogroup" aria-label={LABELS.difficulty()}>
         {(Object.entries(DIFFICULTY) as [typeof c.difficulty, typeof DIFFICULTY[keyof typeof DIFFICULTY]][]).map(([k, v]) => {
           const dn = DIFFICULTY_NAME[k];
-          const label = dn ? t(dn[0], dn[1]) : v.name;
+          const baseLabel = dn ? t(dn[0], dn[1]) : v.name;
+          const label = k === 'hell' ? `🔥 ${baseLabel}` : baseLabel;
           return (
             <button
               key={k}
@@ -300,13 +345,50 @@ function TownDifficultyBox() {
           );
         })}
       </div>
+      {c.difficulty === 'hell' && (
+        <div class="hell-level-bar">
+          <span class="hell-level-label">{t('🔥 地獄等級（無上限）', '🔥 Hell Level (Uncapped)')}</span>
+          <div class="hell-level-controls">
+            <button type="button" class="btn small" disabled={!p.safe || hellLv <= 1} onClick={() => applyHellLevel(Math.max(1, hellLv - 3))}>-3</button>
+            <button type="button" class="btn small" disabled={!p.safe || hellLv <= 1} onClick={() => applyHellLevel(Math.max(1, hellLv - 1))}>-1</button>
+            <input
+              class="hell-level-input"
+              type="number"
+              inputMode="numeric"
+              min={1}
+              step={1}
+              disabled={!p.safe}
+              value={shownDraft}
+              aria-label={t('輸入地獄難度等級', 'Enter Hell difficulty level')}
+              onFocus={() => { setDraft(String(hellLv)); setEditing(true); }}
+              onInput={(e) => { setEditing(true); setDraft((e.currentTarget as HTMLInputElement).value); }}
+              onBlur={submitDraft}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  submitDraft();
+                  (e.currentTarget as HTMLInputElement).blur();
+                }
+              }}
+            />
+            <button type="button" class="btn small" disabled={!p.safe} onClick={() => applyHellLevel(hellLv + 1)}>+1</button>
+            <button type="button" class="btn small" disabled={!p.safe} onClick={() => applyHellLevel(hellLv + 3)}>+3</button>
+            <button type="button" class="btn small primary" disabled={!p.safe} onClick={submitDraft}>{t('套用', 'Apply')}</button>
+          </div>
+        </div>
+      )}
       <div class="dim small">
         {curInfo ? t(curInfo[2], curInfo[3]) : cur.desc}
         {' · '}
-        {t(
-          `怪物血量 ×${cur.hp} · 攻擊 ×${cur.atk} · 經驗 ×${cur.xp} · 掉寶 ×${cur.find}`,
-          `HP ×${cur.hp} · ATK ×${cur.atk} · XP ×${cur.xp} · Loot ×${cur.find}`,
-        )}
+        {c.difficulty === 'hell'
+          ? t(
+              `地獄 Lv.${dm.hellLevel}：怪物血量 ×${formatMultiplier(dm.hp)} · 攻擊 ×${formatMultiplier(dm.atk)} · 金幣 ×${formatMultiplier(dm.gold)} · 裝等 +${dm.ilvlBonus} · 經驗 ×${formatMultiplier(dm.xp)} · 掉寶 ×${formatMultiplier(dm.find)}`,
+              `Hell Lv.${dm.hellLevel}: HP ×${formatMultiplier(dm.hp)} · ATK ×${formatMultiplier(dm.atk)} · Gold ×${formatMultiplier(dm.gold)} · iLvl +${dm.ilvlBonus} · XP ×${formatMultiplier(dm.xp)} · Loot ×${formatMultiplier(dm.find)}`,
+            )
+          : t(
+              `怪物血量 ×${formatMultiplier(dm.hp)} · 攻擊 ×${formatMultiplier(dm.atk)} · 經驗 ×${formatMultiplier(dm.xp)} · 掉寶 ×${formatMultiplier(dm.find)}`,
+              `HP ×${formatMultiplier(dm.hp)} · ATK ×${formatMultiplier(dm.atk)} · XP ×${formatMultiplier(dm.xp)} · Loot ×${formatMultiplier(dm.find)}`,
+            )}
       </div>
     </div>
   );

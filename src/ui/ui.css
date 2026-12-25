@@ -255,12 +255,12 @@ body:not(.titled) #title { opacity: 0; pointer-events: none; }
 #stick { display: none; }
 body.touch { position: fixed; inset: 0; overscroll-behavior: none; touch-action: manipulation;
   -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
-body.touch #status, body.touch #target, body.touch #compass, body.touch #tracker, body.touch #log, body.touch #toast,
+body.touch #status, body.touch #target, body.touch #compass, body.touch #status-tray, body.touch #log, body.touch #toast,
 body.touch #hotbar, body.touch #guide, body.touch #menu, body.touch #prompt { position: absolute; }
 body.touch #status { left: 16px; top: 16px; width: 306px; }
 body.touch #target { left: 50%; top: 16px; transform: translateX(-50%); width: 280px; }
 body.touch #compass { right: 16px; top: 16px; width: 176px; }
-body.touch #tracker { right: 16px; top: 262px; width: 176px; }
+#compass #tracker { position: static; width: 100%; text-align: left; }
 body.touch #log { left: 16px; bottom: 16px; width: 330px; }
 body.touch #toast { left: 50%; top: 21%; transform: translateX(-50%); }
 body.touch #guide { left: 50%; bottom: 104px; transform: translateX(-50%); }
@@ -337,25 +337,29 @@ body.touch .btn.small { min-height: 36px; padding: 5px 10px 6px; }
   body.touch #status .meter b { font-size: 13px; min-width: 50px; }
   body.touch #status .bar { height: 10px; }
   body.touch #status .bar.xp { height: 6px; }
-  body.touch #status .status-pills { gap: 4px; margin-top: 3px; }
-  body.touch #status .status-pills .pill { font-size: 0.72em; padding: 1px 6px; }
   body.touch #pname { visibility: visible; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-  body.touch #compass { right: calc(8px + var(--sr)); top: calc(8px + var(--st)); width: 98px; gap: 4px; justify-items: center; }
+  body.touch #compass { right: calc(8px + var(--sr)); top: calc(8px + var(--st)); width: auto; max-width: min(176px, 47vw); gap: 4px; justify-items: end; }
   body.touch #map-ring { width: 96px; height: 96px; }
-  body.touch #place { position: static; padding: 2px 7px 3px; font-size: 13px; line-height: 1.15; max-width: 112px; gap: 3px; flex-wrap: wrap; justify-content: center; }
+  body.touch #place { position: static; padding: 2px 7px 3px; font-size: 13px; line-height: 1.15; max-width: 122px; gap: 3px; flex-wrap: wrap; justify-content: center; }
   body.touch #place .dim { font-size: 11.5px; }
+  body.touch #compass #tracker { width: auto; max-width: min(176px, 47vw); padding: 4px 8px 5px; font-size: 13px; line-height: 1.25; }
+  body.touch #compass #tracker .label { font-size: 12px; }
 
-  body.touch #target { left: 50%; top: calc(136px + var(--st)); transform: translateX(-50%); width: min(220px, 58vw); padding: 5px 12px 8px; gap: 4px; }
+  body.touch #target { left: 50%; top: calc(100px + var(--st)); transform: translateX(-50%); width: min(220px, 58vw); padding: 5px 12px 8px; gap: 4px; }
   body.touch #target .who { font-size: 16px; }
   body.touch #toast { top: calc(32% + var(--st)); transform: translate(-50%, -50%); padding: 7px 20px 9px; width: max-content; max-width: calc(100vw - 24px); }
   body.touch #toast strong { font-size: 24px; }
   body.touch #toast span { font-size: 16px; }
 
-  body.touch .hud-notes { position: absolute; left: 8px; right: 8px; top: calc(144px + var(--st)); bottom: calc(56 * var(--u) + var(--sb)); display: flex; flex-direction: column; gap: 5px; pointer-events: none; }
-  body.touch .hud-notes #tracker, body.touch .hud-notes #guide, body.touch .hud-notes #log, body.touch .hud-notes #prompt { position: relative; left: auto; right: auto; top: auto; bottom: auto; transform: none; flex: none; }
-  body.touch .hud-notes #tracker { align-self: flex-start; width: auto; max-width: 72%; padding: 3px 10px 4px; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 7px; align-items: baseline; font-size: 14px; }
-  body.touch .hud-notes #tracker .tracker-text { grid-column: 2; }
+  body.touch #status-tray { left: calc(8px + var(--sl)); right: calc(8px + var(--sr)); bottom: calc(55.5 * var(--u) + var(--sb)); align-items: flex-start; gap: 4px; }
+  body.touch #status-tray .status-pills { justify-content: flex-start; gap: 4px; }
+  body.touch #status-tray .status-pills .pill { font-size: 0.72em; padding: 1.5px 6px; }
+  body.touch #status-tray .buffs { justify-content: flex-start; gap: 4px; }
+  body.touch #status-tray .buffs li { font-size: 12px; padding: 1px 6px 2px; }
+
+  body.touch .hud-notes { position: absolute; left: calc(8px + var(--sl)); right: calc(8px + var(--sr)); top: calc(104px + var(--st)); bottom: calc(74 * var(--u) + var(--sb)); display: flex; flex-direction: column; gap: 5px; pointer-events: none; }
+  body.touch .hud-notes #guide, body.touch .hud-notes #log, body.touch .hud-notes #prompt { position: relative; left: auto; right: auto; top: auto; bottom: auto; transform: none; flex: none; }
   body.touch .hud-notes #guide { width: auto; max-width: none; padding: 6px 10px 8px 12px; }
   body.touch .hud-notes #guide p { font-size: 15px; }
   body.touch .hud-notes #log { flex: 1 1 auto; min-height: 0; width: auto; justify-content: flex-end; overflow: hidden; }
@@ -369,6 +373,14 @@ body.touch .btn.small { min-height: 36px; padding: 5px 10px 6px; }
 
   body.touch #stick { left: 0; bottom: var(--sb); width: 44vw; height: calc(42 * var(--u)); }
   body.touch #stick .base { left: calc(5.5 * var(--u)); bottom: calc(6.5 * var(--u)); top: auto; }
+
+  body.touch.onehand-right #status-tray { left: calc(14px + 10.5 * var(--u) + var(--sl)); right: calc(8px + var(--sr)); bottom: calc(58.5 * var(--u) + var(--sb)); align-items: flex-end; }
+  body.touch.onehand-right #status-tray .status-pills, body.touch.onehand-right #status-tray .buffs { justify-content: flex-end; }
+  body.touch.onehand-right .hud-notes { left: calc(14px + 10.5 * var(--u) + var(--sl)); bottom: calc(76 * var(--u) + var(--sb)); }
+
+  body.touch.onehand-left #status-tray { left: calc(8px + var(--sl)); right: calc(14px + 10.5 * var(--u) + var(--sr)); bottom: calc(58.5 * var(--u) + var(--sb)); align-items: flex-start; }
+  body.touch.onehand-left #status-tray .status-pills, body.touch.onehand-left #status-tray .buffs { justify-content: flex-start; }
+  body.touch.onehand-left .hud-notes { right: calc(14px + 10.5 * var(--u) + var(--sr)); bottom: calc(76 * var(--u) + var(--sb)); }
 }
 
 @media (orientation: landscape) {
@@ -380,16 +392,21 @@ body.touch .btn.small { min-height: 36px; padding: 5px 10px 6px; }
   body.touch .coin { font-size: 14px; }
   body.touch .meter b { font-size: 14px; min-width: 52px; }
   body.touch .bar.xp { height: 6px; }
-  body.touch #menu { left: calc(10px + var(--sl)); right: auto; top: 118px; bottom: auto; flex-direction: row; gap: 4px; }
+  body.touch #menu { left: calc(10px + var(--sl)); right: auto; top: 102px; bottom: auto; flex-direction: row; gap: 4px; }
   body.touch #menu button { width: 40px; height: 40px; }
-  body.touch #tracker { left: calc(10px + var(--sl)); right: auto; top: 166px; width: auto; max-width: 248px; padding: 3px 12px 5px; display: flex; gap: 8px; align-items: baseline; white-space: nowrap; }
   body.touch #target { top: 8px; width: 210px; padding: 5px 14px 9px; gap: 4px; }
-  body.touch #compass { right: calc(10px + var(--sr)); top: 8px; width: auto; gap: 5px; justify-items: end; }
+  body.touch #compass { right: calc(10px + var(--sr)); top: 8px; width: auto; max-width: 196px; gap: 5px; justify-items: end; }
   body.touch #map-ring { width: 108px; height: 108px; }
   body.touch #place { padding: 2px 10px 4px; font-size: 15px; gap: 7px; }
   body.touch #place .dim { font-size: 13px; }
+  body.touch #compass #tracker { width: auto; max-width: 196px; padding: 4px 10px 5px; font-size: 13px; line-height: 1.25; }
+  body.touch #compass #tracker .label { font-size: 12px; }
   body.touch #toast { top: 8px; padding: 6px 24px 8px; max-width: calc(100vw - 500px); }
   body.touch #toast strong { font-size: 25px; }
+  body.touch #status-tray { left: 50%; right: auto; transform: translateX(-50%); bottom: calc(40px + var(--sb)); max-width: calc(100vw - 104 * var(--u)); align-items: center; gap: 4px; }
+  body.touch #status-tray .status-pills, body.touch #status-tray .buffs { justify-content: center; gap: 4px; }
+  body.touch #status-tray .status-pills .pill { font-size: 0.72em; padding: 1.5px 6px; }
+  body.touch #status-tray .buffs li { font-size: 12px; padding: 1px 6px 2px; }
   body.touch #log { display: flex; left: 50%; right: auto; transform: translateX(-50%); bottom: calc(8px + var(--sb)); width: max-content; max-width: calc(100vw - 144 * var(--u)); align-items: center; }
   body.touch #log p { align-self: center; font-size: 15px; }
   body.touch #guide { top: 66px; bottom: auto; max-width: calc(100vw - 500px); padding: 6px 10px 8px 14px; gap: 10px; }
@@ -398,13 +415,19 @@ body.touch .btn.small { min-height: 36px; padding: 5px 10px 6px; }
   body.touch #stick .base { left: calc(var(--sl) + 9 * var(--u)); bottom: calc(var(--sb) + 7 * var(--u)); }
   body.touch .slot.d0 { right: calc(52 * var(--u)); bottom: calc(3.5 * var(--u)); }
   body.touch .slot.d1 { right: calc(39 * var(--u)); bottom: calc(3.5 * var(--u)); }
+
+  body.touch.onehand-right #status-tray { left: calc(14px + 10.5 * var(--u) + var(--sl)); right: calc(60 * var(--u) + var(--sr)); bottom: calc(10px + var(--sb)); transform: none; max-width: none; align-items: flex-start; }
+  body.touch.onehand-right #status-tray .status-pills, body.touch.onehand-right #status-tray .buffs { justify-content: flex-start; }
+  body.touch.onehand-left #status-tray { left: calc(60 * var(--u) + var(--sl)); right: calc(14px + 10.5 * var(--u) + var(--sr)); bottom: calc(10px + var(--sb)); transform: none; max-width: none; align-items: flex-end; }
+  body.touch.onehand-left #status-tray .status-pills, body.touch.onehand-left #status-tray .buffs { justify-content: flex-end; }
 }
 @media (orientation: landscape) and (max-width: 739px) {
   body.touch #target { width: 176px; }
   body.touch #toast { left: calc(264px + var(--sl)); right: calc(130px + var(--sr)); top: 8px; transform: none; max-width: none; }
   body.touch #guide { left: calc(264px + var(--sl)); right: calc(130px + var(--sr)); top: 8px; transform: none; width: auto; max-width: none; }
-  body.touch #log { left: calc(10px + var(--sl)); transform: none; bottom: auto; top: 204px; max-width: 44vw; max-height: 64px; overflow: hidden; align-items: flex-start; justify-content: flex-end; }
+  body.touch #log { left: calc(10px + var(--sl)); transform: none; bottom: auto; top: 148px; max-width: 44vw; max-height: 64px; overflow: hidden; align-items: flex-start; justify-content: flex-end; }
   body.touch #log p { align-self: flex-start; }
+  body.touch #status-tray { bottom: calc(8px + var(--sb)); max-width: calc(100vw - 92 * var(--u)); }
 }
 
 /* One-Handed Touch Mode — Right Hand */
@@ -452,8 +475,16 @@ body.touch.onehand-left #menu button { width: calc(9.5 * var(--u)); height: calc
 .attr-ctrl { display: flex; align-items: center; gap: 6px; }
 .attr-btn { min-width: 28px; height: 28px; padding: 0 6px; font-weight: 700; line-height: 1; }
 .attr-add { color: #3d7332; font-style: normal; font-size: 0.88em; margin-left: 3px; }
+#status-tray { display: flex; flex-direction: column; align-items: center; gap: 4px; max-width: min(760px, 100%); pointer-events: none !important; }
+#status-tray .status-pills { justify-content: center; margin-top: 0; }
+#status-tray .buffs { justify-content: center; margin-top: 0; }
+#status-tray .status-pills .pill, #status-tray .buffs li { pointer-events: auto; }
+body:not(.touch).onehand-right #status-tray { align-items: flex-end; }
+body:not(.touch).onehand-right #status-tray .status-pills, body:not(.touch).onehand-right #status-tray .buffs { justify-content: flex-end; }
+body:not(.touch).onehand-left #status-tray { align-items: flex-start; }
+body:not(.touch).onehand-left #status-tray .status-pills, body:not(.touch).onehand-left #status-tray .buffs { justify-content: flex-start; }
 .status-pills { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
-.status-pills .pill { font-size: 0.78em; font-weight: 700; padding: 2px 7px; border-radius: 10px; border: 2px solid var(--hud-pen); background: var(--hud-bg-strong); color: var(--ink); font-family: inherit; }
+.status-pills .pill { font-size: 0.78em; font-weight: 700; padding: 2px 7px; border-radius: 10px; border: 2px solid var(--hud-pen); background: var(--hud-bg-strong); color: var(--ink); font-family: inherit; backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); box-shadow: 1.5px 2px 0 rgba(52, 29, 12, 0.26); }
 .status-pills .auto-pill, .status-pills .hand-pill { cursor: pointer; transition: transform 0.1s ease, background 0.12s ease; }
 .status-pills .auto-pill:hover, .status-pills .hand-pill:hover { transform: translateY(-1px); }
 .status-pills .auto-pill.on { border-color: #9a4708; color: #522300; background: rgba(244, 190, 62, 0.85); box-shadow: 0 0 0 1px rgba(244, 190, 62, 0.65); }
@@ -487,8 +518,16 @@ html[lang="zh-Hant"] h1, html[lang="zh-Hant"] h2, html[lang="zh-Hant"] h3 { font
 .npc-switch-bar .btn { width: 100%; text-align: center; font-weight: 700; }
 .town-diff-box { display: grid; gap: 6px; padding: 8px 10px; border-radius: 7px; border: 1.5px solid rgba(154, 71, 8, 0.5); background: rgba(252, 244, 224, 0.72); }
 .town-diff-box.locked { border-color: rgba(98, 60, 30, 0.3); background: rgba(241, 235, 220, 0.55); }
+.town-diff-box.hell { border-color: rgba(168, 30, 18, 0.65); background: rgba(252, 234, 224, 0.8); }
+.hell-level-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 6px; border: 1.4px solid rgba(168, 30, 18, 0.45); background: rgba(255, 246, 238, 0.84); }
+.hell-level-label { font-weight: 700; color: #7a180c; white-space: nowrap; }
+.hell-level-controls { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.hell-level-input { width: 84px; padding: 4px 8px; border: 1.6px solid #8f2d1b; border-radius: 6px; background: #fffdf7; color: #4a1208; font: 700 16px/1.1 var(--hand); text-align: center; }
+.hell-level-input:disabled { opacity: 0.55; }
 .status-pills .diff-pill { cursor: pointer; border-color: #8f2d1b; color: #61190c; background: rgba(232, 124, 96, 0.32); }
 .status-pills .diff-pill:hover { transform: translateY(-1px); background: rgba(232, 124, 96, 0.46); }
+.status-pills .diff-pill.hell { border-color: #9e180c; color: #fff5e6; background: linear-gradient(135deg, rgba(186, 36, 20, 0.9), rgba(132, 18, 12, 0.92)); box-shadow: 0 0 0 1px rgba(255, 166, 94, 0.6), 1.5px 2px 0 rgba(52, 12, 8, 0.35); }
+.status-pills .diff-pill.hell:hover { background: linear-gradient(135deg, rgba(206, 44, 24, 0.95), rgba(152, 22, 14, 0.96)); }
 .forge-tabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 6px; }
 .forge-tabs .btn { width: 100%; text-align: center; font-weight: 700; }
 .forge-mat-bar { display: flex; flex-wrap: wrap; gap: 6px 10px; padding: 6px 9px; border-radius: 6px; border: 1.2px solid rgba(98, 60, 30, 0.35); background: rgba(255, 250, 238, 0.72); font-size: 0.85em; color: var(--dim); }

@@ -100,14 +100,61 @@ export const DIFFICULTY = {
   normal: { name: 'Normal', hp: 1, atk: 1, xp: 1, find: 1, telegraph: 1, desc: 'The road as it was meant to be walked.' },
   veteran: { name: 'Veteran', hp: 1.6, atk: 1.45, xp: 1.3, find: 1.3, telegraph: 1, desc: 'Tougher creatures, more experience and finer finds.' },
   nightmare: { name: 'Nightmare', hp: 2.8, atk: 2.1, xp: 1.7, find: 1.8, telegraph: 0.9, desc: 'The ink runs deep. Much more of everything, and less warning.' },
+  hell: { name: 'Hell', hp: 4.5, atk: 3.0, xp: 2.2, find: 2.2, telegraph: 0.85, desc: 'Uncapped torment from Lv.1. Gold, gear level and XP rise linearly; monster HP and ATK double every 3 levels.' },
 } as const;
 
-export function scaleMonster(def: MonsterDef, level: number, rank: keyof typeof RANK_SCALE, diff: keyof typeof DIFFICULTY) {
-  const k = level - 1, r = RANK_SCALE[rank], d = DIFFICULTY[diff];
+export function sanitizeHellLevel(level?: number | null): number {
+  if (typeof level !== 'number' || !Number.isFinite(level) || level < 1) return 1;
+  return Math.max(1, Math.floor(level));
+}
+
+export interface DifficultyMultipliers {
+  hp: number;
+  atk: number;
+  xp: number;
+  gold: number;
+  find: number;
+  ilvlBonus: number;
+  telegraph: number;
+  hellLevel: number;
+}
+
+export function difficultyMultipliers(diff: keyof typeof DIFFICULTY, hellLevel = 1): DifficultyMultipliers {
+  const d = DIFFICULTY[diff] ?? DIFFICULTY.normal;
+  if (diff !== 'hell') {
+    return { hp: d.hp, atk: d.atk, xp: d.xp, gold: 1, find: d.find, ilvlBonus: 0, telegraph: d.telegraph, hellLevel: 1 };
+  }
+  const lvl = sanitizeHellLevel(hellLevel);
+  const step = lvl - 1;
+  // Every +3 Hell levels doubles monster HP & ATK (exact 2x every 3 levels, smooth in between).
+  const monsterPow = Math.min(1e295, Math.pow(2, step / 3));
   return {
-    maxHp: Math.round(def.hp * (1 + 0.32 * k) * r.hp * d.hp),
-    atk: def.atk * (1 + 0.21 * k) * r.atk * d.atk,
-    xp: Math.round(def.xp * (1 + 0.38 * k) * r.xp * d.xp),
+    hp: Math.min(1e300, d.hp * monsterPow),
+    atk: Math.min(1e300, d.atk * monsterPow),
+    xp: d.xp + step * 0.4,
+    gold: 1.5 + step * 0.5,
+    find: d.find + step * 0.25,
+    ilvlBonus: lvl * 2,
+    telegraph: d.telegraph,
+    hellLevel: lvl,
+  };
+}
+
+export function formatMultiplier(v: number): string {
+  if (!Number.isFinite(v)) return '∞';
+  if (v >= 1e9) return v.toExponential(2);
+  if (v >= 1e6) return `${(v / 1e6).toFixed(2)}M`;
+  if (v >= 1e4) return `${(v / 1e3).toFixed(1)}K`;
+  if (v >= 100) return String(Math.round(v));
+  return String(+v.toFixed(2));
+}
+
+export function scaleMonster(def: MonsterDef, level: number, rank: keyof typeof RANK_SCALE, diff: keyof typeof DIFFICULTY, hellLevel = 1) {
+  const k = level - 1, r = RANK_SCALE[rank], dm = difficultyMultipliers(diff, hellLevel);
+  return {
+    maxHp: Math.min(1e300, Math.round(def.hp * (1 + 0.32 * k) * r.hp * dm.hp)),
+    atk: Math.min(1e300, def.atk * (1 + 0.21 * k) * r.atk * dm.atk),
+    xp: Math.min(1e300, Math.round(def.xp * (1 + 0.38 * k) * r.xp * dm.xp)),
     armor: level * 1.5,
   };
 }

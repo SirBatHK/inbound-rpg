@@ -120,7 +120,7 @@ export function ItemTooltip({ item, compare = true, worn = false }: { item: Item
         <div>
           <div class="itip-name">{displayName(item)}</div>
           <div class="itip-type">{trRarity(item.rarity)} {typeLine(item)}{base?.hands === 2 ? t(' · 雙手武器', ' · two-handed') : ''}</div>
-          <div class="itip-power">{t(`物品強度 ${itemPower(item)}`, `Item power ${itemPower(item)}`)}</div>
+          <div class="itip-power">{t(`裝等 ${item.ilvl} · 物品強度 ${itemPower(item)}`, `iLvl ${item.ilvl} · Item power ${itemPower(item)}`)}</div>
         </div>
       </div>
       {w && <div class="itip-main"><b>{w.min}–{w.max}</b> {t(`每次傷害 · 每秒 ${w.speed.toFixed(2)} 次攻擊`, `damage per hit · ${w.speed.toFixed(2)} attacks a second`)}</div>}

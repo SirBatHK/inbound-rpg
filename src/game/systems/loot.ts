@@ -33,7 +33,7 @@ export class Loot {
     const g = this.game, p = g.player;
     const ctx: DropContext = {
       rank: m.rank, level: m.level, classId: p.char.classId, magicFind: p.build.derived.magicFind,
-      goldFind: p.build.derived.goldFind, difficulty: p.char.difficulty, night: g.stakes.night(), def: m.def,
+      goldFind: p.build.derived.goldFind, difficulty: p.char.difficulty, hellLevel: p.char.hellLevel, night: g.stakes.night(), def: m.def,
     };
     this.scatter(rollDrops(g.rng, ctx), m.x, m.z);
   }
@@ -42,7 +42,7 @@ export class Loot {
     const g = this.game, p = g.player;
     const ctx: DropContext = {
       rank, level, classId: p.char.classId, magicFind: p.build.derived.magicFind,
-      goldFind: p.build.derived.goldFind, difficulty: p.char.difficulty, night: g.stakes.night(), def,
+      goldFind: p.build.derived.goldFind, difficulty: p.char.difficulty, hellLevel: p.char.hellLevel, night: g.stakes.night(), def,
     };
     this.scatter(rollDrops(g.rng, ctx), x, z);
   }
@@ -51,7 +51,7 @@ export class Loot {
     const g = this.game, p = g.player;
     this.scatter(rollDrops(g.rng, {
       rank, level, classId: p.char.classId, magicFind: p.build.derived.magicFind, goldFind: p.build.derived.goldFind,
-      difficulty: p.char.difficulty, night: 0,
+      difficulty: p.char.difficulty, hellLevel: p.char.hellLevel, night: 0,
     }), x, z);
   }
 
