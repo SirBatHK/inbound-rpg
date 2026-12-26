@@ -125,7 +125,7 @@ export const NPC_ROLE_NAME: Record<string, [string, string]> = {
   alchemist: ['煉金師', 'Alchemist'],
   warden: ['賞金官', 'Warden'],
   stash: ['倉庫管理員', 'Stash'],
-  tinker: ['行商', 'Tinker'],
+  tinker: ['商人', 'Merchant'],
   sage: ['賢者', 'Sage'],
 };
 

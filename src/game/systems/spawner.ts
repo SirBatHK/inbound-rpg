@@ -17,7 +17,7 @@ const NPC_LOOKS: Record<NpcRole, { extra: number; colors: [number, number, numbe
   warden: { extra: 2, colors: [[84, 108, 156], [116, 156, 138], [150, 142, 132]], title: 'Warden' },
   smith: { extra: 1, colors: [[74, 77, 94], [176, 128, 84], [226, 188, 130]], title: 'Smith' },
   stash: { extra: 1, colors: [[176, 128, 84], [226, 188, 130], [74, 77, 94]], title: 'Stash-keeper' },
-  tinker: { extra: 1, colors: [[176, 128, 84], [116, 156, 138], [150, 142, 132]], title: 'Tinker' },
+  tinker: { extra: 1, colors: [[176, 128, 84], [116, 156, 138], [150, 142, 132]], title: 'Merchant' },
   sage: { extra: 2, colors: [[136, 90, 120], [226, 176, 52], [232, 226, 212]], title: 'Sage' },
 };
 

@@ -20,11 +20,52 @@ export function createSites(seed, naturalHeight, biomeIdAt) {
   const cache = new Map();
 
   const MARKET = 5;
+  const marketCache = new Map();
+  function marketCellOf(I, J) {
+    if (I === 0 && J === 0) return null;
+    const key = I + ',' + J;
+    if (marketCache.has(key)) return marketCache.get(key);
+    const oi = Math.floor(hash01(I, J, seed + 551) * 3) - 1;
+    const oj = Math.floor(hash01(I, J, seed + 552) * 3) - 1;
+    const prefI = I * MARKET + oi;
+    const prefJ = J * MARKET + oj;
+    const candidates = [];
+    for (let di = -2; di <= 2; di++) {
+      for (let dj = -2; dj <= 2; dj++) {
+        const ci = I * MARKET + di;
+        const cj = J * MARKET + dj;
+        const distSq = (ci - prefI) * (ci - prefI) + (cj - prefJ) * (cj - prefJ);
+        const outer = Math.abs(di) === 2 || Math.abs(dj) === 2 ? 1 : 0;
+        candidates.push({ ci, cj, outer, distSq });
+      }
+    }
+    candidates.sort((a, b) => a.outer - b.outer || a.distSq - b.distSq);
+    let chosen = null;
+    let fallback = null;
+    let fallbackPenalty = Infinity;
+    for (const c of candidates) {
+      const h = naturalHeight(c.ci * L, c.cj * L);
+      if (h > 0.9 && h < 17) {
+        chosen = [c.ci, c.cj];
+        break;
+      }
+      if (h > -0.35 && h < 20) {
+        const penalty = (h <= 0.9 ? (0.9 - h) * 4 : (h - 17) * 2) + c.outer * 2 + c.distSq * 0.25;
+        if (penalty < fallbackPenalty) {
+          fallbackPenalty = penalty;
+          fallback = [c.ci, c.cj];
+        }
+      }
+    }
+    const res = chosen || fallback;
+    marketCache.set(key, res);
+    return res;
+  }
   function marketAt(i, j) {
     const I = Math.floor((i + 2) / MARKET), J = Math.floor((j + 2) / MARKET);
     if (I === 0 && J === 0) return false;
-    return i === I * MARKET - 2 + Math.floor(hash01(I, J, seed + 551) * MARKET)
-        && j === J * MARKET - 2 + Math.floor(hash01(I, J, seed + 552) * MARKET);
+    const cell = marketCellOf(I, J);
+    return !!cell && cell[0] === i && cell[1] === j;
   }
 
   function siteAt(i, j) {
@@ -94,6 +135,7 @@ const townsfolk = (x, z, names) => [
   { id: 'warden', name: names[1], role: 'warden', x: x - 10.36, z: z - 4.91 },
   { id: 'smith', name: names[2], role: 'smith', x: x + 5.5, z: z + 9.5 },
   { id: 'stash', name: names[3], role: 'stash', x: x + 1.6, z: z - 10.6 },
+  { id: 'tinker', name: names[4], role: 'tinker', x: x - 3.5, z: z + 9.6 },
 ];
 
 registerSiteKind('town', ({ x, z }) => ({
@@ -101,20 +143,21 @@ registerSiteKind('town', ({ x, z }) => ({
   spire: { x, z },
   waystonePos: { x: x + 6.0, z: z + 2.0 },
   structures: townLayout(x, z, 0),
-  npcs: townsfolk(x, z, ['Odette', 'Bram', 'Tamsin', 'Pell']),
+  npcs: townsfolk(x, z, ['Odette', 'Bram', 'Tamsin', 'Pell', 'Milo']),
 }));
 
 const FIRST = ['Agnes', 'Wat', 'Hild', 'Osric', 'Maud', 'Edda', 'Rolf', 'Ysolde', 'Gil', 'Bertha', 'Cuthbert', 'Lise', 'Aldo', 'Nell', 'Piers', 'Ines'];
 registerSiteKind('market', (c) => {
-  if (!(c.natural > 0.9 && c.natural < 17)) return null;
   const { x, z } = c;
-  const pick = (k) => FIRST[Math.floor(c.rand(40 + k) * FIRST.length)];
+  const start = Math.floor(c.rand(41) * FIRST.length);
+  const step = 1 + Math.floor(c.rand(42) * 5);
+  const names = Array.from({ length: 5 }, (_, k) => FIRST[(start + k * step) % FIRST.length]);
   return {
-    name: c.name, r: 26, fade: 22, h: Math.max(1.6, c.natural), plaza: 13.5, clear: 27, safe: 30, waystone: true, town: true,
+    name: c.name, r: 26, fade: 22, h: Math.max(1.8, Math.min(14.5, c.natural)), plaza: 13.5, clear: 27, safe: 30, waystone: true, town: true,
     spire: { x, z },
     waystonePos: { x: x + 6.0, z: z + 2.0 },
     structures: townLayout(x, z, c.rand(1)),
-    npcs: townsfolk(x, z, [pick(1), pick(2), pick(3), pick(4)]),
+    npcs: townsfolk(x, z, names),
   };
 }, 0);
 

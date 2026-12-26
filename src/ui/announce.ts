@@ -6,10 +6,10 @@ import { t } from '../i18n';
 import { trBoonDesc, trBoonName, trGlint, trSiteName } from '../i18n/content';
 
 const SITE_WORDS: Record<string, [string, string]> = {
-  town: ['安全的城鎮與避風港', 'A safe hearth'],
-  market: ['安全城鎮，內有鐵匠、煉金師與共享倉庫', 'A safe hearth, with a smith, an alchemist and your stash'],
+  town: ['安全的城鎮與避風港（商人、煉金師、鐵匠、賞金官、倉庫管理員）', 'A safe hearth with merchant, alchemist, smith, warden and stash'],
+  market: ['安全城鎮（商人、煉金師、鐵匠、賞金官、倉庫管理員）', 'A safe town with merchant, alchemist, smith, warden and stash'],
   shrine: ['此處矗立著一座傳送石', 'A waystone rests here'],
-  camp: ['營火旁有行商正在交易', 'A tinker trades by the fire'],
+  camp: ['營火旁有商人正在交易', 'A merchant trades by the fire'],
   ruin: ['古老而危險的存在盤踞於此', 'Something old lives here'],
   farm: ['寧靜的田野與農舍', 'Fields and quiet'],
   dungeon: ['通往幽暗地底的入口', 'A way down into the dark'],

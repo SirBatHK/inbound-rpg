@@ -1213,5 +1213,66 @@ describe('Full-Auto Quest (全自動任務)', () => {
   });
 });
 
+describe('Compact numbers, waystone directions, and town density', () => {
+  it('formats combat numbers to at most 4 digits using k, M, B, T, P, E suffixes', async () => {
+    const { formatCompactNumber } = await import('./format');
+
+    expect(formatCompactNumber(0)).toBe('0');
+    expect(formatCompactNumber(9999)).toBe('9999');
+    expect(formatCompactNumber(10_000)).toBe('10k');
+    expect(formatCompactNumber(1_000_000)).toBe('1000k');
+    expect(formatCompactNumber(9_999_499)).toBe('9999k');
+    expect(formatCompactNumber(10_000_000)).toBe('10M');
+    expect(formatCompactNumber(1_000_000_000)).toBe('1000M');
+    expect(formatCompactNumber(10_000_000_000)).toBe('10B');
+    expect(formatCompactNumber(10_000_000_000_000)).toBe('10T');
+    expect(formatCompactNumber(10_000_000_000_000_000)).toBe('10P');
+    expect(formatCompactNumber(10_000_000_000_000_000_000)).toBe('10E');
+    expect(formatCompactNumber(-25_000)).toBe('-25k');
+
+    // Never more than 4 digits before suffix across orders of magnitude up to 10^19
+    for (let exp = 0; exp <= 19; exp++) {
+      const formatted = formatCompactNumber(Math.pow(10, exp));
+      const digits = formatted.replace(/[^0-9]/g, '');
+      expect(digits.length).toBeLessThanOrEqual(4);
+    }
+  });
+
+  it('computes 8-way relative compass directions matching minimap North = -Z, East = +X', async () => {
+    const { relativeCompassDir } = await import('./format');
+
+    expect(relativeCompassDir(0, -100)).toEqual({ key: 'N', zh: '北', en: 'N' });
+    expect(relativeCompassDir(100, -100)).toEqual({ key: 'NE', zh: '東北', en: 'NE' });
+    expect(relativeCompassDir(100, 0)).toEqual({ key: 'E', zh: '東', en: 'E' });
+    expect(relativeCompassDir(100, 100)).toEqual({ key: 'SE', zh: '東南', en: 'SE' });
+    expect(relativeCompassDir(0, 100)).toEqual({ key: 'S', zh: '南', en: 'S' });
+    expect(relativeCompassDir(-100, 100)).toEqual({ key: 'SW', zh: '西南', en: 'SW' });
+    expect(relativeCompassDir(-100, 0)).toEqual({ key: 'W', zh: '西', en: 'W' });
+    expect(relativeCompassDir(-100, -100)).toEqual({ key: 'NW', zh: '西北', en: 'NW' });
+  });
+
+  it('generates towns roughly every 1000-1500m with Merchant, Alchemist, Smith, Warden, and Stash NPCs', async () => {
+    const { GAME } = await import('../../config.js');
+    const { createWorldGen } = await import('../../world/worldgen.js');
+
+    const gen = createWorldGen(GAME.SEED);
+    const towns = gen.sites.inRange(0, 0, 3200).filter((s: { town?: boolean }) => s.town);
+    expect(towns.length).toBeGreaterThanOrEqual(16);
+
+    const requiredRoles = ['tinker', 'alchemist', 'smith', 'warden', 'stash'];
+    for (const town of towns as { npcs: { role: string }[]; x: number; z: number }[]) {
+      const roles = new Set(town.npcs.map((n) => n.role));
+      for (const r of requiredRoles) expect(roles.has(r)).toBe(true);
+    }
+
+    const nearestDists = towns.map((a: { x: number; z: number }) =>
+      Math.min(...towns.filter((b: unknown) => b !== a).map((b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z))),
+    );
+    const avgNearest = nearestDists.reduce((s: number, v: number) => s + v, 0) / nearestDists.length;
+    expect(avgNearest).toBeGreaterThanOrEqual(900);
+    expect(avgNearest).toBeLessThanOrEqual(1550);
+  });
+});
+
 
 

@@ -23,6 +23,7 @@ import { resolveQuestCompass } from '../game/rules/questCompass';
 import { formatClearTime } from '../game/rules/tower';
 import { DISH, DISHES, formatDishDuration } from '../game/content/cooking';
 import { canCookDish } from '../game/rules/cooking';
+import { formatCompactNumber } from '../game/rules/format';
 
 const HOURS: [number, string, string][] = [[5, '黎明', 'Dawn'], [8, '清晨', 'Morning'], [12, '正午', 'Midday'], [17, '午後', 'Afternoon'], [20, '黃昏', 'Dusk'], [24, '深夜', 'Night']];
 const SLOTS: ActionId[] = ['slot1', 'slot2', 'slot3', 'slot4', 'slot5', 'slot6'];
@@ -63,7 +64,7 @@ function Status() {
             <i style={{ transform: pct(p.hp / p.maxHp) }} />
             {p.barrier > 0 && <i class="ward" style={{ transform: pct(p.barrier / p.maxHp) }} />}
           </div>
-          <b>{Math.ceil(p.hp)} / {p.maxHp}</b>
+          <b>{formatCompactNumber(Math.ceil(p.hp))} / {formatCompactNumber(p.maxHp)}</b>
         </div>
         <div class="meter">
           <Icon svg={glyph('orb', res.color)} />

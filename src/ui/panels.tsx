@@ -21,6 +21,7 @@ import { ATTR_NAME, DIFFICULTY_NAME, LABELS, lang, t, trNpcRole, trRarity, trSlo
 import { trBoonDesc, trBoonName, trGambleKind, trGlint, trMaterialDesc, trMaterialName, trSiteName, trTonicName } from '../i18n/content';
 import type { CameraAngle, CameraDistance } from '../settings/settings';
 import { updateSettings } from '../settings/apply';
+import { formatCompactNumber, relativeCompassDir } from '../game/rules/format';
 
 const pct = (v: number, d = 0) => `${(v * 100).toFixed(d)}%`;
 
@@ -57,7 +58,7 @@ function NpcSwitchBar({ active }: { active: 'vendor' | 'stash' | 'inventory' }) 
     : npc.role === 'alchemist'
       ? t('🧪 煉金師', '🧪 Alchemist')
       : npc.role === 'tinker'
-        ? t('🏕 行商', '🏕 Tinker')
+        ? t('🛒 商人', '🛒 Merchant')
         : t('📦 共享倉庫', '📦 Stash');
   const bagLabel = isStash
     ? t('🎒 背包（存入）', '🎒 Bag (Deposit)')
@@ -202,10 +203,10 @@ export function InventoryPanel() {
         </div>
         <div class="doll-side">
           <div class="sheet small">
-            <div><span>{t('傷害', 'Damage')}</span>{Math.round(damageScore(g.player.build))}</div>
-            <div><span>{t('堅韌', 'Toughness')}</span>{Math.round(toughScore(g.player.build))}</div>
-            <div><span>{t('生命', 'Health')}</span>{g.player.maxHp}</div>
-            <div><span>{t('護甲', 'Armor')}</span>{Math.round(g.player.build.derived.armor)}</div>
+            <div><span>{t('傷害', 'Damage')}</span>{formatCompactNumber(damageScore(g.player.build))}</div>
+            <div><span>{t('堅韌', 'Toughness')}</span>{formatCompactNumber(toughScore(g.player.build))}</div>
+            <div><span>{t('生命', 'Health')}</span>{formatCompactNumber(g.player.maxHp)}</div>
+            <div><span>{t('護甲', 'Armor')}</span>{formatCompactNumber(g.player.build.derived.armor)}</div>
           </div>
           <div class="row compact-row"><span class="coin">{trGlint(c.gold)}</span><span class="small">{t(`${tonicLabel} ×${c.potions}`, `${c.potions} ${tonicLabel}${c.potions === 1 ? '' : 's'}`)}</span></div>
         </div>
@@ -462,7 +463,7 @@ export function CharacterPanel() {
       </div>
       <div class="label">{t('攻擊與召喚', 'Offence & Summons')}</div>
       <div class="sheet">
-        <div><span>{t('武器傷害', 'Weapon')}</span>{d.weapon.min}–{d.weapon.max}</div>
+        <div><span>{t('武器傷害', 'Weapon')}</span>{formatCompactNumber(d.weapon.min)}–{formatCompactNumber(d.weapon.max)}</div>
         <div><span>{priPair ? t(priPair[0], priPair[1]) : ATTRIBUTE_INFO[cls.primary].name} {t('倍率', 'bonus')}</span>×{d.mainMult.toFixed(2)}</div>
         <div><span>{t('暴擊率', 'Crit chance')}</span>{pct(d.critChance, 1)}</div>
         <div><span>{t('暴擊傷害', 'Crit damage')}</span>+{pct(d.critMult - 1)}</div>
@@ -475,9 +476,9 @@ export function CharacterPanel() {
       </div>
       <div class="label">{t('防禦與回復', 'Defence')}</div>
       <div class="sheet">
-        <div><span>{t('最大生命', 'Health')}</span>{p.maxHp}</div>
+        <div><span>{t('最大生命', 'Health')}</span>{formatCompactNumber(p.maxHp)}</div>
         <div><span>{t('每秒回血', 'HP / sec')}</span>{d.lifeRegen.toFixed(1)}</div>
-        <div><span>{t('護甲', 'Armor')}</span>{Math.round(d.armor)}</div>
+        <div><span>{t('護甲', 'Armor')}</span>{formatCompactNumber(d.armor)}</div>
         <div><span>{t('閃避', 'Dodge')}</span>{pct(d.dodge, 1)}</div>
         <div><span>{t('格擋', 'Block')}</span>{pct(d.block)}</div>
         <div><span>{t('承受傷害', 'Damage taken')}</span>{pct(d.taken)}</div>
@@ -925,25 +926,32 @@ export function MapPanel() {
         </>
       )}
       <div class="label">{t('已共鳴的傳送石', 'Waystones you are attuned to')}</div>
-      {ways.map(({ w, i, d }) => (
-        <div class="way">
-          <strong>{trSiteName(w.name)}</strong>
-          <small>{d < 12 ? t('你就在這裡', 'You are here') : t(`距離約 ${Math.round(d)} 步`, `${Math.round(d)} paces away`)}</small>
-          <button type="button" class="btn" disabled={d < 12} onClick={() => { if (g.discover.travel(i)) closePanel('map'); }}>{t('傳送', 'Go')}</button>
-        </div>
-      ))}
+      {ways.map(({ w, i, d }) => {
+        const dir = relativeCompassDir(w.x - p.x, w.z - p.z);
+        return (
+          <div class="way">
+            <strong>{trSiteName(w.name)}</strong>
+            <small>{d < 12 ? t('你就在這裡', 'You are here') : t(`${dir.zh} · 距離約 ${Math.round(d)} 步`, `${dir.en} · ${Math.round(d)} paces away`)}</small>
+            <button type="button" class="btn" disabled={d < 12} onClick={() => { if (g.discover.travel(i)) closePanel('map'); }}>{t('傳送', 'Go')}</button>
+          </div>
+        );
+      })}
       <p class="dim">{ways.length < 2 ? t('靠近各地城鎮與神殿的傳送石即可共鳴解鎖快速傳送。', 'Walk up to a waystone to attune to it. Every town and shrine has one.') : t('傳送回城後，城鎮內會開啟對應傳送門讓你返回剛離開的位置。', 'Portaling to town opens a return portal in town back to where you left.')}</p>
       {holes.length > 0 && <>
         <div class="label">{t('已發現的地城', 'Dungeons found')}</div>
-        {holes.map((h: { key: string; name: string; x: number; z: number }) => (
-          <div class="way">
-            <strong>{trSiteName(h.name)}</strong>
-            <small>{t(
-              `${j.dungeons[h.key] ? `已通關 ${j.dungeons[h.key].cleared} 次` : '尚未通關'} · 距離 ${Math.round(Math.hypot(h.x - p.x, h.z - p.z))} 步`,
-              `${j.dungeons[h.key] ? `Cleared ${j.dungeons[h.key].cleared} time${j.dungeons[h.key].cleared === 1 ? '' : 's'}` : 'Not yet cleared'} · ${Math.round(Math.hypot(h.x - p.x, h.z - p.z))} paces`,
-            )}</small>
-          </div>
-        ))}
+        {holes.map((h: { key: string; name: string; x: number; z: number }) => {
+          const hd = Math.hypot(h.x - p.x, h.z - p.z);
+          const hdir = relativeCompassDir(h.x - p.x, h.z - p.z);
+          return (
+            <div class="way">
+              <strong>{trSiteName(h.name)}</strong>
+              <small>{t(
+                `${j.dungeons[h.key] ? `已通關 ${j.dungeons[h.key].cleared} 次` : '尚未通關'} · ${hdir.zh} ${Math.round(hd)} 步`,
+                `${j.dungeons[h.key] ? `Cleared ${j.dungeons[h.key].cleared} time${j.dungeons[h.key].cleared === 1 ? '' : 's'}` : 'Not yet cleared'} · ${hdir.en} ${Math.round(hd)} paces`,
+              )}</small>
+            </div>
+          );
+        })}
       </>}
     </Panel>
   );
@@ -963,7 +971,7 @@ export function JournalPanel() {
           ? <>強化角色：在<button type="button" class="link" onClick={() => openPanel('skills')}>技能與副職樹</button>學習與跨修技能，並在<button type="button" class="link" onClick={() => openPanel('character')}>角色面板</button>自由分配屬性點。</>
           : <>Grow stronger: spend skill points in the <button type="button" class="link" onClick={() => openPanel('skills')}>skill tree</button> and wear what you find.</>}
         </li>
-        <li>{t('探索其他城鎮：每座城鎮皆有傳送石、鐵匠、煉金師、賞金官與共享倉庫。', 'Find the other towns: each has a waystone, a smith, an alchemist, a warden and your stash.')}</li>
+        <li>{t('探索其他城鎮：每座城鎮皆有傳送石、商人、煉金師、鐵匠、賞金官與共享倉庫。', 'Find the other towns: each has a waystone, a merchant, an alchemist, a smith, a warden and your stash.')}</li>
         <li>{t('深入地下墓穴與洞窟：最深處潛伏著墨境頭目與豐厚寶藏箱。', 'Go down into the crypts and hollows. An Inkbound waits at the bottom of each, and a hoard.')}</li>
         <li>{t(`踏遍世界各處地區完成長途跋涉（目前 ${Object.keys(j.lands).length} / ${g.discover.totalCountries}）。`, `Walk every country for the Long Walk (${Object.keys(j.lands).length} of ${g.discover.totalCountries}).`)}</li>
         <li>{t('在角色面板調高難度，可獲得更多經驗值與更高品質的傳說裝備。', 'Raise the difficulty in the character sheet for more experience and finer finds.')}</li>
