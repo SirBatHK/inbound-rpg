@@ -6,8 +6,8 @@ import { Camera } from '../gfx/camera.js';
 import { EventBus } from '../engine/events';
 import { Input } from '../engine/input';
 import { Rng } from '../engine/rng';
-import type { Settings } from '../settings/settings';
-import { wantsLessMotion } from '../settings/settings';
+import type { CameraAngle, CameraDistance, Settings } from '../settings/settings';
+import { CAMERA_ANGLE_PITCH, CAMERA_DISTANCE_VALUE, wantsLessMotion } from '../settings/settings';
 import type { GameEvents } from './events';
 import type { Monster, Player } from './types';
 import type { Character } from './state/character';
@@ -82,6 +82,7 @@ export class Game {
   paused = true;
   started = false;
   menuPause = false;
+  cameraPresetTouched = false;
   time = 0;
   private saveTimer = 8;
   private warmed = false;
@@ -201,8 +202,17 @@ export class Game {
     while (this.renderer.worldTex.update(p.x, p.z, 16) > 0) {}
   }
 
+  applyCameraPreset(opts: { angle?: CameraAngle; distance?: CameraDistance }): void {
+    if (this.camera.portrait) return;
+    if (opts.angle) this.camera.goal.pitch = CAMERA_ANGLE_PITCH[opts.angle];
+    if (opts.distance) this.camera.goal.distance = CAMERA_DISTANCE_VALUE[opts.distance];
+  }
+
   applySettings(s: Settings): void {
-    const wasAutoSort = this.settings?.autoSortBag;
+    const prev = this.settings;
+    const wasAutoSort = prev?.autoSortBag;
+    const angleChanged = !!prev && prev.cameraAngle !== s.cameraAngle;
+    const distChanged = !!prev && prev.cameraDistance !== s.cameraDistance;
     this.settings = s;
     this.input.keyBindings = s.keys;
     this.input.padBindings = s.pad;
@@ -210,6 +220,16 @@ export class Game {
     if (s.quality !== 'auto') this.renderer.quality = s.quality;
     this.renderer.steady = s.steadyLines;
     this.view.smooth = s.smoothFigures;
+    if (angleChanged || distChanged) {
+      if (this.started && !this.camera.portrait) {
+        this.applyCameraPreset({
+          angle: angleChanged ? s.cameraAngle : undefined,
+          distance: distChanged ? s.cameraDistance : undefined,
+        });
+      } else {
+        this.cameraPresetTouched = true;
+      }
+    }
     if (s.autoSortBag && !wasAutoSort && this.player && !this.coop.inTrade) {
       sortBag(this.player.char);
       this.bus.emit('inventory:changed');

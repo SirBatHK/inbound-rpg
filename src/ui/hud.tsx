@@ -210,6 +210,9 @@ function StatusTray() {
         <button type="button" class={`pill hand-pill ${oneHand !== 'off' ? 'on' : ''}`} aria-pressed={oneHand !== 'off'} title={t('切換單手操作模式（關閉／右手／左手）', 'Cycle One-Handed mode (Off / Right / Left)')} onClick={cycleOneHand}>
           {oneHandLabel}
         </button>
+        <button type="button" class="pill view-pill" title={t('調整視角角度（高中低）與視距（遠中近） (V)', 'Camera angle & distance settings (V)')} onClick={() => togglePanel('view')}>
+          {t('🎥 視角', '🎥 View')}
+        </button>
         <button type="button" class={`pill pet-pill ${petCfg?.enabled ? 'on' : ''}`} title={t('開啟寵物與自動分解設定 (P)', 'Pet & auto-salvage settings (P)')} onClick={() => togglePanel('pet')}>{petLabel}</button>
         {showSummons && <span class="pill summon-pill">{LABELS.summonsActive(activeSummons, p.build.derived.summonCap)}</span>}
         {showOrbs && <span class="pill holy-pill">{LABELS.passiveActive()}</span>}

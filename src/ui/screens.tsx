@@ -235,6 +235,7 @@ export function PauseMenu({ session }: { session: Session }) {
       <button type="button" class="btn" onClick={() => openPanel('skills')}>{LABELS.skillTree()}</button>
       <button type="button" class="btn" onClick={() => openPanel('character')}>{LABELS.character()}</button>
       <button type="button" class="btn" onClick={() => openPanel('pet')}>{LABELS.pet()}</button>
+      <button type="button" class="btn" onClick={() => openPanel('view')}>{t('🎥 視角設定', '🎥 View Settings')}</button>
       <button type="button" class="btn" onClick={() => openPanel('settings')}>{LABELS.settings()}</button>
       <button type="button" class="btn" onClick={() => openPanel('help')}>{LABELS.howToPlay()}</button>
       <button type="button" class="btn" onClick={() => { closeAll(); getGame().bus.emit('guide:restart'); }}>{LABELS.guideRestart()}</button>

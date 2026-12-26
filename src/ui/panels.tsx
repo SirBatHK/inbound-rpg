@@ -17,9 +17,9 @@ import { TONIC_TIERS, GAMBLE_KINDS } from '../game/systems/vendors';
 import { damageScore, toughScore } from './compare';
 import { BAG_SIZE } from '../game/state/character';
 import { STASH_TABS } from '../game/save/store';
-import { VIEWS } from '../config.js';
 import { ATTR_NAME, DIFFICULTY_NAME, LABELS, lang, t, trNpcRole, trRarity, trSlot } from '../i18n';
 import { trBoonDesc, trBoonName, trGambleKind, trGlint, trMaterialDesc, trMaterialName, trSiteName, trTonicName } from '../i18n/content';
+import type { CameraAngle, CameraDistance } from '../settings/settings';
 import { updateSettings } from '../settings/apply';
 
 const pct = (v: number, d = 0) => `${(v * 100).toFixed(d)}%`;
@@ -956,13 +956,40 @@ export function JournalPanel() {
 }
 
 export function ViewPanel() {
+  ui.rev.value;
   lang.value;
   const g = getGame(), cam = g.camera;
-  const b = (text: string, fn: () => void) => <button type="button" class="btn" onClick={() => { fn(); g.bus.emit('ui:click'); }}>{text}</button>;
+  const curAngle = g.settings.cameraAngle;
+  const curDist = g.settings.cameraDistance;
+  const b = (text: string, fn: () => void, on = false) => (
+    <button type="button" class={`btn ${on ? 'on' : ''}`} aria-pressed={on || undefined} onClick={() => { fn(); g.bus.emit('ui:click'); }}>{text}</button>
+  );
+  const pickAngle = (angle: CameraAngle) => {
+    updateSettings({ cameraAngle: angle });
+    g.applyCameraPreset({ angle });
+    ui.rev.value++;
+  };
+  const pickDist = (distance: CameraDistance) => {
+    updateSettings({ cameraDistance: distance });
+    g.applyCameraPreset({ distance });
+    ui.rev.value++;
+  };
   const d = document as Document & { webkitFullscreenElement?: Element };
   return (
-    <Panel id="view" title={t('視角控制', 'View')} side="right">
-      <div class="pair">{b(t('背後視角', 'Behind the hero'), () => Object.assign(cam.goal, { pitch: VIEWS.behind[0], distance: VIEWS.behind[1] }))}{b(t('俯瞰視角', 'From above'), () => Object.assign(cam.goal, { pitch: VIEWS.above[0], distance: VIEWS.above[1] }))}</div>
+    <Panel id="view" title={t('視角設定', 'View')} side="right">
+      <div class="label">{t('視角角度（高／中／低）', 'Camera Angle (High / Med / Low)')}</div>
+      <div class="row">
+        {b(t('高角度', 'High'), () => pickAngle('high'), curAngle === 'high')}
+        {b(t('中角度', 'Medium'), () => pickAngle('mid'), curAngle === 'mid')}
+        {b(t('低角度', 'Low'), () => pickAngle('low'), curAngle === 'low')}
+      </div>
+      <div class="label">{t('視角視距（遠／中／近）', 'Camera Distance (Far / Med / Near)')}</div>
+      <div class="row">
+        {b(t('遠視距', 'Far'), () => pickDist('far'), curDist === 'far')}
+        {b(t('中視距', 'Medium'), () => pickDist('mid'), curDist === 'mid')}
+        {b(t('近視距', 'Near'), () => pickDist('near'), curDist === 'near')}
+      </div>
+      <div class="label">{t('微調控制', 'Fine Adjustments')}</div>
       <div class="pair">{b(t('向左旋轉', 'Turn left'), () => cam.rotate(0.5, 0))}{b(t('向右旋轉', 'Turn right'), () => cam.rotate(-0.5, 0))}</div>
       <div class="pair">{b(t('拉高鏡頭', 'Look from higher'), () => cam.rotate(0, 0.16))}{b(t('放低鏡頭', 'Look from lower'), () => cam.rotate(0, -0.16))}</div>
       <div class="pair">{b(t('拉近', 'Closer'), () => cam.zoom(0.84))}{b(t('拉遠', 'Farther'), () => cam.zoom(1.19))}</div>

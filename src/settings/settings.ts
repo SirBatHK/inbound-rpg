@@ -4,12 +4,35 @@ export type ColorVision = 'none' | 'protanopia' | 'deuteranopia' | 'tritanopia';
 export type DangerColor = 'mustard' | 'magenta' | 'white';
 export type Language = 'zh' | 'en';
 export type OneHandedMode = 'off' | 'right' | 'left';
+export type CameraAngle = 'high' | 'mid' | 'low';
+export type CameraDistance = 'far' | 'mid' | 'near';
+
+export const CAMERA_ANGLE_PITCH: Record<CameraAngle, number> = {
+  high: 0.98,
+  mid: 0.62,
+  low: 0.34,
+};
+
+export const CAMERA_DISTANCE_VALUE: Record<CameraDistance, number> = {
+  far: 22,
+  mid: 14.5,
+  near: 9.5,
+};
+
+export function cameraViewFor(angle: CameraAngle, distance: CameraDistance): [pitch: number, distance: number] {
+  return [
+    CAMERA_ANGLE_PITCH[angle] ?? CAMERA_ANGLE_PITCH.mid,
+    CAMERA_DISTANCE_VALUE[distance] ?? CAMERA_DISTANCE_VALUE.mid,
+  ];
+}
 
 export interface Settings {
   version: 1;
   language: Language;
   autoPickup: boolean;
   autoSortBag: boolean;
+  cameraAngle: CameraAngle;
+  cameraDistance: CameraDistance;
   pauseOnMenu: boolean;
   confirmValuable: boolean;
   damageNumbers: 'all' | 'crits' | 'off';
@@ -61,6 +84,8 @@ export const DEFAULT_SETTINGS: Settings = {
   language: 'zh',
   autoPickup: true,
   autoSortBag: true,
+  cameraAngle: 'mid',
+  cameraDistance: 'mid',
   pauseOnMenu: true,
   confirmValuable: true,
   damageNumbers: 'all',
@@ -117,6 +142,8 @@ export function loadSettings(storage: Pick<Storage, 'getItem'> | null = globalTh
     const v = saved[k];
     if (v !== undefined && typeof v === typeof DEFAULT_SETTINGS[k]) (out as unknown as Record<string, unknown>)[k] = v;
   }
+  if (!(out.cameraAngle in CAMERA_ANGLE_PITCH)) out.cameraAngle = DEFAULT_SETTINGS.cameraAngle;
+  if (!(out.cameraDistance in CAMERA_DISTANCE_VALUE)) out.cameraDistance = DEFAULT_SETTINGS.cameraDistance;
   out.keys = { ...DEFAULT_KEYS, ...(saved.keys ?? {}) };
   out.pad = { ...DEFAULT_PAD, ...(saved.pad ?? {}) };
   return out;

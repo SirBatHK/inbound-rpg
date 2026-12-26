@@ -458,6 +458,32 @@ describe('auto-skill and one-handed settings', () => {
     expect(loaded.autoSkill).toBe(true);
     expect(loaded.oneHanded).toBe('right');
   });
+
+  it('provides ordered camera angle (high/mid/low) and distance (far/mid/near) presets and sanitizes saved values', async () => {
+    const { CAMERA_ANGLE_PITCH, CAMERA_DISTANCE_VALUE, cameraViewFor } = await import('../../settings/settings');
+    expect(DEFAULT_SETTINGS.cameraAngle).toBe('mid');
+    expect(DEFAULT_SETTINGS.cameraDistance).toBe('mid');
+    expect(CAMERA_ANGLE_PITCH.high).toBeGreaterThan(CAMERA_ANGLE_PITCH.mid);
+    expect(CAMERA_ANGLE_PITCH.mid).toBeGreaterThan(CAMERA_ANGLE_PITCH.low);
+    expect(CAMERA_ANGLE_PITCH.low).toBeGreaterThanOrEqual(0.2);
+    expect(CAMERA_ANGLE_PITCH.high).toBeLessThanOrEqual(1.35);
+
+    expect(CAMERA_DISTANCE_VALUE.far).toBeGreaterThan(CAMERA_DISTANCE_VALUE.mid);
+    expect(CAMERA_DISTANCE_VALUE.mid).toBeGreaterThan(CAMERA_DISTANCE_VALUE.near);
+    expect(CAMERA_DISTANCE_VALUE.near).toBeGreaterThanOrEqual(7);
+    expect(CAMERA_DISTANCE_VALUE.far).toBeLessThanOrEqual(42);
+
+    expect(cameraViewFor('high', 'far')).toEqual([CAMERA_ANGLE_PITCH.high, CAMERA_DISTANCE_VALUE.far]);
+    expect(cameraViewFor('low', 'near')).toEqual([CAMERA_ANGLE_PITCH.low, CAMERA_DISTANCE_VALUE.near]);
+
+    const loaded = loadSettings({ getItem: () => JSON.stringify({ cameraAngle: 'high', cameraDistance: 'far' }) });
+    expect(loaded.cameraAngle).toBe('high');
+    expect(loaded.cameraDistance).toBe('far');
+
+    const sanitized = loadSettings({ getItem: () => JSON.stringify({ cameraAngle: 'invalid', cameraDistance: 'bogus' }) });
+    expect(sanitized.cameraAngle).toBe('mid');
+    expect(sanitized.cameraDistance).toBe('mid');
+  });
 });
 
 describe('quest compass outer red arc formula', () => {
