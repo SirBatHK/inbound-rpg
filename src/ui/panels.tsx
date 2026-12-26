@@ -842,6 +842,7 @@ export function BountyPanel() {
   const g = getGame(), j = g.player.char.journey, b = j.bounty, npc = ui.npc.value;
   if (b) {
     const done = b.have >= b.need;
+    const autoOn = g.autoQuest.enabled;
     return (
       <Panel id="bounty" title={npc ? t(`${npc.name} 的賞金佈告欄`, `${npc.name}’s board`) : t('賞金任務', 'Bounty')} side="left">
         <TownDifficultyBox />
@@ -853,7 +854,22 @@ export function BountyPanel() {
             `${b.need > 1 ? `${b.have} of ${b.need} · ` : ''}reward ${b.xp} xp, ${b.glint} glint`,
           )}</small>
           {done ? <button type="button" class="btn primary" data-autofocus onClick={() => { g.bounties.claim(); }}>{t('領取獎勵', 'Claim')}</button>
-            : <button type="button" class="btn" onClick={() => confirmThen(t('確定放棄這個賞金任務？', 'Give up this bounty?'), t('已收集的材料會保留在你的背包中。', 'Anything gathered for it stays with you.'), t('放棄任務', 'Give up'), () => g.bounties.abandon())}>{t('放棄', 'Give up')}</button>}
+            : (
+              <div class="offer-actions">
+                <button
+                  type="button"
+                  class={`btn ${autoOn ? '' : 'primary'}`}
+                  onClick={() => {
+                    if (autoOn) g.autoQuest.stop();
+                    else if (g.autoQuest.start()) closePanel('bounty');
+                    g.bus.emit('ui:click');
+                  }}
+                >
+                  {autoOn ? t('⏹ 停止全自動', '⏹ Stop Auto') : t('🤖 開啟全自動', '🤖 Start Full-Auto')}
+                </button>
+                <button type="button" class="btn" onClick={() => confirmThen(t('確定放棄這個賞金任務？', 'Give up this bounty?'), t('已收集的材料會保留在你的背包中。', 'Anything gathered for it stays with you.'), t('放棄任務', 'Give up'), () => g.bounties.abandon())}>{t('放棄', 'Give up')}</button>
+              </div>
+            )}
         </div>
       </Panel>
     );
@@ -869,7 +885,10 @@ export function BountyPanel() {
             `獎勵 ${o!.xp} 經驗、${o!.glint} 金幣${o!.x !== undefined ? ' · 已在地圖以紅點標記' : ''}`,
             `Reward ${o!.xp} xp, ${o!.glint} glint${o!.x !== undefined ? ' · marked in red on your map' : ''}`,
           )}</small>
-          <button type="button" class="btn" onClick={() => { g.bounties.accept(i); closePanel('bounty'); }}>{t('接受任務', 'Accept')}</button>
+          <div class="offer-actions">
+            <button type="button" class="btn" onClick={() => { g.bounties.accept(i); closePanel('bounty'); }}>{t('接受任務', 'Accept')}</button>
+            <button type="button" class="btn primary" onClick={() => { g.bounties.accept(i); g.autoQuest.start(); closePanel('bounty'); }}>{t('🤖 接受並全自動', '🤖 Accept & Auto')}</button>
+          </div>
         </div>
       ))}
     </Panel>

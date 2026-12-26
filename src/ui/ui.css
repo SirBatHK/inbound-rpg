@@ -495,10 +495,13 @@ body:not(.touch).onehand-left #status-tray { align-items: flex-start; }
 body:not(.touch).onehand-left #status-tray .status-pills, body:not(.touch).onehand-left #status-tray .buffs { justify-content: flex-start; }
 .status-pills { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
 .status-pills .pill { font-size: 0.78em; font-weight: 700; padding: 2px 7px; border-radius: 10px; border: 2px solid var(--hud-pen); background: var(--hud-bg-strong); color: var(--ink); font-family: inherit; backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); box-shadow: 1.5px 2px 0 rgba(52, 29, 12, 0.26); }
-.status-pills .auto-pill, .status-pills .hand-pill { cursor: pointer; transition: transform 0.1s ease, background 0.12s ease; }
-.status-pills .auto-pill:hover, .status-pills .hand-pill:hover { transform: translateY(-1px); }
+.status-pills .auto-pill, .status-pills .hand-pill, .status-pills .autoquest-pill { cursor: pointer; transition: transform 0.1s ease, background 0.12s ease; }
+.status-pills .auto-pill:hover, .status-pills .hand-pill:hover, .status-pills .autoquest-pill:hover { transform: translateY(-1px); }
 .status-pills .auto-pill.on { border-color: #9a4708; color: #522300; background: rgba(244, 190, 62, 0.85); box-shadow: 0 0 0 1px rgba(244, 190, 62, 0.65); }
+.status-pills .autoquest-pill.on { border-color: #1f6b3b; color: #0e3d1f; background: rgba(110, 212, 146, 0.88); box-shadow: 0 0 0 1px rgba(68, 178, 108, 0.7); }
+.status-pills .autoquest-pill.dim { opacity: 0.7; }
 .status-pills .hand-pill.on { border-color: #2f5b8f; color: #16375e; background: rgba(136, 180, 216, 0.55); }
+.offer-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
 .status-pills .summon-pill { border-color: #6b4c9a; color: #44276e; background: rgba(160, 128, 206, 0.28); }
 .status-pills .holy-pill { border-color: #a8780f; color: #664200; background: rgba(244, 190, 62, 0.3); }
 html[lang="zh-Hant"] body { font-family: 'Patrick Hand', 'PingFang TC', 'Noto Sans TC', 'Microsoft JhengHei', 'Hiragino Sans CNS', sans-serif; }

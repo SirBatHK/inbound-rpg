@@ -82,6 +82,35 @@ export class Zones {
     return { difficulty: c.difficulty, hellLevel: c.hellLevel };
   }
 
+  get inTrip(): boolean { return !!this.trip; }
+  isDungeonOpen(x: number, z: number): boolean { return this.d ? this.d.gen.open(x, z) : true; }
+  dungeonDoorPos(key: string): { x: number; z: number } | null {
+    const p = this.game.player;
+    for (const s of this.game.overworld.sites.inRange(p.x, p.z, 120) as Site[]) {
+      if (s.kind === 'dungeon' && s.key === key) {
+        return s.door ? { x: s.door.x, z: s.door.z } : { x: s.x, z: s.z };
+      }
+    }
+    return null;
+  }
+  enterDungeonByKey(key: string): boolean {
+    if (this.d || this.trip) return false;
+    const g = this.game, p = g.player;
+    if (p.calm < 1.5 && g.monsters.some((m) => !m.dead && m.ai.state === 'chase')) return false;
+    for (const s of g.overworld.sites.inRange(p.x, p.z, 60) as Site[]) {
+      if (s.kind === 'dungeon' && s.key === key) {
+        this.enter(s);
+        return true;
+      }
+    }
+    return false;
+  }
+  leaveDungeonForAuto(): boolean {
+    if (!this.d || this.d.tower || this.trip) return false;
+    this.leaveWithFade();
+    return true;
+  }
+
   goal(): { x: number; z: number } | null {
     const d = this.d;
     if (!d) return null;

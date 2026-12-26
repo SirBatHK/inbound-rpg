@@ -74,6 +74,7 @@ export interface GameEvents {
 
   'bounty:changed': void;
   'bounty:claimed': Bounty;
+  'autoquest:changed': void;
 
   log: { text: string; big?: boolean };
   'ui:toggle': string;

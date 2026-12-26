@@ -1137,5 +1137,81 @@ describe('Paladin (聖騎士) class', () => {
   });
 });
 
+describe('Full-Auto Quest (全自動任務)', () => {
+  it('steers smoothly straight when clear and angles around obstacles when blocked', async () => {
+    const { pickSteerPoint } = await import('./autoQuest');
+
+    // Clear path -> moves straight along +X
+    const straight = pickSteerPoint(0, 0, 20, 0, () => true, 1, 3.0);
+    expect(straight.blocked).toBe(false);
+    expect(straight.x).toBeCloseTo(3.0, 4);
+    expect(straight.z).toBeCloseTo(0, 4);
+
+    // Circular obstacle blocking straight ahead at (2.2, 0)
+    const isClear = (x: number, z: number) => Math.hypot(x - 2.2, z) > 1.3;
+    const detour = pickSteerPoint(0, 0, 20, 0, isClear, 1, 3.0);
+    expect(detour.blocked).toBe(false);
+    expect(isClear(detour.x, detour.z)).toBe(true);
+    expect(Math.abs(detour.z)).toBeGreaterThan(0.5);
+  });
+
+  it('finds a grid path around a wall barrier without stepping into blocked cells', async () => {
+    const { findGridPath } = await import('./autoQuest');
+
+    // Wall along x in [4, 6] for z in [-6, 6] — gap opens above z > 6
+    const isOpen = (x: number, z: number) => !(x >= 3.5 && x <= 6.5 && z >= -6.5 && z <= 6.5);
+    const path = findGridPath(0, 0, 12, 0, isOpen, 2.0, 500);
+
+    expect(path.length).toBeGreaterThan(3);
+    const last = path[path.length - 1];
+    expect(last.x).toBeCloseTo(12, 1);
+    expect(last.z).toBeCloseTo(0, 1);
+    for (const pt of path) {
+      expect(isOpen(pt.x, pt.z)).toBe(true);
+    }
+  });
+
+  it('decides Full-Auto phases accurately across combat, dungeon delve, town return, and warden turn-in', async () => {
+    const { decideAutoQuestPhase } = await import('./autoQuest');
+
+    const base = {
+      hasBounty: true,
+      bountyKind: 'cull' as const,
+      readyToTurnIn: false,
+      inDungeon: false,
+      inTower: false,
+      inTownSafe: false,
+      wardenDist: null as number | null,
+      hasNearbyDrop: false,
+      hasObjectiveMonster: false,
+      hasSelfDefenseThreat: false,
+      atDungeonDoor: false,
+      canEnterDungeon: true,
+    };
+
+    // Idle when no bounty or inside Endless Tower
+    expect(decideAutoQuestPhase({ ...base, hasBounty: false })).toBe('idle');
+    expect(decideAutoQuestPhase({ ...base, inTower: true })).toBe('idle');
+
+    // Travel -> collect -> combat progression
+    expect(decideAutoQuestPhase(base)).toBe('travel');
+    expect(decideAutoQuestPhase({ ...base, hasNearbyDrop: true })).toBe('collect');
+    expect(decideAutoQuestPhase({ ...base, hasObjectiveMonster: true })).toBe('combat');
+
+    // Delve bounty: enter dungeon, fight/clear inside, exit once readyToTurnIn
+    expect(decideAutoQuestPhase({ ...base, bountyKind: 'delve', atDungeonDoor: true, canEnterDungeon: true })).toBe('dungeon_enter');
+    expect(decideAutoQuestPhase({ ...base, bountyKind: 'delve', atDungeonDoor: true, canEnterDungeon: false, hasSelfDefenseThreat: true })).toBe('combat');
+    expect(decideAutoQuestPhase({ ...base, bountyKind: 'delve', inDungeon: true })).toBe('dungeon_clear');
+    expect(decideAutoQuestPhase({ ...base, bountyKind: 'delve', inDungeon: true, hasObjectiveMonster: true })).toBe('combat');
+    expect(decideAutoQuestPhase({ ...base, bountyKind: 'delve', inDungeon: true, readyToTurnIn: true })).toBe('dungeon_exit');
+
+    // Completed bounty: walk back to town -> auto turn-in when next to warden
+    expect(decideAutoQuestPhase({ ...base, readyToTurnIn: true })).toBe('return_town');
+    expect(decideAutoQuestPhase({ ...base, readyToTurnIn: true, hasSelfDefenseThreat: true })).toBe('combat');
+    expect(decideAutoQuestPhase({ ...base, readyToTurnIn: true, inTownSafe: true, hasSelfDefenseThreat: true })).toBe('return_town');
+    expect(decideAutoQuestPhase({ ...base, readyToTurnIn: true, inTownSafe: true, wardenDist: 2.4 })).toBe('turn_in');
+  });
+});
+
 
 

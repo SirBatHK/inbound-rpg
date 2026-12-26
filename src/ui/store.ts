@@ -111,7 +111,7 @@ export function bindGame(g: Game): void {
   game = g;
   const bus = g.bus;
   announce(g);
-  for (const ev of ['inventory:changed', 'equipment:changed', 'pet:changed', 'cooking:changed', 'tree:changed', 'build:changed', 'levelup', 'trade', 'bounty:changed', 'xp',
+  for (const ev of ['inventory:changed', 'equipment:changed', 'pet:changed', 'cooking:changed', 'tree:changed', 'build:changed', 'levelup', 'trade', 'bounty:changed', 'autoquest:changed', 'xp',
     'attune', 'found', 'boon', 'pickup', 'drink', 'land', 'dungeon:cleared', 'tower:cleared', 'zone:enter', 'character:loaded', 'settings:changed', 'travel:arrive'] as const) {
     bus.on(ev, bump);
   }

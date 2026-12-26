@@ -45,6 +45,10 @@ body.calm *, body.calm *::before, body.calm *::after { transition-duration: 0.01
 #prompt .key { min-width: 32px; padding: 2px 8px 4px; background: var(--paper); border: 1.4px solid var(--pen); border-radius: var(--wobble); font: inherit; }
 
 #tracker .tracker-text + .tracker-text { margin-top: 4px; padding-top: 4px; border-top: 1px dotted var(--faint); }
+#tracker .tracker-auto-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 6px; padding-top: 5px; border-top: 1px dotted var(--faint); }
+#tracker .tracker-auto-btn { cursor: pointer; font: 700 13px/1.2 var(--hand); padding: 2px 8px; border-radius: 9px; border: 1.6px solid var(--hud-pen); background: var(--paper); color: var(--ink); white-space: nowrap; }
+#tracker .tracker-auto-btn.on { border-color: #1f6b3b; background: rgba(110, 212, 146, 0.85); color: #0e3d1f; }
+#tracker .tracker-auto-state { font-size: 12px; font-weight: 700; color: #1b6637; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #threats { position: absolute; left: 0; top: 0; right: 0; height: var(--view-h); pointer-events: none; overflow: hidden; z-index: 1; }
 .threat { position: absolute; left: 0; top: 0; width: 34px; height: 22px; background: var(--danger-pencil, #e2b034);
   clip-path: polygon(0 20%, 60% 20%, 60% 0, 100% 50%, 60% 100%, 60% 80%, 0 80%); filter: drop-shadow(0 0 1.5px #623c1e) drop-shadow(0 0 1.5px #623c1e); }

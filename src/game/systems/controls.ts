@@ -116,7 +116,7 @@ export class Controls {
 
   private runAutoSkill(dt: number): void {
     const g = this.game, p = g.player;
-    if (!g.settings.autoSkill || p.dead || p.dash || p.cast || g.status.stopped(p)) return;
+    if ((!g.settings.autoSkill && !g.autoQuest.enabled) || p.dead || p.dash || p.cast || g.status.stopped(p)) return;
     this.autoSkillTimer -= dt;
     if (this.autoSkillTimer > 0) return;
 

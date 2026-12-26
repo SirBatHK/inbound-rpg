@@ -106,6 +106,8 @@ function StatusTray() {
       ? t(`🍳 可烹飪·${cookableCount}`, `🍳 Cook·${cookableCount}`)
       : t('🍳 料理', '🍳 Cook');
   const autoOn = g.settings.autoSkill;
+  const hasBounty = !!c.journey.bounty;
+  const autoQuestOn = g.autoQuest.enabled;
   const oneHand = g.settings.oneHanded;
   const oneHandLabel = oneHand === 'right'
     ? t('✋ 單手·右', '✋ 1H Right')
@@ -118,6 +120,10 @@ function StatusTray() {
     : `⚔️ ${t('難度', 'Diff')}·${diffBase}`;
   const toggleAuto = () => {
     updateSettings({ autoSkill: !autoOn });
+    g.bus.emit('ui:click');
+  };
+  const toggleAutoQuest = () => {
+    g.autoQuest.toggle();
     g.bus.emit('ui:click');
   };
   const cycleOneHand = () => {
@@ -204,6 +210,19 @@ function StatusTray() {
         <button type="button" class={`pill party-pill ${inParty ? 'on' : ''} ${coop.pendingInvite && !inParty ? 'invite' : ''}`} title={t('開啟多人派對房間', 'Open Co-op Party Room')} onClick={() => togglePanel('party')}>
           {partyLabel}
         </button>
+        {!g.zones.tower && (
+          <button
+            type="button"
+            class={`pill autoquest-pill ${autoQuestOn ? 'on' : ''} ${!hasBounty && !autoQuestOn ? 'dim' : ''}`}
+            aria-pressed={autoQuestOn}
+            title={hasBounty
+              ? t('切換全自動任務（自動尋路完成任務、回城並向賞金官交任）', 'Toggle Full-Auto Quest (auto-complete, return to town & turn in)')
+              : t('請先向城鎮賞金官接取任務，再開啟全自動', 'Accept a bounty from a warden first to use Full-Auto')}
+            onClick={toggleAutoQuest}
+          >
+            {autoQuestOn ? t('🤖 全自動 ON', '🤖 Full-Auto ON') : t('🤖 全自動', '🤖 Full-Auto')}
+          </button>
+        )}
         <button type="button" class={`pill auto-pill ${autoOn ? 'on' : ''}`} aria-pressed={autoOn} title={t('切換自動施放技能', 'Toggle Auto-Skill combat')} onClick={toggleAuto}>
           {autoOn ? t('⚡ 自動技 ON', '⚡ Auto ON') : t('⚡ 自動技', '⚡ Auto')}
         </button>
@@ -352,10 +371,24 @@ function Tracker() {
   if (z) lines.push(z.cleared ? t('頭目已倒下，隨時可離開地城。', 'The boss is slain. Leave when ready.') : z.bossAlive ? t('尋找並擊敗地城頭目', 'Find and slay the Inkbound') : t('清除地城怪物', 'Clear the halls'));
   if (j.bounty) lines.push(g.bounties.track(j.bounty));
   if (!lines.length) return null;
+  const autoOn = g.autoQuest.enabled;
   return (
     <section id="tracker" class="plate small" aria-label="Objectives">
       <div class="label">{z ? t('地城', 'Dungeon') : t('賞金任務', 'Bounty')}</div>
       {lines.map((l) => <div class="tracker-text">{l}</div>)}
+      {j.bounty && (
+        <div class="tracker-auto-row">
+          <button
+            type="button"
+            class={`tracker-auto-btn ${autoOn ? 'on' : ''}`}
+            aria-pressed={autoOn}
+            onClick={() => { g.autoQuest.toggle(); g.bus.emit('ui:click'); }}
+          >
+            {autoOn ? t('⏹ 停止全自動', '⏹ Stop Auto') : t('🤖 全自動', '🤖 Full-Auto')}
+          </button>
+          {autoOn && <span class="tracker-auto-state">{g.autoQuest.statusLabel()}</span>}
+        </div>
+      )}
     </section>
   );
 }

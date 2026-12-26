@@ -155,7 +155,7 @@ export class PlayerSystem {
           if (!p.cast) p.yaw = dampAngle(p.yaw, yawFromDir(tgt.x - p.x, tgt.z - p.z), 18, dt);
           if (p.queued && !p.cast && !p.dash) {
             const used = g.skills.useSlot(slot, { target: tgt, quiet: true });
-            if (used && !g.settings.autoAttack) { p.queued = null; p.pursue = false; }
+            if (used && !g.settings.autoAttack && !g.autoQuest.enabled) { p.queued = null; p.pursue = false; }
             if (!used && s && !g.skills.canAfford(s) && slot !== 0) p.queued = { slot: 0 };
           }
         }

@@ -26,6 +26,7 @@ import { StatusSystem } from './systems/status';
 import { Spawner } from './systems/spawner';
 import { Loot } from './systems/loot';
 import { Bounties } from './systems/bounties';
+import { AutoQuestSystem } from './systems/autoQuest';
 import { Tutorial } from './systems/tutorial';
 import { Hazards } from './systems/hazards';
 import { Discover } from './systems/discover';
@@ -98,6 +99,7 @@ export class Game {
   readonly status: StatusSystem;
   readonly loot: Loot;
   readonly bounties: Bounties;
+  readonly autoQuest: AutoQuestSystem;
   readonly controls: Controls;
   readonly spawner: Spawner;
   readonly view: View;
@@ -140,6 +142,7 @@ export class Game {
     this.loot = new Loot(this);
     this.skills = new Skills(this);
     this.bounties = new Bounties(this);
+    this.autoQuest = new AutoQuestSystem(this);
     this.controls = new Controls(this);
     this.spawner = new Spawner(this);
     this.view = new View(this);
@@ -157,7 +160,7 @@ export class Game {
     this.cooking = new CookingSystem(this);
     this.coop = new CoopSystem(this);
     this.systems = [
-      this.controls, this.playerSystem, this.summons, this.passiveAttack, this.pet, this.cooking, this.coop, new MonsterAI(this), this.hazards, this.skills, this.status, this.loot,
+      this.controls, this.autoQuest, this.playerSystem, this.summons, this.passiveAttack, this.pet, this.cooking, this.coop, new MonsterAI(this), this.hazards, this.skills, this.status, this.loot,
       this.spawner, this.discover, this.zones, this.bounties, this.stakes, this.tutorial, this.faces, this.fx,
     ];
 
