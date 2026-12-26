@@ -138,11 +138,22 @@ export class Input {
     };
     canvas.addEventListener('pointerup', up);
     canvas.addEventListener('pointercancel', up);
+    canvas.addEventListener('lostpointercapture', up);
     canvas.addEventListener('pointerleave', () => (this.mouse.inside = false));
+    const clearEmptyTouches = (e: TouchEvent) => { if (e.touches.length === 0) this.touches.clear(); };
+    addEventListener('touchend', clearEmptyTouches, { passive: true, capture: true });
+    addEventListener('touchcancel', clearEmptyTouches, { passive: true, capture: true });
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     canvas.addEventListener('wheel', (e) => { this.wheel += Math.sign(e.deltaY); e.preventDefault(); }, { passive: false });
     addEventListener('gamepadconnected', () => { this.padConnected = true; });
     addEventListener('gamepaddisconnected', () => { this.padConnected = !!navigator.getGamepads?.().some(Boolean); });
+  }
+
+  private readonly releaseListeners = new Set<() => void>();
+
+  onRelease(fn: () => void): () => void {
+    this.releaseListeners.add(fn);
+    return () => { this.releaseListeners.delete(fn); };
   }
 
   release(): void {
@@ -150,6 +161,7 @@ export class Input {
     this.mouse.left = this.mouse.right = false;
     this.down = null;
     this.stick.x = this.stick.y = 0; this.acting = false;
+    for (const fn of this.releaseListeners) fn();
   }
 
   captureNext(cb: ((code: string, device: 'key' | 'pad') => void) | null): void { this.capture = cb; }
