@@ -243,5 +243,5 @@ wss.on('connection', (ws) => {
 setInterval(() => manager.tick(), 66);
 
 server.listen(PORT, '0.0.0.0', () => {
-  console.log(`Inkbound RPG server listening on http://0.0.0.0:${PORT} (project=${projectId})`);
+  console.log(`Pencil Forest server listening on http://0.0.0.0:${PORT} (project=${projectId})`);
 });

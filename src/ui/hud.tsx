@@ -369,7 +369,7 @@ function Tracker() {
     );
   }
   const lines: string[] = [];
-  if (z) lines.push(z.cleared ? t('頭目已倒下，隨時可離開地城。', 'The boss is slain. Leave when ready.') : z.bossAlive ? t('尋找並擊敗地城頭目', 'Find and slay the Inkbound') : t('清除地城怪物', 'Clear the halls'));
+  if (z) lines.push(z.cleared ? t('頭目已倒下，隨時可離開地城。', 'The boss is slain. Leave when ready.') : z.bossAlive ? t('尋找並擊敗地城頭目', 'Find and slay the dungeon boss') : t('清除地城怪物', 'Clear the halls'));
   if (j.bounty) lines.push(g.bounties.track(j.bounty));
   if (!lines.length) return null;
   const autoOn = g.autoQuest.enabled;

@@ -405,7 +405,7 @@ export function trMonsterDisplay(defId: string, enFallback: string, rank: 'norma
   const base = MONSTER_ZH[defId] ?? enFallback;
   const pref = variantPrefix ? (VARIANT_PREFIX_ZH[variantPrefix] ?? '') : '';
   const kind = `${pref}${base}`;
-  if (rank === 'boss') return `墨境頭目 · ${kind}`;
+  if (rank === 'boss') return `地城頭目 · ${kind}`;
   if (rank === 'elite') return `菁英${kind}`;
   return kind;
 }

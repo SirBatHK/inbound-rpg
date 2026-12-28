@@ -270,7 +270,7 @@ export function Help() {
       <div class="body">
         <div class="keys-list">{rows.map(([a, b]) => <><kbd>{a}</kbd><span>{b}</span></>)}</div>
         <p class="dim">{t('每次升級獲得 1 點技能點與 3 點自由屬性點！你可以按 K 在「主職業」與「副職跨修」之間自由混搭任何職業技能（例如劍士配骷髏召喚、死術法師配補師加攻），並隨時免費洗點！', 'Each level grants 1 skill point and 3 free attribute points! Press K to freely mix skills from your Primary Class and any Sub-Class (e.g., Spellblade + Skeletons, Necromancer + Cleric buffs), with free respec anytime!')}</p>
-        <p class="dim">{t('地上的芥末黃色排線代表怪物即將出招的範圍，走開或按 Space 閃避即可無傷。離起始城鎮越遠怪物等級越高，路邊的地城門內藏有頭目與大量傳說戰利品！', 'Mustard hatching on the ground warns of an incoming monster attack—step out or Evade. The farther from town you explore, the higher the level and loot quality; dungeons hold Inkbound bosses and hoards.')}</p>
+        <p class="dim">{t('地上的芥末黃色排線代表怪物即將出招的範圍，走開或按 Space 閃避即可無傷。離起始城鎮越遠怪物等級越高，路邊的地城門內藏有頭目與大量傳說戰利品！', 'Mustard hatching on the ground warns of an incoming monster attack—step out or Evade. The farther from town you explore, the higher the level and loot quality; dungeons hold fierce bosses and hoards.')}</p>
       </div>
     </section>
   );

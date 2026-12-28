@@ -8,6 +8,7 @@ export function setLang(next: Lang): void {
   lang.value = next;
   if (typeof document !== 'undefined') {
     document.documentElement.lang = next === 'zh' ? 'zh-Hant' : 'en';
+    document.title = next === 'zh' ? '鉛筆森林 · Pencil Forest' : 'Pencil Forest';
   }
 }
 
@@ -16,7 +17,7 @@ export function t(zh: string, en: string): string {
 }
 
 export const LABELS = {
-  gameTitle: () => t('墨境荒野 · Inkbound', 'Inkbound'),
+  gameTitle: () => t('鉛筆森林', 'Pencil Forest'),
   gameTag: () => t('鋼筆與色鉛筆即時繪製的開放世界動作 RPG', 'An open-world action RPG drawn in pen and coloured pencil'),
   continueBtn: (name: string, lvl: number, cls: string) =>
     t(`繼續冒險 · ${name}（Lv.${lvl} ${cls}）`, `Continue · ${name}, level ${lvl} ${cls}`),

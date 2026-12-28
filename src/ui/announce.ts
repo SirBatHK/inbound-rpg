@@ -60,7 +60,7 @@ export function announce(g: Game): void {
           4,
         );
       } else {
-        toast(trSiteName(d.name), t('墨境頭目正在地城最深處等待挑戰。', 'An Inkbound waits in the deepest hall.'), 3.6);
+        toast(trSiteName(d.name), t('地城頭目正在最深處等待挑戰。', 'A dungeon boss waits in the deepest hall.'), 3.6);
       }
     }
   });

@@ -972,7 +972,7 @@ export function JournalPanel() {
           : <>Grow stronger: spend skill points in the <button type="button" class="link" onClick={() => openPanel('skills')}>skill tree</button> and wear what you find.</>}
         </li>
         <li>{t('探索其他城鎮：每座城鎮皆有傳送石、商人、煉金師、鐵匠、賞金官與共享倉庫。', 'Find the other towns: each has a waystone, a merchant, an alchemist, a smith, a warden and your stash.')}</li>
-        <li>{t('深入地下墓穴與洞窟：最深處潛伏著墨境頭目與豐厚寶藏箱。', 'Go down into the crypts and hollows. An Inkbound waits at the bottom of each, and a hoard.')}</li>
+        <li>{t('深入地下墓穴與洞窟：最深處潛伏著地城頭目與豐厚寶藏箱。', 'Go down into the crypts and hollows. A dungeon boss waits at the bottom of each, and a hoard.')}</li>
         <li>{t(`踏遍世界各處地區完成長途跋涉（目前 ${Object.keys(j.lands).length} / ${g.discover.totalCountries}）。`, `Walk every country for the Long Walk (${Object.keys(j.lands).length} of ${g.discover.totalCountries}).`)}</li>
         <li>{t('在角色面板調高難度，可獲得更多經驗值與更高品質的傳說裝備。', 'Raise the difficulty in the character sheet for more experience and finer finds.')}</li>
       </ul>

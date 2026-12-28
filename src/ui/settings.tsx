@@ -258,7 +258,7 @@ function SaveData({ store, account }: { store?: SaveStore; account?: Account }) 
     const blob = new Blob([store.exportAll(account)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `inkbound-save-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `pencil-forest-save-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   };
@@ -275,7 +275,7 @@ function SaveData({ store, account }: { store?: SaveStore; account?: Account }) 
             toast(t('存檔已匯入', 'Saves loaded'), t('正在重新載入…', 'Reloading…'));
             setTimeout(() => location.reload(), 900);
           } else {
-            log(t('此檔案並非有效的墨境紀元存檔。', 'That file is not a valid Inkbound save.'));
+            log(t('此檔案並非有效的鉛筆森林存檔。', 'That file is not a valid Pencil Forest save.'));
           }
         },
         true,
