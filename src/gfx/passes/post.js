@@ -122,7 +122,7 @@ vec3 drawLays(vec3 page, vec3 rd, float sheet, vec3 right, vec3 up, vec3 fwd, bo
   float base = pencilLay(uv, lod, lay.a * uFade, soft, SLANT, 0.0);
   col = layOn(col, lay.rgb, base);
   float chroma = max(lay.r, max(lay.g, lay.b)) - min(lay.r, min(lay.g, lay.b));
-  float shadeCover = mark.r * mix(0.56, 0.82, smoothstep(0.12, 0.4, chroma)) * uFade;
+  float shadeCover = mark.r * mix(0.68, 0.94, smoothstep(0.10, 0.36, chroma)) * uFade;
   float shade = mix(pencilLay(uv, lod, shadeCover, 0.0, SLANT - 0.105, 5.0), pencilLay(uv, lod, shadeCover, 1.0, SLANT - 0.105, 5.0), 0.5);
   col = shadeOn(col, shadowPencil(lay.rgb), shade);
 
@@ -174,6 +174,8 @@ void main() {
   }
 
   vec2 q = vUv - 0.5;
+  float gloom = uNight * smoothstep(0.32, 0.82, length(q)) * 0.34 * uFade;
+  if (gloom > 0.005) col = shadeOn(col, mix(P_INDIGO, INK_DARK, 0.45), gloom);
   float hurt = uHurt * smoothstep(0.56, 0.86, length(q));
   if (hurt > 0.01) col = layOn(col, P_VERMILION, pencilLay(px / uRes.y * 6.0, vec2(1.0, 0.3), hurt * 0.4, 0.0, SLANT, 9.0));
 

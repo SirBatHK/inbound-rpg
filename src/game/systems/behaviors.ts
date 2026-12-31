@@ -519,7 +519,7 @@ export const BEHAVIORS: Record<BehaviorId, Behavior> = {
           const ex = o[0] + dx * len, ez = o[2] + dz * len;
           g.fx.laser(o[0], o[1], o[2], ex, o[1] - 0.15, ez, col, width * 0.62, gap * 1.8 + 0.14);
           if (t === 0) g.fx.laser(o[0], o[1], o[2], ex, o[1] - 0.15, ez, FX_COLORS.WHITE, width * 0.22, ticks * gap + 0.12);
-          for (let k = 1; k <= 3; k++) g.fx.light(o[0] + dx * len * k / 4, o[1], o[2] + dz * len * k / 4, 5, gap + 0.05);
+          for (let k = 1; k <= 3; k++) g.fx.light(o[0] + dx * len * k / 4, o[1], o[2] + dz * len * k / 4, 8, gap + 0.08, col, 1.35);
           for (const m of g.monsters) {
             if (m.dead) continue;
             const rx = m.x - o[0], rz = m.z - o[2], along = rx * dx + rz * dz;

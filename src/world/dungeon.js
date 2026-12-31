@@ -149,7 +149,7 @@ export function createDungeonGen({ seed, theme = 'crypt', size = 'standard' }) {
       }
     }
     const walls = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dx, dz]) => at(tx + dx, tz + dz) === ROCK);
-    if (walls.length && h(3) < T.torch * 0.42 && (tx + tz) % 2 === 0) {
+    if (walls.length && h(3) < T.torch * 0.56 && (tx + tz) % 2 === 0) {
       const [dx, dz] = walls[Math.floor(h(4) * walls.length)];
       const x = cx + dx * 1.35, z = cz + dz * 1.35;
       return { id: 'torch', x, z, rot: Math.atan2(dx, -dz), seed: h(5) };

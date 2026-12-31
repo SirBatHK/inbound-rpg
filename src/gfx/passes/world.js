@@ -57,13 +57,18 @@ vec3 propNormal(vec3 q, Prop pr) {
 
 void lightSurf(inout Surf s, vec3 p, vec3 N, float shadow, float ao, out float shade) {
   shade = shadeAmount(s, N, shadow, ao * s.occ);
-  float facing = smoothstep(0.55, 0.95, dot(N, uSunDir)) * (1.0 - shade);
-  s.cover *= 1.0 - 0.28 * facing;
-  float pool = lightPool(p, N);
-  s.cover *= (1.0 - 0.88 * max(pool, s.glow));
-  shade *= (1.0 - max(pool, s.glow));
-  s.albedo = mix(s.albedo, nightPencil(s.albedo), uNight * (1.0 - pool));
-  s.cover = mix(s.cover, min(1.0, s.cover * 1.22 + 0.08 * step(0.02, s.cover)), uNight * (1.0 - pool) * (1.0 - s.glow));
+  float facing = smoothstep(0.5, 0.92, dot(N, uSunDir)) * (1.0 - shade);
+  s.cover *= 1.0 - 0.32 * facing;
+  vec3 lCol;
+  float pool = lightPoolTint(p, N, lCol);
+  float litAmt = saturate(max(pool * 1.15, s.glow));
+  s.albedo = mix(s.albedo, nightPencil(s.albedo), uNight * (1.0 - litAmt));
+  // Rich colored wash from lamps, torches, waystones, and magic spells
+  s.albedo = mix(s.albedo, mix(s.albedo, lCol, 0.72), saturate(pool) * (0.42 + 0.58 * uNight));
+  s.cover *= (1.0 - 0.62 * max(pool * 0.85, s.glow));
+  shade = max(shade, uNight * 0.56 * (1.0 - litAmt));
+  shade *= (1.0 - litAmt);
+  s.cover = mix(s.cover, min(1.0, s.cover * 1.32 + 0.11 * step(0.02, s.cover)), uNight * (1.0 - litAmt) * (1.0 - s.glow));
 }
 
 void main() {
@@ -111,7 +116,7 @@ void main() {
       float sh = wet ? 1.0 : shadowMarch(p + N * 0.05, uSunDir);
       gSun = cloudShadow(p.xz);
       sh = min(sh, casterShadow(p + N * 0.03));
-      float ao = (1.0 - 0.3 * canopy) * (1.0 - 0.55 * casterContact(p));
+      float ao = (1.0 - 0.36 * canopy) * (1.0 - 0.72 * casterContact(p));
       lightSurf(s, p, Nd, sh, ao, shade);
       grass = gGrass;
       kind = s.soft;

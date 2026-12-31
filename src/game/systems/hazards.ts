@@ -61,7 +61,7 @@ export class Hazards {
       } else {
         h.x += h.vx * dt; h.z += h.vz * dt;
         if (h.orb) { h.orb.x = h.x; h.orb.y = h.y; h.orb.z = h.z; }
-        g.fx.light(h.x, h.y, h.z, 4, 0.05);
+        g.fx.light(h.x, h.y, h.z, 6.2, 0.07, g.fx.danger, 1.05);
         if (g.world.surface(h.x, h.z) > h.y - 0.1) done = true;
         if (!done) g.world.forEachProp(h.x, h.z, 1, (pr: { def: { collide: number; height: number }; x: number; z: number; y: number; scale: number }) => {
           if (pr.def.collide > 0 && Math.hypot(pr.x - h.x, pr.z - h.z) < pr.def.collide * pr.scale + 0.15 && h.y < pr.y + pr.def.height * pr.scale) done = true;

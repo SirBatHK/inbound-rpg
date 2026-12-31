@@ -72,7 +72,8 @@ float gSun = 1.0;
 float gPen = 0.02;
 float penLine(float d) { return 1.0 - smoothstep(gPen * 0.55, gPen * 1.15, abs(d)); }
 
-float lightPool(vec3 p, vec3 N) {
+float lightPoolTint(vec3 p, vec3 N, out vec3 tint) {
+  vec3 sum = vec3(0.0);
   float acc = 0.0;
   for (int i = 0; i < MAX_LIGHTS; i++) {
     if (i >= uLightCount) break;
@@ -81,18 +82,28 @@ float lightPool(vec3 p, vec3 N) {
     if (d2 < r * r) {
       float att = 1.0 - d2 / (r * r);
       float nl = dot(N, d * inversesqrt(d2 + 1e-4)) * 0.5 + 0.5;
-      acc += uLightCol[i].r * att * att * mix(0.5, 1.0, nl);
+      vec3 lc = uLightCol[i];
+      float strength = max(lc.r, max(lc.g, lc.b));
+      float w = att * att * mix(0.45, 1.0, nl);
+      sum += lc * w;
+      acc += strength * w;
     }
   }
+  tint = acc > 1e-4 ? clamp(sum / acc, 0.0, 1.0) : vec3(1.0, 0.86, 0.55);
   return saturate(acc);
+}
+
+float lightPool(vec3 p, vec3 N) {
+  vec3 ignored;
+  return lightPoolTint(p, N, ignored);
 }
 
 float shadeAmount(Surf s, vec3 N, float shadow, float ao) {
   float ndl = dot(N, uSunDir);
   float i = saturate((ndl + s.wrap) / (1.0 + s.wrap)) * shadow;
-  float lit = 0.45 * smoothstep(0.015, 0.075, i) + 0.55 * smoothstep(0.3, 0.38, i);
-  float sh = max(1.0 - lit, (1.0 - ao) * 0.85);
-  return max(sh, (1.0 - gSun) * 0.9);
+  float lit = 0.42 * smoothstep(0.02, 0.085, i) + 0.58 * smoothstep(0.28, 0.37, i);
+  float sh = max(1.0 - lit, (1.0 - ao) * 0.94);
+  return max(sh, (1.0 - gSun) * 0.94);
 }
 
 float sphereShadow(vec3 ro, vec3 rd, vec4 sph, float k) {

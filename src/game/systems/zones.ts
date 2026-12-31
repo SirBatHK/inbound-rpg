@@ -254,8 +254,8 @@ export class Zones {
 
   dressEnv(env: Env): void {
     if (!this.d) return;
-    env.night = this.d.tower ? 0.72 : 0.62; env.gold = 0; env.cloud = 0.6;
-    env.keyDir = [0.12, 0.98, 0.16]; env.sunDir = [0.12, 0.98, 0.16]; env.moonDir = [0.12, 0.98, 0.16];
+    env.night = this.d.tower ? 0.84 : 0.76; env.gold = 0; env.cloud = 0.72;
+    env.keyDir = [0.28, 0.86, 0.42]; env.sunDir = [0.28, 0.86, 0.42]; env.moonDir = [0.28, 0.86, 0.42];
   }
 
   private fade(go: () => void): void {

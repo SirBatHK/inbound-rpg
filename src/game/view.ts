@@ -8,7 +8,7 @@ import type { Particle } from './fx';
 const DRAW_RANGE = 78;
 
 interface Batch { data: Float32Array; count: number }
-interface Light { x: number; y: number; z: number; r: number; k: number; d?: number }
+interface Light { x: number; y: number; z: number; r: number; k: number; c: [number, number, number]; d?: number }
 
 export class View {
   private readonly game: Game;
@@ -142,25 +142,59 @@ export class View {
   private collectLights(): void {
     const g = this.game, p = g.player, f = this.frame;
     const night = g.env.night;
+    const inDungeon = g.world !== g.overworld;
+    const t = g.time;
     const L = this.lights;
     L.length = 0;
-    g.world.forEachProp(p.x, p.z, 44, (pr: { def: { light?: { always?: boolean; y: number; radius: number; forward?: number } }; rot: number; x: number; y: number; z: number; scale: number }) => {
+
+    // Personal warm lantern glow inside dungeons/tower so hero carves visibility through dark halls
+    if (inDungeon && !p.dead) {
+      const flk = 0.94 + 0.08 * Math.sin(t * 7.8) + 0.04 * Math.sin(t * 17.3);
+      L.push({ x: p.x, y: p.y + 1.5, z: p.z, r: 9.2, k: 0.84 * flk, c: [1.0, 0.78, 0.44] });
+    }
+    // Radiant aura when player has active magic barrier
+    if (!p.dead && p.barrier > 0) {
+      L.push({ x: p.x, y: p.y + 1.1, z: p.z, r: 5.5, k: 0.42 + 0.35 * night, c: [0.42, 0.82, 1.0] });
+    }
+
+    g.world.forEachProp(p.x, p.z, 48, (pr: { def: { light?: { always?: boolean; flicker?: boolean; color?: [number, number, number]; y: number; radius: number; forward?: number } }; rot: number; x: number; y: number; z: number; scale: number }) => {
       const l = pr.def.light;
       if (!l) return;
-      const k = l.always ? 0.3 + 0.7 * night : night;
-      if (k < 0.05) return;
+      const baseK = l.always ? (inDungeon ? 1.15 : 0.42 + 0.82 * night) : night * 1.15;
+      if (baseK < 0.05) return;
+      const flk = l.flicker ? (0.90 + 0.12 * Math.sin(t * 7.4 + pr.x * 2.1 + pr.z * 1.7) + 0.05 * Math.sin(t * 16.3 + pr.x)) : 1;
       const fwdX = -Math.sin(pr.rot), fwdZ = Math.cos(pr.rot), o = l.forward || 0;
-      L.push({ x: pr.x + fwdX * o, y: pr.y + l.y * pr.scale, z: pr.z + fwdZ * o, r: l.radius, k: k * (l.always ? 0.55 : 1) });
+      const col: [number, number, number] = l.color ?? [1.0, 0.74, 0.36];
+      L.push({
+        x: pr.x + fwdX * o,
+        y: pr.y + l.y * pr.scale,
+        z: pr.z + fwdZ * o,
+        r: l.radius,
+        k: baseK * flk,
+        c: col,
+      });
     });
-    for (const m of g.monsters) if (m.def.glow && !m.dead && night > 0.05) L.push({ x: m.x, y: m.y + 1, z: m.z, r: 4.5, k: night * 0.7 });
-    for (const l of g.fx.lights) L.push({ x: l.x, y: l.y, z: l.z, r: l.r, k: (l.life / l.max) * (0.25 + 0.75 * night) });
-    for (const l of L) l.d = Math.hypot(l.x - p.x, l.z - p.z);
+
+    for (const m of g.monsters) {
+      if (m.def.glow && !m.dead) {
+        const mc: [number, number, number] = [m.colors[0][0], m.colors[0][1], m.colors[0][2]];
+        L.push({ x: m.x, y: m.y + 1.1, z: m.z, r: 6.2, k: 0.45 + 0.75 * night, c: mc });
+      }
+    }
+
+    for (const l of g.fx.lights) {
+      const fade = Math.max(0, l.life / l.max);
+      const k = fade * l.intensity * (0.62 + 0.58 * night);
+      L.push({ x: l.x, y: l.y, z: l.z, r: l.r, k, c: l.color });
+    }
+
+    for (const l of L) l.d = Math.hypot(l.x - p.x, l.z - p.z) - l.k * 2.2;
     L.sort((a, b) => a.d! - b.d!);
     f.lightCount = Math.min(L.length, RENDER.MAX_LIGHTS);
     for (let i = 0; i < f.lightCount; i++) {
       const l = L[i];
       f.lightPos.set([l.x, l.y, l.z, l.r], i * 4);
-      f.lightCol.set([l.k, 0, 0], i * 3);
+      f.lightCol.set([l.c[0] * l.k, l.c[1] * l.k, l.c[2] * l.k], i * 3);
     }
   }
 

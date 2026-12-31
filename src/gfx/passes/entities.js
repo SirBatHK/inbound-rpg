@@ -112,12 +112,18 @@ void main() {
     vec3 N = vec3(back * n.xz, n.y).xzy;
     vec3 wp = uCamPos + rdW * (t * scale);
 
-    float shade = max(smoothstep(0.2, -0.45, N.y) * 0.85, (1.0 - eLook.z) * 0.75) * s.occ;
-    float pool = lightPool(wp, N);
+    float dirShade = smoothstep(0.32, -0.35, dot(N, uSunDir)) * 0.65;
+    float shade = max(max(smoothstep(0.22, -0.45, N.y) * 0.88, dirShade), (1.0 - eLook.z) * 0.82) * s.occ;
+    vec3 lCol;
+    float pool = lightPoolTint(wp, N, lCol);
     float lift = max(s.glow, eLook.y);
-    vec3 pig = mix(s.albedo, nightPencil(s.albedo), uNight * (1.0 - max(pool, s.glow)) * 0.8);
-    float cover = s.cover * (1.0 - 0.9 * lift);
-    shade *= (1.0 - lift) * (1.0 - 0.5 * pool);
+    float litAmt = saturate(max(pool * 1.1, s.glow));
+    vec3 pig = mix(s.albedo, nightPencil(s.albedo), uNight * (1.0 - litAmt) * 0.88);
+    pig = mix(pig, mix(pig, lCol, 0.72), saturate(pool) * (0.42 + 0.48 * uNight));
+    float rim = pow(1.0 - saturate(abs(dot(N, -rdW))), 2.2) * saturate(pool * 0.9 + s.glow);
+    float cover = s.cover * (1.0 - 0.85 * max(lift, rim * 0.6));
+    shade = max(shade, uNight * 0.42 * (1.0 - litAmt));
+    shade *= (1.0 - lift) * (1.0 - 0.72 * saturate(pool));
 
     float sheet = max(dot(vPosScale.xyz - uCamPos, uCamFwd), 0.5);
     vec3 rel = uCamPos + rdW * (sheet / dot(rdW, uCamFwd)) - vPosScale.xyz;
@@ -127,8 +133,9 @@ void main() {
     vec3 page = paperSheet(gl_FragCoord.xy);
     float m1 = mix(pencilLay(uv, lod, cover, s.soft, SLANT, eLook.x), step(0.02, cover), s.solid);
     col = layOn(page, pig, m1);
-    float m2 = mix(pencilLay(uv, lod, shade * 0.8, 0.0, SLANT - 0.105, eLook.x + 5.0), pencilLay(uv, lod, shade * 0.8, 1.0, SLANT - 0.105, eLook.x + 5.0), 0.5) * (1.0 - s.solid);
+    float m2 = mix(pencilLay(uv, lod, shade * 0.88, 0.0, SLANT - 0.105, eLook.x + 5.0), pencilLay(uv, lod, shade * 0.88, 1.0, SLANT - 0.105, eLook.x + 5.0), 0.5) * (1.0 - s.solid);
     col = shadeOn(col, shadowPencil(pig), m2);
+    if (rim > 0.05) col = mix(col, mix(page, lCol, 0.55), rim * 0.42);
     float marks = max(inner * press, smoothstep(0.25, 0.5, s.ink) * 0.85);
     col = inkOn(col, ink, marks);
     alpha = 1.0; tOut = t; lineOut = marks;

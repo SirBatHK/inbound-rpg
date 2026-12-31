@@ -3,7 +3,7 @@ import type { Game } from './game';
 import type { AnyEntity, Element, Rarity, Vec3 } from './types';
 import { DANGER_PENCILS, RARITY_COLORS } from '../settings/settings';
 
-const MAX = 900;
+const MAX = 1600;
 const C = (r: number, g: number, b: number): Vec3 => [r / 255, g / 255, b / 255];
 export const FX_COLORS = {
   GOLD: C(244, 190, 62), WHITE: C(232, 226, 212), DUST: C(226, 188, 130), SKY: C(136, 180, 216),
@@ -49,7 +49,7 @@ export class Fx {
   count = 0;
   private pool: Particle[] = [];
   private live: Particle[] = [];
-  readonly lights: { x: number; y: number; z: number; r: number; life: number; max: number }[] = [];
+  readonly lights: { x: number; y: number; z: number; r: number; life: number; max: number; color: Vec3; intensity: number }[] = [];
   private ambientTimer = 0;
   private auraTimer = 0;
   private barrierMark: Particle | null = null;
@@ -91,8 +91,8 @@ export class Fx {
     return !!p && this.live.includes(p);
   }
 
-  light(x: number, y: number, z: number, r: number, life = 0.25): void {
-    this.lights.push({ x, y, z, r, life, max: life });
+  light(x: number, y: number, z: number, r: number, life = 0.25, color: Vec3 = GOLD, intensity = 1): void {
+    this.lights.push({ x, y, z, r, life, max: life, color, intensity });
   }
 
   update(dt: number): void {
@@ -161,16 +161,90 @@ export class Fx {
   }
 
   hit(x: number, y: number, z: number, color: Vec3 = WHITE, big = false): void {
-    this.spawn('burst', x, y, z, { size: big ? 1.1 : 0.7, life: 0.22, color, rot: Math.random() * 6 });
-    const n = big ? 9 : 5;
-    for (let i = 0; i < n; i++) {
-      const a = Math.random() * 6.283, s = 2.5 + Math.random() * 3.5;
-      this.spawn('spark', x, y, z, { size: 0.16 + Math.random() * 0.14, life: 0.25 + Math.random() * 0.2, color, vx: Math.cos(a) * s, vy: 1 + Math.random() * 3, vz: Math.sin(a) * s, gravity: 9, drag: 2, rot: a });
+    // Bold impact starburst + hot inner flash on crits
+    this.spawn('burst', x, y, z, { size: big ? 1.48 : 0.94, life: big ? 0.28 : 0.22, color, rot: Math.random() * 6 });
+    if (big) {
+      this.spawn('burst', x, y, z, { size: 0.86, life: 0.16, color: WHITE, rot: Math.random() * 6 });
+      this.spawn('shock', x, y - 0.35, z, { size: 1.75, life: 0.32, color, ground: true, rot: Math.random() * 6 });
     }
-    this.light(x, y, z, big ? 5 : 3.5, 0.14);
+    // Crisp impact shock ring
+    this.spawn('ring', x, y, z, { size: big ? 1.55 : 1.02, life: big ? 0.28 : 0.21, color, alpha: 0.95 });
+
+    // Heavy directional sparks bursting outward
+    const sparks = big ? 20 : 11;
+    for (let i = 0; i < sparks; i++) {
+      const a = Math.random() * 6.283;
+      const s = (big ? 3.4 : 2.6) + Math.random() * (big ? 5.2 : 3.8);
+      const sc = i % 4 === 0 ? WHITE : color;
+      this.spawn('spark', x, y, z, {
+        size: (big ? 0.22 : 0.17) + Math.random() * 0.16,
+        life: (big ? 0.32 : 0.26) + Math.random() * 0.24,
+        color: sc,
+        vx: Math.cos(a) * s,
+        vy: 1.4 + Math.random() * (big ? 4.4 : 3.2),
+        vz: Math.sin(a) * s,
+        gravity: 9.5,
+        drag: 1.8,
+        rot: a,
+      });
+    }
+
+    // Radial kinetic impact streaks
+    const streaks = big ? 7 : 4;
+    for (let i = 0; i < streaks; i++) {
+      const a = (i / streaks) * 6.283 + (Math.random() - 0.5) * 0.4;
+      const spd = (big ? 5.2 : 3.8) + Math.random() * 2.5;
+      this.spawn('streak', x + Math.cos(a) * 0.22, y + (Math.random() - 0.5) * 0.25, z + Math.sin(a) * 0.22, {
+        size: big ? 0.72 : 0.52,
+        life: big ? 0.19 : 0.14,
+        color: i % 2 === 0 ? color : WHITE,
+        alpha: 0.92,
+        vx: Math.cos(a) * spd,
+        vy: (Math.random() - 0.25) * 1.6,
+        vz: Math.sin(a) * spd,
+        drag: 4,
+        rot: a,
+      });
+    }
+
+    // Punchy impact debris / smoke puffs
+    const puffs = big ? 5 : 3;
+    for (let i = 0; i < puffs; i++) {
+      const a = Math.random() * 6.283, s = 1.2 + Math.random() * 2.2;
+      this.spawn('puff', x, y - 0.1, z, {
+        size: (big ? 0.26 : 0.18) + Math.random() * 0.14,
+        grow: 0.75,
+        life: 0.34 + Math.random() * 0.16,
+        color: i === 0 ? color : DUST,
+        alpha: 0.78,
+        vx: Math.cos(a) * s,
+        vy: 0.6 + Math.random() * 1.4,
+        vz: Math.sin(a) * s,
+        drag: 3,
+      });
+    }
+
+    this.light(x, y, z, big ? 8.8 : 5.6, big ? 0.22 : 0.16, color, big ? 1.5 : 1.05);
+    if (big) this.game.shake(0.14);
   }
   slash(e: AnyEntity, radius: number, color: Vec3 = WHITE): void {
-    this.spawn('slash', e.x, e.y + 0.8 * e.scale, e.z, { size: radius, life: 0.3, color, ground: true, rot: -e.yaw });
+    this.spawn('slash', e.x, e.y + 0.8 * e.scale, e.z, { size: radius * 1.06, life: 0.32, color, ground: true, rot: -e.yaw });
+    for (let i = 0; i < 5; i++) {
+      const a = e.yaw + (i - 2) * 0.42;
+      const dist = radius * (0.55 + Math.random() * 0.4);
+      const sx = e.x - Math.sin(a) * dist, sz = e.z + Math.cos(a) * dist;
+      this.spawn('spark', sx, e.y + 0.85 * e.scale, sz, {
+        size: 0.16 + Math.random() * 0.08,
+        life: 0.22 + Math.random() * 0.12,
+        color,
+        vx: -Math.sin(a) * 2.4,
+        vy: 0.9 + Math.random() * 1.2,
+        vz: Math.cos(a) * 2.4,
+        gravity: 5,
+        drag: 2.2,
+      });
+    }
+    this.light(e.x - Math.sin(e.yaw) * radius * 0.45, e.y + 1.0, e.z + Math.cos(e.yaw) * radius * 0.45, Math.max(4.5, radius * 2.1), 0.15, color, 0.85);
   }
   dust(x: number, y: number, z: number, n = 2, color: Vec3 = DUST): void {
     for (let i = 0; i < n; i++) {
@@ -181,26 +255,32 @@ export class Fx {
     }
   }
   poof(e: AnyEntity, color: Vec3 = WHITE): void {
-    for (let i = 0; i < 9; i++) {
-      const a = Math.random() * 6.283, s = 1 + Math.random() * 1.6;
-      this.spawn('puff', e.x, e.y + e.height * 0.4, e.z, { size: 0.3 + Math.random() * 0.25, grow: 0.8, life: 0.55, color, alpha: 0.85, vx: Math.cos(a) * s, vy: 0.6 + Math.random() * 1.6, vz: Math.sin(a) * s, drag: 2.5 });
+    for (let i = 0; i < 14; i++) {
+      const a = Math.random() * 6.283, s = 1.2 + Math.random() * 2.2;
+      this.spawn('puff', e.x, e.y + e.height * 0.4, e.z, { size: 0.32 + Math.random() * 0.28, grow: 0.85, life: 0.58, color, alpha: 0.88, vx: Math.cos(a) * s, vy: 0.7 + Math.random() * 1.9, vz: Math.sin(a) * s, drag: 2.4 });
     }
-    this.spawn('ring', e.x, e.y + 0.08, e.z, { size: 1.5, life: 0.4, color, ground: true });
+    for (let i = 0; i < 10; i++) {
+      const a = Math.random() * 6.283, s = 2.2 + Math.random() * 3.2;
+      this.spawn('spark', e.x, e.y + e.height * 0.45, e.z, { size: 0.18 + Math.random() * 0.1, life: 0.4 + Math.random() * 0.25, color: i % 3 === 0 ? GOLD : color, vx: Math.cos(a) * s, vy: 1.6 + Math.random() * 2.8, vz: Math.sin(a) * s, gravity: 7.5, drag: 1.6 });
+    }
+    this.spawn('ring', e.x, e.y + 0.08, e.z, { size: 1.85, life: 0.42, color, ground: true });
+    this.light(e.x, e.y + 0.8, e.z, 6.5, 0.22, color, 1.0);
   }
   levelUp(e: AnyEntity): void {
-    this.spawn('beam', e.x, e.y + 2.4, e.z, { size: 0.42, aspect: 5.5, life: 1.0, color: GOLD, alpha: 1.3, follow: e, dy: 2.4 });
-    for (let k = 0; k < 3; k++) setTimeout(() => this.spawn('ring', e.x, e.y + 0.08, e.z, { size: 2.6, life: 0.7, color: GOLD, ground: true }), k * 160);
-    for (let i = 0; i < 26; i++) {
-      const a = Math.random() * 6.283, r = 0.3 + Math.random() * 0.8;
-      this.spawn('spark', e.x + Math.cos(a) * r, e.y + Math.random() * 0.5, e.z + Math.sin(a) * r, { size: 0.2, life: 0.8 + Math.random() * 0.7, color: GOLD, vy: 1.5 + Math.random() * 2.5, drag: 0.6 });
+    this.spawn('beam', e.x, e.y + 2.4, e.z, { size: 0.48, aspect: 5.8, life: 1.1, color: GOLD, alpha: 1.35, follow: e, dy: 2.4 });
+    for (let k = 0; k < 3; k++) setTimeout(() => this.spawn('ring', e.x, e.y + 0.08, e.z, { size: 2.8, life: 0.75, color: GOLD, ground: true }), k * 160);
+    for (let i = 0; i < 34; i++) {
+      const a = Math.random() * 6.283, r = 0.3 + Math.random() * 0.95;
+      this.spawn('spark', e.x + Math.cos(a) * r, e.y + Math.random() * 0.5, e.z + Math.sin(a) * r, { size: 0.22, life: 0.85 + Math.random() * 0.7, color: i % 3 === 0 ? HOLY : GOLD, vy: 1.6 + Math.random() * 2.8, drag: 0.6 });
     }
-    this.light(e.x, e.y + 1.5, e.z, 9, 0.9);
+    this.light(e.x, e.y + 1.5, e.z, 13, 1.0, HOLY, 1.55);
   }
   heal(e: AnyEntity, color: Vec3 = LEAFY): void {
-    for (let i = 0; i < 7; i++) {
-      this.spawn('heal', e.x + (Math.random() - 0.5) * 0.9, e.y + 0.3 + Math.random() * 0.8, e.z + (Math.random() - 0.5) * 0.9, { size: 0.16, life: 0.8 + Math.random() * 0.4, color, vy: 0.9 + Math.random() * 0.6 });
+    for (let i = 0; i < 10; i++) {
+      this.spawn('heal', e.x + (Math.random() - 0.5) * 1.0, e.y + 0.3 + Math.random() * 0.8, e.z + (Math.random() - 0.5) * 1.0, { size: 0.18, life: 0.8 + Math.random() * 0.4, color, vy: 1.0 + Math.random() * 0.7 });
     }
-    this.spawn('ring', e.x, e.y + 0.08, e.z, { size: 1.6, life: 0.5, color, ground: true });
+    this.spawn('ring', e.x, e.y + 0.08, e.z, { size: 1.8, life: 0.52, color, ground: true });
+    this.light(e.x, e.y + 1.1, e.z, 6.5, 0.42, color, 1.05);
   }
   sparkle(x: number, y: number, z: number, color: Vec3 = GOLD, n = 6): void {
     for (let i = 0; i < n; i++) {
@@ -216,36 +296,47 @@ export class Fx {
   }
   blast(x: number, y: number, z: number, r: number, element: Element, heavy = false): void {
     const col = ELEMENT_COLOR[element];
-    this.spawn('ring', x, y + 0.08, z, { size: r, life: 0.42, color: col, ground: true });
-    this.spawn('burst', x, y + 0.6, z, { size: Math.min(2.2, 0.6 + r * 0.35), life: 0.26, color: col, rot: Math.random() * 6 });
-    const n = Math.round(6 + r * 3);
+    this.spawn('ring', x, y + 0.08, z, { size: r * 1.08, life: 0.46, color: col, ground: true });
+    this.spawn('shock', x, y + 0.09, z, { size: r * 0.92, life: 0.38, color: col, ground: true, rot: Math.random() * 6 });
+    this.spawn('burst', x, y + 0.65, z, { size: Math.min(2.8, 0.85 + r * 0.42), life: 0.3, color: col, rot: Math.random() * 6 });
+    this.spawn('burst', x, y + 0.65, z, { size: Math.min(1.6, 0.48 + r * 0.22), life: 0.18, color: WHITE, rot: Math.random() * 6 });
+    const n = Math.round(12 + r * 5);
     for (let i = 0; i < n; i++) {
-      const a = Math.random() * 6.283, s = 1.5 + Math.random() * r * 1.2;
-      if (element === 'fire') this.spawn('spark', x, y + 0.3, z, { size: 0.2, life: 0.5, color: FLAME, vx: Math.cos(a) * s, vy: 2 + Math.random() * 3, vz: Math.sin(a) * s, gravity: 6, drag: 1.5 });
-      else if (element === 'frost') this.spawn('mote', x + Math.cos(a) * r * 0.6, y + 0.3, z + Math.sin(a) * r * 0.6, { size: 0.08, life: 0.9, color: WHITE, vy: 1.4 + Math.random(), sway: 0.6 });
-      else this.spawn('puff', x + Math.cos(a) * r * 0.4, y + 0.1, z + Math.sin(a) * r * 0.4, { size: 0.25, grow: 0.7, life: 0.5, color: element === 'physical' ? DUST : col, alpha: 0.7, vx: Math.cos(a) * s * 0.6, vy: 0.8, vz: Math.sin(a) * s * 0.6, drag: 2 });
+      const a = Math.random() * 6.283, s = 2.0 + Math.random() * r * 1.6;
+      if (element === 'fire') {
+        this.spawn(i % 4 === 0 ? 'puff' : 'spark', x, y + 0.3, z, { size: i % 4 === 0 ? 0.34 : 0.24, grow: i % 4 === 0 ? 0.8 : 0, life: 0.52, color: i % 3 === 0 ? GOLD : FLAME, vx: Math.cos(a) * s, vy: 2.2 + Math.random() * 3.8, vz: Math.sin(a) * s, gravity: 6.5, drag: 1.4 });
+      } else if (element === 'frost') {
+        this.spawn(i % 2 === 0 ? 'spark' : 'mote', x + Math.cos(a) * r * 0.55, y + 0.35, z + Math.sin(a) * r * 0.55, { size: i % 2 === 0 ? 0.2 : 0.1, life: 0.78, color: i % 3 === 0 ? WHITE : FROST, vx: Math.cos(a) * s * 0.55, vy: 1.5 + Math.random() * 1.6, vz: Math.sin(a) * s * 0.55, drag: 2, sway: 0.55 });
+      } else if (element === 'holy' || element === 'storm') {
+        this.spawn('spark', x, y + 0.35, z, { size: 0.22 + Math.random() * 0.1, life: 0.46, color: i % 3 === 0 ? WHITE : col, vx: Math.cos(a) * s, vy: 2.0 + Math.random() * 3.4, vz: Math.sin(a) * s, gravity: 7, drag: 1.5 });
+      } else {
+        this.spawn(i % 2 === 0 ? 'spark' : 'puff', x + Math.cos(a) * r * 0.35, y + 0.2, z + Math.sin(a) * r * 0.35, { size: i % 2 === 0 ? 0.2 : 0.3, grow: i % 2 === 0 ? 0 : 0.75, life: 0.52, color: element === 'physical' ? DUST : col, alpha: 0.8, vx: Math.cos(a) * s * 0.7, vy: 1.0 + Math.random() * 2.0, vz: Math.sin(a) * s * 0.7, gravity: i % 2 === 0 ? 7 : 0, drag: 2 });
+      }
     }
-    if (element === 'storm') this.spawn('beam', x, y + 2.5, z, { size: 0.35, aspect: 6, life: 0.35, color: GOLD });
-    this.light(x, y + 1, z, Math.max(4, r * 1.6), 0.25);
-    if (heavy) this.game.shake(0.35);
+    if (element === 'storm' || element === 'holy') {
+      this.spawn('beam', x, y + 2.6, z, { size: 0.42, aspect: 6.2, life: 0.38, color: col });
+    }
+    this.light(x, y + 1.1, z, Math.max(6.5, r * 2.2), heavy ? 0.42 : 0.3, col, heavy ? 1.65 : 1.35);
+    if (heavy) this.game.shake(0.38);
   }
   chain(ax: number, ay: number, az: number, bx: number, by: number, bz: number, element: Element): void {
     const col = ELEMENT_COLOR[element];
-    const n = Math.max(3, Math.round(Math.hypot(bx - ax, bz - az) * 1.4));
+    const n = Math.max(5, Math.round(Math.hypot(bx - ax, bz - az) * 1.9));
     for (let i = 0; i <= n; i++) {
-      const k = i / n, j = (Math.random() - 0.5) * 0.35;
-      this.spawn('spark', ax + (bx - ax) * k + j, ay + (by - ay) * k + Math.abs(j), az + (bz - az) * k - j, { size: 0.18, life: 0.22, color: col, rot: Math.random() * 6 });
+      const k = i / n, j = (Math.random() - 0.5) * 0.38;
+      this.spawn('spark', ax + (bx - ax) * k + j, ay + (by - ay) * k + Math.abs(j), az + (bz - az) * k - j, { size: 0.21, life: 0.25, color: i % 3 === 0 ? WHITE : col, rot: Math.random() * 6 });
     }
-    this.spawn('burst', bx, by, bz, { size: 0.6, life: 0.2, color: col, rot: Math.random() * 6 });
-    this.light(bx, by, bz, 4, 0.12);
+    this.spawn('burst', bx, by, bz, { size: 0.85, life: 0.24, color: col, rot: Math.random() * 6 });
+    this.light(bx, by, bz, 6.8, 0.2, col, 1.3);
   }
   nova(x: number, y: number, z: number, r: number, color: Vec3): void {
-    this.spawn('ring', x, y + 0.08, z, { size: r, life: 0.45, color, ground: true });
-    this.spawn('ring', x, y + 0.08, z, { size: r * 0.7, life: 0.35, color, ground: true });
-    for (let i = 0; i < 14; i++) {
-      const a = (i / 14) * 6.283;
-      this.spawn('spark', x, y + 0.5, z, { size: 0.16, life: 0.35, color, vx: Math.cos(a) * r * 2.4, vy: 0.4, vz: Math.sin(a) * r * 2.4, drag: 3 });
+    this.spawn('ring', x, y + 0.08, z, { size: r * 1.05, life: 0.48, color, ground: true });
+    this.spawn('shock', x, y + 0.09, z, { size: r * 0.85, life: 0.4, color, ground: true, rot: Math.random() * 6 });
+    for (let i = 0; i < 22; i++) {
+      const a = (i / 22) * 6.283;
+      this.spawn('spark', x, y + 0.5, z, { size: 0.2, life: 0.42, color: i % 4 === 0 ? WHITE : color, vx: Math.cos(a) * r * 2.7, vy: 0.6 + Math.random() * 0.8, vz: Math.sin(a) * r * 2.7, drag: 2.8 });
     }
+    this.light(x, y + 1.0, z, Math.max(7, r * 2.1), 0.38, color, 1.45);
   }
   lootBeam(e: AnyEntity, rarity: Rarity): Particle | null {
     const tall = rarity === 'unique' || rarity === 'legendary';
@@ -274,10 +365,10 @@ export class Fx {
   }
   muzzle(e: AnyEntity, color: Vec3 = CYAN, big = false): Vec3 {
     const m = this.muzzleOf(e);
-    this.spawn('burst', m[0], m[1], m[2], { size: big ? 0.75 : 0.45, life: 0.16, color, rot: Math.random() * 6 });
-    this.spawn('ring', m[0], m[1], m[2], { size: big ? 0.6 : 0.35, life: 0.18, color, alpha: 0.9 });
-    this.bits(m[0], m[1], m[2], big ? 6 : 3, color, 3);
-    this.light(m[0], m[1], m[2], big ? 7 : 4.5, 0.12);
+    this.spawn('burst', m[0], m[1], m[2], { size: big ? 0.85 : 0.52, life: 0.18, color, rot: Math.random() * 6 });
+    this.spawn('ring', m[0], m[1], m[2], { size: big ? 0.72 : 0.42, life: 0.2, color, alpha: 0.95 });
+    this.bits(m[0], m[1], m[2], big ? 9 : 5, color, 3.6);
+    this.light(m[0], m[1], m[2], big ? 9 : 6, 0.16, color, big ? 1.35 : 1.05);
     return m;
   }
   shock(x: number, y: number, z: number, r: number, color: Vec3 = CYAN, life = 0.45): void {
@@ -293,12 +384,12 @@ export class Fx {
       this.spawn('burst', x, y + 1.2, z, { size: r * 0.5, life: 0.4, color, rot: Math.random() * 6 });
       this.spawn('sigil', x, y + 0.1, z, { size: r * 1.05, life: 1.2, color, ground: true });
     }
-    this.bits(x, y + 0.4, z, huge ? 40 : 10, color, huge ? 9 : 5);
-    for (let i = 0; i < (huge ? 24 : 8); i++) {
-      const a = Math.random() * 6.283, s = (huge ? 8 : 4) * (0.5 + Math.random());
-      this.spawn('spark', x, y + 0.3, z, { size: 0.2, life: 0.5, color, vx: Math.cos(a) * s, vy: 2 + Math.random() * 4, vz: Math.sin(a) * s, gravity: 8, drag: 1.2 });
+    this.bits(x, y + 0.4, z, huge ? 44 : 14, color, huge ? 9 : 5);
+    for (let i = 0; i < (huge ? 28 : 12); i++) {
+      const a = Math.random() * 6.283, s = (huge ? 8 : 4.5) * (0.5 + Math.random());
+      this.spawn('spark', x, y + 0.3, z, { size: 0.22, life: 0.52, color, vx: Math.cos(a) * s, vy: 2 + Math.random() * 4, vz: Math.sin(a) * s, gravity: 8, drag: 1.2 });
     }
-    this.light(x, y + 2, z, huge ? 22 : 8, huge ? 0.9 : 0.3);
+    this.light(x, y + 2, z, huge ? 24 : 11, huge ? 0.95 : 0.38, color, huge ? 1.7 : 1.4);
     this.game.shake(huge ? 1 : 0.35);
     if (huge) this.game.rumble(1, 400);
   }
@@ -306,19 +397,21 @@ export class Fx {
     this.spawn('sigil', x, y + 0.1, z, { size: r, life: 0.9, color: MAGENTA, ground: true });
     this.shock(x, y, z, r, MAGENTA, 0.55);
     setTimeout(() => this.shock(x, y, z, r * 0.7, CYAN, 0.45), 90);
-    for (let i = 0; i < 30; i++) {
+    for (let i = 0; i < 34; i++) {
       const a = Math.random() * 6.283, d = r * Math.sqrt(Math.random());
       this.spawn('bit', x + Math.cos(a) * d, y + 0.3 + Math.random() * 2.2, z + Math.sin(a) * d, { size: 0.08 + Math.random() * 0.14, life: 0.5 + Math.random() * 0.6, color: Math.random() < 0.5 ? MAGENTA : CYAN, vy: 0.6, sway: 1.5 });
     }
-    this.light(x, y + 1, z, r * 1.6, 0.35);
+    this.light(x, y + 1, z, r * 1.9, 0.42, MAGENTA, 1.4);
   }
   hexShield(e: AnyEntity, life: number): void {
     this.spawn('hex', e.x, e.y + 0.95 * e.scale, e.z, { size: 1.3 * e.scale, life, color: CYAN, follow: e, dy: 0.95 * e.scale, alpha: 0.9 });
     this.shock(e.x, e.y, e.z, 2.2, CYAN, 0.4);
     this.bits(e.x, e.y + 1, e.z, 12, CYAN, 4);
+    this.light(e.x, e.y + 1, e.z, 7.5, 0.45, CYAN, 1.25);
   }
   vortex(x: number, y: number, z: number, r: number, life: number): Particle | null {
     this.spawn('sigil', x, y + 0.1, z, { size: r * 1.08, life, color: VOID, ground: true });
+    this.light(x, y + 1, z, Math.max(7, r * 1.8), Math.min(life, 0.8), VOID, 1.2);
     return this.spawn('vortex', x, y + 0.12, z, { size: r, life, color: VOID, ground: true });
   }
   suck(x: number, y: number, z: number, r: number): void {
@@ -331,7 +424,7 @@ export class Fx {
     this.spawn('burst', x, y + 1, z, { size: Math.min(3.5, r * 0.45), life: 0.35, color: VOID, rot: Math.random() * 6 });
     this.pillar(x, y, z, r * 0.6, VOID, false);
     this.shock(x, y, z, r * 1.3, MAGENTA, 0.6);
-    this.bits(x, y + 1, z, 26, VOID, 8);
+    this.bits(x, y + 1, z, 28, VOID, 8);
     this.game.shake(0.7);
   }
   overclock(e: AnyEntity, life: number): void {
@@ -341,14 +434,14 @@ export class Fx {
       const a = (i / 6) * 6.283;
       this.laser(e.x + Math.cos(a) * 1.4, e.y + 0.2, e.z + Math.sin(a) * 1.4, e.x + Math.cos(a) * 0.3, e.y + 2.6, e.z + Math.sin(a) * 0.3, CYAN, 0.16, 0.35, 'arc');
     }
-    this.bits(e.x, e.y + 1, e.z, 16, CYAN, 5);
-    this.light(e.x, e.y + 1.5, e.z, 9, 0.5);
+    this.bits(e.x, e.y + 1, e.z, 18, CYAN, 5);
+    this.light(e.x, e.y + 1.5, e.z, 11, 0.55, CYAN, 1.45);
   }
 
   private ambient(dt: number): void {
     const g = this.game, p = g.player;
     this.ambientTimer -= dt;
-    if (this.ambientTimer > 0 || this.live.length > MAX - 120 || !p) return;
+    if (this.ambientTimer > 0 || this.live.length > MAX - 160 || !p) return;
     this.ambientTimer = 0.09;
     const dungeon = g.world !== g.overworld;
     const kind = dungeon ? 'dust' : g.env.night > 0.6 ? 'fireflies' : g.biome.particles;
@@ -357,14 +450,28 @@ export class Fx {
     const y = g.world.surface(x, z);
     const [wx, wz] = g.env.wind;
     if (kind === 'fireflies') {
-      this.spawn('mote', x, y + 0.4 + Math.random() * 1.6, z, { size: 0.09, life: 3 + Math.random() * 2, color: WHITE, alpha: 1, vx: (Math.random() - 0.5) * 0.5, vz: (Math.random() - 0.5) * 0.5, sway: 0.5 });
+      this.spawn('mote', x, y + 0.4 + Math.random() * 1.6, z, { size: 0.11, life: 3 + Math.random() * 2, color: HOLY, alpha: 1, vx: (Math.random() - 0.5) * 0.5, vz: (Math.random() - 0.5) * 0.5, sway: 0.5 });
     } else if (kind === 'petals' || kind === 'leaves') {
       const col = kind === 'petals' ? C(232, 150, 150) : (Math.random() < 0.5 ? C(232, 164, 48) : C(224, 92, 70));
       this.spawn('leaf', x, y + 3 + Math.random() * 3, z, { size: 0.09, life: 5, color: col, vx: wx * 0.9, vy: -0.75, vz: wz * 0.9, sway: 0.7, rot: Math.random() * 6, spin: 1.5 });
     } else if (kind === 'snow') {
       this.spawn('mote', x, y + 2 + Math.random() * 5, z, { size: 0.06, life: 5, color: WHITE, alpha: 1, vx: wx * 0.6, vy: -0.9, vz: wz * 0.6, sway: 0.4 });
-    } else if (Math.random() < 0.6) {
-      this.spawn('mote', x, y + 0.3 + Math.random() * 2.2, z, { size: 0.045, life: 4, color: DUST, alpha: 0.7, vx: wx * (dungeon ? 0.05 : 0.35), vy: 0.08, vz: wz * (dungeon ? 0.05 : 0.35), sway: 0.3 });
+    } else if (Math.random() < 0.65) {
+      this.spawn('mote', x, y + 0.3 + Math.random() * 2.2, z, { size: dungeon ? 0.055 : 0.045, life: 4, color: dungeon ? GOLD : DUST, alpha: 0.78, vx: wx * (dungeon ? 0.05 : 0.35), vy: 0.12, vz: wz * (dungeon ? 0.05 : 0.35), sway: 0.32 });
+    }
+    // Warm rising embers from nearby dungeon torches, campfires, beacons, and town lamps
+    if ((dungeon || g.env.night > 0.35) && Math.random() < 0.45) {
+      g.world.forEachProp(p.x, p.z, 22, (pr: { def: { id?: string; light?: { flicker?: boolean; y: number } }; x: number; y: number; z: number; scale: number }) => {
+        if (!pr.def.light?.flicker || pr.def.id === 'house' || Math.random() > 0.25) return;
+        this.spawn('spark', pr.x + (Math.random() - 0.5) * 0.25, pr.y + pr.def.light.y * pr.scale + 0.1, pr.z + (Math.random() - 0.5) * 0.25, {
+          size: 0.08 + Math.random() * 0.05,
+          life: 0.65 + Math.random() * 0.45,
+          color: Math.random() < 0.5 ? FLAME : GOLD,
+          vy: 0.9 + Math.random() * 0.8,
+          sway: 0.35,
+          drag: 0.8,
+        });
+      });
     }
   }
 
@@ -381,13 +488,14 @@ export class Fx {
       if (d.behavior === 'melee' || d.behavior === 'dash' || d.behavior === 'leap') return;
       const p = this.game.player, col = ELEMENT_COLOR[d.element as Element] ?? WHITE;
       const fx = -Math.sin(p.yaw), fz = Math.cos(p.yaw);
-      const x = p.x + fx * 0.45, y = p.y + 1.35, z = p.z + fz * 0.45;
-      this.spawn('burst', x, y, z, { size: 0.42, life: 0.18, color: col, rot: Math.random() * 6 });
-      for (let i = 0; i < 5; i++) {
+      const x = p.x + fx * 0.5, y = p.y + 1.35, z = p.z + fz * 0.5;
+      this.spawn('burst', x, y, z, { size: 0.62, life: 0.22, color: col, rot: Math.random() * 6 });
+      this.spawn('ring', p.x, p.y + 0.1, p.z, { size: 1.55, life: 0.32, color: col, ground: true, alpha: 0.9 });
+      for (let i = 0; i < 9; i++) {
         const a = Math.random() * 6.283;
-        this.spawn('spark', x, y, z, { size: 0.12, life: 0.3, color: col, vx: Math.cos(a) * 1.6 + fx * 1.5, vy: 0.8 + Math.random(), vz: Math.sin(a) * 1.6 + fz * 1.5, drag: 3 });
+        this.spawn('spark', x, y, z, { size: 0.15 + Math.random() * 0.08, life: 0.34, color: i % 3 === 0 ? WHITE : col, vx: Math.cos(a) * 2.1 + fx * 1.9, vy: 0.9 + Math.random() * 1.2, vz: Math.sin(a) * 2.1 + fz * 1.9, drag: 2.6 });
       }
-      this.light(x, y, z, 3.5, 0.12);
+      this.light(x, y, z, 7.2, 0.24, col, 1.25);
     });
     bus.on('monster:died', (m) => this.poof(m, [m.colors[0][0], m.colors[0][1], m.colors[0][2]]));
     bus.on('levelup', () => this.levelUp(this.game.player));
@@ -398,10 +506,14 @@ export class Fx {
       else if (d.entity.kind === 'player') this.dust(d.entity.x, d.entity.y, d.entity.z, 1);
     });
     bus.on('moveclick', (d) => this.click(d.x, d.y, d.z));
-    bus.on('attune', (d) => { this.heal(this.game.player, SKY); this.spawn('beam', d.x, d.y + 3, d.z, { size: 0.5, aspect: 6, life: 1.2, color: SKY }); });
-    bus.on('dash', (d) => { this.dust(d.x, d.y, d.z, 5, LEAFY); this.spawn('ring', d.x, d.y + 0.08, d.z, { size: 1.4, life: 0.35, color: WHITE, ground: true }); });
-    bus.on('evade', (d) => { this.dust(d.x, d.y, d.z, 4); });
-    bus.on('bolt:hit', (d) => { this.hit(d.x, d.y, d.z, ELEMENT_COLOR[d.element], !!d.big); if (d.big) this.spawn('ring', d.x, d.y, d.z, { size: 1.6, life: 0.35, color: ELEMENT_COLOR[d.element] }); });
+    bus.on('attune', (d) => { this.heal(this.game.player, SKY); this.spawn('beam', d.x, d.y + 3, d.z, { size: 0.52, aspect: 6, life: 1.2, color: SKY }); this.light(d.x, d.y + 1.8, d.z, 12, 0.9, SKY, 1.4); });
+    bus.on('dash', (d) => { this.dust(d.x, d.y, d.z, 6, LEAFY); this.spawn('ring', d.x, d.y + 0.08, d.z, { size: 1.55, life: 0.35, color: WHITE, ground: true }); });
+    bus.on('evade', (d) => { this.dust(d.x, d.y, d.z, 5); });
+    bus.on('bolt:hit', (d) => {
+      const col = ELEMENT_COLOR[d.element];
+      this.hit(d.x, d.y, d.z, col, !!d.big);
+      this.spawn('ring', d.x, d.y, d.z, { size: d.big ? 1.85 : 1.15, life: 0.34, color: col });
+    });
     bus.on('blast', (d) => this.blast(d.x, d.y, d.z, d.r, d.element, d.heavy));
     bus.on('chain', (d) => this.chain(d.from.x, d.from.y, d.from.z, d.to.x, d.to.y, d.to.z, d.element));
     bus.on('telegraph', (d) => {
@@ -411,16 +523,23 @@ export class Fx {
     });
     bus.on('hazard:cloud', (d) => this.spawn('cloud', d.x, d.y + 0.12, d.z, { size: d.r, life: d.life, color: d.color ?? this.danger, ground: true }));
     bus.on('slam', (d) => {
-      this.spawn('ring', d.x, d.y + 0.08, d.z, { size: d.r, life: 0.4, color: d.color ?? WHITE, ground: true });
-      this.dust(d.x, d.y, d.z, d.heavy ? 9 : 4);
+      const col = d.color ?? WHITE;
+      this.spawn('ring', d.x, d.y + 0.08, d.z, { size: d.r, life: 0.42, color: col, ground: true });
+      this.spawn('shock', d.x, d.y + 0.09, d.z, { size: d.r * 0.85, life: 0.36, color: col, ground: true, rot: Math.random() * 6 });
+      this.dust(d.x, d.y, d.z, d.heavy ? 14 : 7);
+      for (let i = 0; i < (d.heavy ? 12 : 6); i++) {
+        const a = Math.random() * 6.283, s = 2.2 + Math.random() * d.r * 1.1;
+        this.spawn('spark', d.x, d.y + 0.25, d.z, { size: 0.18, life: 0.35, color: col, vx: Math.cos(a) * s, vy: 1.5 + Math.random() * 2.4, vz: Math.sin(a) * s, gravity: 9, drag: 1.8 });
+      }
+      this.light(d.x, d.y + 0.9, d.z, Math.max(6, d.r * 1.8), 0.28, col, d.heavy ? 1.4 : 1.0);
       if (d.heavy) this.game.shake(0.45);
     });
     bus.on('shot:hit', (d) => { this.hit(d.x, d.y, d.z, this.danger, false); });
-    bus.on('found', (d) => { if (d.x !== undefined) this.sparkle(d.x, (d.y ?? 0) + 0.6, d.z!, GOLD, 10); });
+    bus.on('found', (d) => { if (d.x !== undefined) this.sparkle(d.x, (d.y ?? 0) + 0.6, d.z!, GOLD, 12); });
     bus.on('boon', (d) => this.heal(d.entity, SKY));
-    bus.on('travel:arrive', (d) => { this.spawn('ring', d.x, d.y + 0.08, d.z, { size: 2.2, life: 0.6, color: SKY, ground: true }); this.sparkle(d.x, d.y + 1, d.z, SKY, 8); });
-    bus.on('charge:dust', (d) => this.dust(d.x, d.y, d.z, 2));
+    bus.on('travel:arrive', (d) => { this.spawn('ring', d.x, d.y + 0.08, d.z, { size: 2.4, life: 0.6, color: SKY, ground: true }); this.sparkle(d.x, d.y + 1, d.z, SKY, 12); this.light(d.x, d.y + 1.5, d.z, 10, 0.55, SKY, 1.3); });
+    bus.on('charge:dust', (d) => this.dust(d.x, d.y, d.z, 3));
     bus.on('guard', (d) => this.spawn('mark', d.entity.x, d.entity.y + 0.1, d.entity.z, { size: d.entity.radius * 2.8, life: d.t, color: SKY, ground: true, follow: d.entity, dy: 0.1 }));
-    bus.on('boss:spawn', (m) => { this.spawn('ring', m.x, m.y + 0.08, m.z, { size: 4, life: 0.8, color: INK, ground: true }); this.dust(m.x, m.y, m.z, 12, INK); });
+    bus.on('boss:spawn', (m) => { this.spawn('ring', m.x, m.y + 0.08, m.z, { size: 4.5, life: 0.85, color: VIOLET, ground: true }); this.dust(m.x, m.y, m.z, 16, INK); this.light(m.x, m.y + 1.8, m.z, 13, 0.75, VIOLET, 1.5); });
   }
 }

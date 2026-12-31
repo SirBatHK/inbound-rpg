@@ -15,7 +15,7 @@ export const RENDER = {
   SCALE_START: 0.8, SCALE_LITE: 0.62,
   ENTITY_DPR_MAX: 2,
   MAX_CASTERS: 24,
-  MAX_LIGHTS: 8,
+  MAX_LIGHTS: 16,
   MAX_BLIPS: 32,
 };
 

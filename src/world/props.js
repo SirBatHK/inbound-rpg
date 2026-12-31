@@ -215,7 +215,7 @@ void mat_rock(vec3 q, float mat, Prop pr, inout Surf s) {
 
 registerProp({
   id: 'crystal', reach: 0.9, height: 2.0, collide: 0.55, scale: [0.8, 1.5], map: [0.5, 0.8, 0.95],
-  light: { color: [0.35, 0.75, 1.0], radius: 5, y: 1.0, always: true },
+  light: { color: [0.32, 0.82, 1.0], radius: 8.5, y: 1.0, always: true },
   glsl: glsl`
 float crystalShard(vec3 q, float r, float h) {
   float hx = max(abs(q.x) * 0.866 + abs(q.z) * 0.5, abs(q.z));
@@ -265,7 +265,7 @@ void mat_stone(vec3 q, float mat, Prop pr, inout Surf s) {
 
 registerProp({
   id: 'house', reach: 3.4, height: 4.5, collide: 2.5, map: [0.75, 0.42, 0.3],
-  light: { color: [1.0, 0.72, 0.4], radius: 6, y: 1.4, forward: 2.3 },
+  light: { color: [1.0, 0.74, 0.36], radius: 8.5, y: 1.4, forward: 2.3, flicker: true },
   glsl: glsl`
 float sdf_house(vec3 q, Prop pr, out float mat) {
   float body = sdBox(q - vec3(0.0, 1.25, 0.0), vec3(2.2, 1.25, 1.7));
@@ -339,7 +339,7 @@ void mat_house(vec3 q, float mat, Prop pr, inout Surf s) {
 
 registerProp({
   id: 'lamp', reach: 0.35, height: 3.0, collide: 0.15, map: [1.0, 0.85, 0.5],
-  light: { color: [1.0, 0.7, 0.36], radius: 9, y: 2.5 },
+  light: { color: [1.0, 0.74, 0.34], radius: 13.5, y: 2.5, always: true, flicker: true },
   glsl: glsl`
 float sdf_lamp(vec3 q, Prop pr, out float mat) {
   float post = min(sdCylinder(q, 0.055, 2.35), sdCylinder(q, 0.13, 0.25));
@@ -359,7 +359,7 @@ void mat_lamp(vec3 q, float mat, Prop pr, inout Surf s) {
 
 registerProp({
   id: 'waystone', reach: 1.1, height: 3.9, collide: 0.75, map: [0.4, 0.9, 1.0],
-  light: { color: [0.35, 0.8, 1.0], radius: 8, y: 3.2, always: true },
+  light: { color: [0.35, 0.84, 1.0], radius: 11, y: 3.2, always: true },
   glsl: glsl`
 float sdf_waystone(vec3 q, Prop pr, out float mat) {
   float base = min(sdCylinder(q, 1.05, 0.16), sdCylinder(q, 0.75, 0.32));
@@ -622,7 +622,7 @@ void mat_chest(vec3 q, float mat, Prop pr, inout Surf s) {
 
 registerProp({
   id: 'beacon', reach: 1.5, height: 9.2, collide: 1.2, map: [0.95, 0.6, 0.3],
-  light: { color: [1.0, 0.7, 0.36], radius: 13, y: 8.4, always: true },
+  light: { color: [1.0, 0.72, 0.34], radius: 16, y: 8.4, always: true, flicker: true },
   glsl: glsl`
 float sdf_beacon(vec3 q, Prop pr, out float mat) {
   float tower = sdTaper(q, vec3(0.0, 0.0, 0.0), vec3(0.0, 7.3, 0.0), 1.2, 0.82);
@@ -768,7 +768,7 @@ void mat_tent(vec3 q, float mat, Prop pr, inout Surf s) {
 
 registerProp({
   id: 'campfire', reach: 0.68, height: 0.95, collide: 0.5, map: [0.9, 0.5, 0.3],
-  light: { color: [1.0, 0.7, 0.36], radius: 8, y: 0.6, always: true },
+  light: { color: [1.0, 0.66, 0.28], radius: 12.5, y: 0.6, always: true, flicker: true },
   glsl: glsl`
 float sdf_campfire(vec3 q, Prop pr, out float mat) {
   float sec = TAU / 7.0;
@@ -878,7 +878,7 @@ void mat_delve(vec3 q, float mat, Prop pr, inout Surf s) {
 
 registerProp({
   id: 'torch', reach: 0.4, height: 2.35, collide: 0.15, map: [1.0, 0.7, 0.4],
-  light: { color: [1.0, 0.7, 0.36], radius: 8, y: 2.05, always: true },
+  light: { color: [1.0, 0.68, 0.3], radius: 12.5, y: 2.05, always: true, flicker: true },
   glsl: glsl`
 float sdf_torch(vec3 q, Prop pr, out float mat) {
   float post = sdCylinder(q, 0.055, 1.78);
@@ -896,7 +896,7 @@ void mat_torch(vec3 q, float mat, Prop pr, inout Surf s) {
 
 registerProp({
   id: 'spire', reach: 1.85, height: 8.9, collide: 1.35, map: [0.85, 0.28, 0.22],
-  light: { color: [1.0, 0.45, 0.25], radius: 11, y: 4.2, always: true },
+  light: { color: [1.0, 0.48, 0.24], radius: 15, y: 4.2, always: true, flicker: true },
   glsl: glsl`
 float sdf_spire(vec3 q, Prop pr, out float mat) {
   float base1 = sdCylinder(q, 1.62, 0.24);

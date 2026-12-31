@@ -422,8 +422,9 @@ export class Skills {
       }
       if (s.particle) {
         s.particle.x = s.x; s.particle.y = s.y; s.particle.z = s.z;
-        if (Math.random() < 0.6) g.fx.spawn(s.ctx.P.laser ? 'bit' : 'spark', s.x, s.y, s.z, { size: s.ctx.P.laser ? 0.06 : 0.15, life: 0.25, color: s.ctx.P.laser ? CYBER.CYAN : s.ctx.P.goldCoin ? FX_COLORS.GOLD : ELEMENT_COLOR[s.element], vy: 0.8 });
-        g.fx.light(s.x, s.y, s.z, 5, 0.05);
+        const pCol = s.ctx.P.laser ? CYBER.CYAN : s.ctx.P.goldCoin ? FX_COLORS.GOLD : ELEMENT_COLOR[s.element];
+        if (Math.random() < 0.78) g.fx.spawn(s.ctx.P.laser ? 'bit' : 'spark', s.x, s.y, s.z, { size: s.ctx.P.laser ? 0.08 : 0.18, life: 0.28, color: pCol, vy: 0.9 });
+        g.fx.light(s.x, s.y, s.z, 7.5, 0.08, pCol, 1.15);
       }
       if (done) {
         g.fx.release(s.particle);

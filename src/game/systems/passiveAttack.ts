@@ -69,6 +69,9 @@ export class PassiveAttackSystem {
       o.y = p.y + 1.65 + Math.sin(t * 4.2 + i * 2) * 0.14;
       o.z = p.z + Math.sin(a) * 1.15;
     }
+    if (this.orbs.length > 0 && Math.random() < dt * 15) {
+      g.fx.light(p.x, p.y + 1.5, p.z, 5.2, 0.14, FX_COLORS.HOLY, 0.62);
+    }
 
     if (p.safe) return;
     this.timer -= dt;

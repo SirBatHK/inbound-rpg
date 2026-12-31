@@ -250,7 +250,7 @@ export class Discover {
         sway: 0.45,
         drag: 0.5,
       });
-      g.fx.light(rp.portalX, y + 1.4, rp.portalZ, 7.5, 0.34);
+      g.fx.light(rp.portalX, y + 1.4, rp.portalZ, 9.5, 0.36, CYBER.CYAN, 1.15);
     }
   }
 

@@ -122,20 +122,24 @@ vec4 fx_leaf(vec2 uv, float life, float seed, vec4 col) {
 registerFx('spark', glsl`
 vec4 fx_spark(vec2 uv, float life, float seed, vec4 col) {
   vec2 a = abs(uv) / mix(1.0, 0.35, life);
-  float d = min(a.x * 4.5 + a.y, a.y * 4.5 + a.x) - 0.95;
-  return over(mark(FX_INK, pen(d) * 0.9), mark(mix(FX_PAPER, col.rgb, 0.55 * hatch(uv, seed)), body(d)));
+  float d = min(a.x * 4.2 + a.y, a.y * 4.2 + a.x) - 0.96;
+  float glow = smoothstep(0.95, 0.12, length(uv)) * (1.0 - life * 0.8) * 0.55;
+  vec4 core = over(mark(FX_INK, pen(d) * 0.92), mark(mix(FX_PAPER, col.rgb, 0.45 + 0.45 * hatch(uv, seed)), body(d)));
+  return over(core, mark(mix(col.rgb, FX_PAPER, 0.28), glow));
 }`);
 
 registerFx('burst', glsl`
 vec4 fx_burst(vec2 uv, float life, float seed, vec4 col) {
   float r = length(uv), ang = atan(uv.y, uv.x);
-  float front = mix(0.4, 0.95, sqrt(life));
+  float front = mix(0.42, 0.96, sqrt(life));
   float spike = abs(fract(ang * 1.4324 + seed) - 0.5) * 2.0;
-  float d = r - front * mix(0.5, 1.0, spike);
-  float rays = step(0.86, fract(ang * 2.2282 + seed * 3.0)) * step(front * 0.95, r) * step(r, front * 1.25 + 0.05);
-  float show = step(life, 0.8);
-  vec4 star = over(mark(FX_INK, pen(d)), mark(mix(FX_PAPER, col.rgb, 0.5 * hatch(uv, seed)), body(d)));
-  return over(mark(FX_INK, rays * 0.9), star) * show;
+  float d = r - front * mix(0.48, 1.0, spike);
+  float rays = step(0.84, fract(ang * 2.2282 + seed * 3.0)) * step(front * 0.92, r) * step(r, front * 1.28 + 0.06);
+  float show = step(life, 0.84);
+  float halo = smoothstep(1.0, 0.1, r) * (1.0 - life) * 0.62;
+  vec4 star = over(mark(FX_INK, pen(d)), mark(mix(FX_PAPER, col.rgb, 0.4 + 0.5 * hatch(uv, seed)), body(d)));
+  vec4 burst = over(mark(FX_INK, rays * 0.92), star);
+  return over(burst, mark(mix(col.rgb, FX_PAPER, 0.35), halo)) * show;
 }`);
 
 registerFx('slash', glsl`
@@ -143,32 +147,37 @@ vec4 fx_slash(vec2 uv, float life, float seed, vec4 col) {
   float r = length(uv), ang = atan(uv.x, uv.y);
   float head = mix(1.9, -1.5, smoothstep(0.0, 0.55, life));
   float along = ang - head;
-  float sweep = step(0.0, along) * step(along, 1.9);
-  float taper = saturate(1.0 - along / 1.9);
-  float outer = r - 0.97, inner = (0.97 - 0.3 * taper) - r;
+  float sweep = step(0.0, along) * step(along, 1.95);
+  float taper = saturate(1.0 - along / 1.95);
+  float outer = r - 0.98, inner = (0.98 - 0.36 * taper) - r;
   float d = max(outer, inner);
-  float show = step(life, 0.72) * sweep;
-  float lines = (pen(r - 0.8) + pen(r - 0.66)) * step(1.0, along) * step(along, 2.6) * step(life, 0.6) * 0.7;
-  vec4 blade = over(mark(FX_INK, pen(d) * show), mark(mix(FX_PAPER, col.rgb, 0.35 * hatch(uv, seed)), body(d) * show));
-  return over(blade, mark(FX_INK, lines));
+  float show = step(life, 0.74) * sweep;
+  float lines = (pen(r - 0.8) + pen(r - 0.64)) * step(1.0, along) * step(along, 2.65) * step(life, 0.64) * 0.78;
+  float aura = smoothstep(0.18, 0.0, abs(r - 0.84)) * sweep * taper * (1.0 - life) * 0.45;
+  vec4 blade = over(mark(FX_INK, pen(d) * show), mark(mix(FX_PAPER, col.rgb, 0.42 + 0.35 * hatch(uv, seed)), body(d) * show));
+  return over(over(blade, mark(FX_INK, lines)), mark(col.rgb, aura));
 }`);
 
 registerFx('ring', glsl`
 vec4 fx_ring(vec2 uv, float life, float seed, vec4 col) {
-  float front = mix(0.25, 0.92, 1.0 - (1.0 - life) * (1.0 - life));
-  float a = pen(wobbly(uv, seed) - front) + pen(wobbly(uv, seed + 0.37) - front * 0.94) * 0.6;
-  return mark(col.rgb * 0.82, saturate(a) * step(life, 0.9) * min(col.a, 1.0));
+  float front = mix(0.22, 0.94, 1.0 - (1.0 - life) * (1.0 - life));
+  float wr = wobbly(uv, seed);
+  float a = pen(wr - front) + pen(wobbly(uv, seed + 0.37) - front * 0.93) * 0.68;
+  float glow = smoothstep(0.16, 0.0, abs(wr - front)) * (1.0 - life) * 0.42;
+  vec4 ring = mark(col.rgb * 0.9, saturate(a) * step(life, 0.92) * min(col.a, 1.0));
+  return over(ring, mark(mix(col.rgb, FX_PAPER, 0.3), glow * min(col.a, 1.0)));
 }`);
 
 registerFx('orb', glsl`
 vec4 fx_orb(vec2 uv, float life, float seed, vec4 col) {
   float r = length(uv), ang = atan(uv.y, uv.x);
   float turn = floor(uTime * 12.0) * 0.7;
-  float d = wobbly(uv, seed + turn * 0.1) - 0.55;
+  float d = wobbly(uv, seed + turn * 0.1) - 0.54;
   float swirl = smoothstep(0.25, 0.1, abs(fract(r * 2.6 - ang / 6.2832 + turn * 0.3) - 0.5));
-  float rays = step(0.8, fract(ang * 1.2732 + turn * 0.21)) * step(0.68, r) * step(r, 0.95);
-  vec4 ball = over(mark(FX_INK, pen(d)), mark(mix(FX_PAPER, col.rgb, swirl * 0.9), body(d)));
-  return over(ball, mark(col.rgb * 0.8, rays * 0.9));
+  float rays = step(0.78, fract(ang * 1.2732 + turn * 0.21)) * step(0.64, r) * step(r, 0.96);
+  float halo = smoothstep(1.0, 0.25, r) * 0.58;
+  vec4 ball = over(mark(FX_INK, pen(d)), mark(mix(FX_PAPER, col.rgb, swirl * 0.92), body(d)));
+  return over(over(ball, mark(col.rgb * 0.95, rays * 0.95)), mark(mix(col.rgb, FX_PAPER, 0.35), halo));
 }`);
 
 registerFx('puff', glsl`
