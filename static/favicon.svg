@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <pattern id="redHatch" width="4.4" height="4.4" patternUnits="userSpaceOnUse" patternTransform="rotate(-42)">
+      <rect width="4.4" height="4.4" fill="#e67a63"/>
+      <rect width="2.4" height="4.4" fill="#d4523a"/>
+    </pattern>
+    <pattern id="blueHatch" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+      <rect width="4" height="4" fill="#a8bed1"/>
+      <rect width="2.1" height="4" fill="#6b8ba8"/>
+    </pattern>
+  </defs>
+  <rect x="2.5" y="2.5" width="59" height="59" rx="13" fill="#f3ecdc" stroke="#3b2414" stroke-width="3.4"/>
+  <g stroke="#3b2414" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M32 13L49 20.5C49 36.5 42.5 47.5 32 53C21.5 47.5 15 36.5 15 20.5Z" fill="url(#blueHatch)" stroke-width="3.4"/>
+    <path d="M32 17.5L45 23C45 35.5 39.8 44 32 48.5C24.2 44 19 35.5 19 23Z" fill="url(#redHatch)" stroke-width="2.4"/>
+    <g transform="translate(32 33) rotate(-42)">
+      <path d="M-4.5 -24L0 -30L4.5 -24L4.5 8L-4.5 8Z" fill="url(#blueHatch)" stroke-width="3.2"/>
+      <line x1="0" y1="-26" x2="0" y2="6" stroke="#3b2414" stroke-width="2"/>
+      <path d="M-11 7C-7 9.5 7 9.5 11 7L10 12C6 14 -6 14 -10 12Z" fill="#e5b038" stroke-width="3"/>
+      <rect x="-3.4" y="12" width="6.8" height="11" rx="1.5" fill="#7d5336" stroke-width="3"/>
+      <circle cx="0" cy="25.5" r="4.2" fill="#e5b038" stroke-width="3"/>
+    </g>
+    <path d="M48 10L49.8 14.2L54 16L49.8 17.8L48 22L46.2 17.8L42 16L46.2 14.2Z" fill="#e5b038" stroke-width="2.2"/>
+  </g>
+</svg>
