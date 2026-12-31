@@ -10,7 +10,7 @@ import { equipFromBag, unequip, sortBag, freeSlots, type Outcome } from '../game
 import { applyAutoSalvagePreset, salvageBagByPetRules } from '../game/rules/pet';
 import { PET_LIST, petDisplayName } from '../game/systems/pet';
 import { AFFIX, MATERIAL, affixValue } from '../game/content/items';
-import { ATTRIBUTE_INFO, attrPointsEarned, attrPointsSpent, xpToNext, LEVEL_CAP, RESIST_CAP } from '../game/rules/stats';
+import { ATTRIBUTE_INFO, ATTR_STEPS, attrPointsEarned, attrPointsSpent, clampAttrDelta, xpToNext, LEVEL_CAP, RESIST_CAP, type AttrStep } from '../game/rules/stats';
 import { DIFFICULTY, difficultyMultipliers, formatMultiplier, sanitizeHellLevel } from '../game/content/monsters';
 import { BOONS } from '../game/content/boons';
 import { TONIC_TIERS, GAMBLE_KINDS } from '../game/systems/vendors';
@@ -405,9 +405,12 @@ function TownDifficultyBox() {
   );
 }
 
+let savedAttrStep: AttrStep = 1;
+
 export function CharacterPanel() {
   ui.rev.value;
   lang.value;
+  const [attrStep, setAttrStep] = useState<AttrStep>(savedAttrStep);
   const g = getGame(), p = g.player, c = p.char, d = p.build.derived, cls = p.build.cls;
   const base = p.build.derived.attrs;
   const res = d.resist;
@@ -416,10 +419,17 @@ export function CharacterPanel() {
   const attrSpent = attrPointsSpent(c.attrs);
   const attrLeft = Math.max(0, attrEarned - attrSpent);
 
+  const pickAttrStep = (step: AttrStep) => {
+    savedAttrStep = step;
+    setAttrStep(step);
+    g.bus.emit('ui:click');
+  };
+
   const modAttr = (a: (typeof ATTRS)[number], delta: number) => {
-    if (delta > 0 && attrLeft <= 0) { g.bus.emit('deny'); return; }
-    if (delta < 0 && (c.attrs[a] ?? 0) <= 0) { g.bus.emit('deny'); return; }
-    c.attrs[a] = Math.max(0, (c.attrs[a] ?? 0) + delta);
+    const cur = c.attrs[a] ?? 0;
+    const actual = clampAttrDelta(cur, attrLeft, delta);
+    if (actual === 0) { g.bus.emit('deny'); return; }
+    c.attrs[a] = Math.max(0, cur + actual);
     p.dirty = true;
     g.playerSystem.recompile(true);
     g.bus.emit('ui:click');
@@ -437,6 +447,8 @@ export function CharacterPanel() {
   const clsNm = lang.value === 'zh' ? (cls.nameZh ?? cls.name) : cls.name;
   const resNm = lang.value === 'zh' ? (cls.resource.nameZh ?? cls.resource.name) : cls.resource.name;
   const priPair = ATTR_NAME[cls.primary];
+  const minusLabel = attrStep === 1 ? '−' : `−${attrStep}`;
+  const plusLabel = attrStep === 1 ? '+' : `+${attrStep}`;
   return (
     <Panel id="character" title={LABELS.character()} side="left">
       <div class="row"><p><strong>{c.name}</strong> · Lv.{c.level} {clsNm}</p><p class="dim">{c.level >= LEVEL_CAP ? t('已達滿級', 'Highest level') : `${c.xp} / ${xpToNext(c.level)} XP`}</p></div>
@@ -444,6 +456,22 @@ export function CharacterPanel() {
       <div class="row attr-header">
         <span class={attrLeft > 0 ? 'points' : 'dim'}>{LABELS.freeAttrPoints(attrLeft)}</span>
         <button type="button" class="btn small" disabled={attrSpent <= 0} onClick={resetAttrs}>{LABELS.resetAttrs()}</button>
+      </div>
+      <div class="row attr-step-bar">
+        <span class="dim">{t('每次加減', 'Step')}</span>
+        <div class="attr-step-btns" role="group" aria-label={t('能力點加減倍率', 'Attribute step multiplier')}>
+          {ATTR_STEPS.map((s) => (
+            <button
+              type="button"
+              key={s}
+              class={`btn small attr-step-btn ${attrStep === s ? 'on' : ''}`}
+              aria-pressed={attrStep === s}
+              onClick={() => pickAttrStep(s)}
+            >
+              ×{s}
+            </button>
+          ))}
+        </div>
       </div>
       <div class="attrs">
         {ATTRS.map((a) => {
@@ -453,9 +481,23 @@ export function CharacterPanel() {
             <div class={`attr ${a === cls.primary ? 'primary' : ''}`}>
               <div><strong>{info ? t(info[0], info[1]) : ATTRIBUTE_INFO[a].name}{added > 0 ? <em class="attr-add"> +{added}</em> : null}</strong><small>{info ? t(info[2], info[3]) : ATTRIBUTE_INFO[a].hint}</small></div>
               <div class="attr-ctrl">
-                <button type="button" class="btn small attr-btn" disabled={added <= 0} aria-label={`- ${a}`} onClick={() => modAttr(a, -1)}>−</button>
+                <button
+                  type="button"
+                  class="btn small attr-btn"
+                  disabled={added <= 0}
+                  aria-label={`-${attrStep} ${a}`}
+                  title={t(`減少最多 ${attrStep} 點`, `Remove up to ${attrStep}`)}
+                  onClick={() => modAttr(a, -attrStep)}
+                >{minusLabel}</button>
                 <div class="val">{base[a]}</div>
-                <button type="button" class="btn small attr-btn" disabled={attrLeft <= 0} aria-label={`+ ${a}`} onClick={() => modAttr(a, 1)}>+</button>
+                <button
+                  type="button"
+                  class="btn small attr-btn"
+                  disabled={attrLeft <= 0}
+                  aria-label={`+${attrStep} ${a}`}
+                  title={t(`增加最多 ${attrStep} 點`, `Add up to ${attrStep}`)}
+                  onClick={() => modAttr(a, attrStep)}
+                >{plusLabel}</button>
               </div>
             </div>
           );

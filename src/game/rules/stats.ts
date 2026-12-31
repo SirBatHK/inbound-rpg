@@ -49,6 +49,21 @@ export const attrPointsEarned = (level: number): number => level * ATTR_POINTS_P
 export const attrPointsSpent = (attrs?: Partial<Record<Attr, number>>): number =>
   ATTRS.reduce((sum, a) => sum + (attrs?.[a] ?? 0), 0);
 
+export const ATTR_STEPS = [1, 10, 100] as const;
+export type AttrStep = (typeof ATTR_STEPS)[number];
+
+/** Clamps a requested attribute point delta (+step or -step) to available points and current allocation. */
+export function clampAttrDelta(currentAdded: number, availableLeft: number, requestedDelta: number): number {
+  const cur = Math.max(0, Math.floor(currentAdded));
+  const left = Math.max(0, Math.floor(availableLeft));
+  if (requestedDelta > 0) return Math.min(left, Math.floor(requestedDelta));
+  if (requestedDelta < 0) {
+    const take = Math.min(cur, Math.floor(-requestedDelta));
+    return take > 0 ? -take : 0;
+  }
+  return 0;
+}
+
 export const LEVEL_CAP = Number.POSITIVE_INFINITY;
 export const xpToNext = (level: number): number => Math.round(36 * Math.pow(Math.max(1, level), 1.55));
 export const xpFactor = (playerLevel: number, monsterLevel: number): number =>

@@ -3,7 +3,7 @@ import { Rng } from '../../engine/rng';
 import { newCharacter } from '../state/character';
 import { CLASSES, CLASS_LIST } from '../content/classes';
 import { AFFIX, AFFIXES, ASPECT, ASPECTS, UNIQUE, UNIQUES, affixValue } from '../content/items';
-import { Totals, derive, damageBuckets, damageStats, xpToNext, attrPointsEarned, attrPointsSpent } from './stats';
+import { Totals, derive, damageBuckets, damageStats, xpToNext, attrPointsEarned, attrPointsSpent, ATTR_STEPS, clampAttrDelta } from './stats';
 import { resolveHit, armorMitigation, type AttackerView, type DefenderView } from './damage';
 import { generateItem, itemEffects, itemPower, canEquip, sellValue, salvageYield, displayName, affixLines, powerText, revokeItemAffix, uniqueGrantedSkill, type ItemInstance } from './items';
 import { setLang } from '../../i18n';
@@ -47,6 +47,26 @@ describe('stats', () => {
     expect(derive(t, CLASSES.elementalist, 10, null).resist.fire).toBe(0.7);
     expect(derive(t, CLASSES.cleric, 10, null).resist.holy).toBe(0.7);
     for (let l = 1; l < 50; l++) expect(xpToNext(l + 1)).toBeGreaterThan(xpToNext(l));
+  });
+
+  it('clamps attribute point additions and removals for x1, x10, and x100 steps', () => {
+    expect(ATTR_STEPS).toEqual([1, 10, 100]);
+    // Full step additions
+    expect(clampAttrDelta(0, 150, 1)).toBe(1);
+    expect(clampAttrDelta(0, 150, 10)).toBe(10);
+    expect(clampAttrDelta(0, 150, 100)).toBe(100);
+    // Clamped additions when remaining points < step
+    expect(clampAttrDelta(12, 37, 100)).toBe(37);
+    expect(clampAttrDelta(12, 4, 10)).toBe(4);
+    expect(clampAttrDelta(12, 0, 10)).toBe(0);
+    // Full and clamped removals
+    expect(clampAttrDelta(120, 0, -1)).toBe(-1);
+    expect(clampAttrDelta(120, 0, -10)).toBe(-10);
+    expect(clampAttrDelta(120, 0, -100)).toBe(-100);
+    expect(clampAttrDelta(25, 10, -100)).toBe(-25);
+    expect(clampAttrDelta(6, 10, -10)).toBe(-6);
+    expect(clampAttrDelta(0, 10, -10)).toBe(0);
+    expect(clampAttrDelta(5, 5, 0)).toBe(0);
   });
 });
 

@@ -181,10 +181,10 @@ body.titled #ui { opacity: 0; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .compact-row { flex-wrap: wrap; gap: 6px 10px; }
-.attr { display: grid; grid-template-columns: 1fr auto 34px; align-items: center; gap: 10px; padding: 7px 12px 8px; border: 1.2px solid var(--faint); border-radius: var(--wobble); }
+.attr { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 10px; padding: 7px 12px 8px; border: 1.2px solid var(--faint); border-radius: var(--wobble); }
 .attr strong { font-weight: 400; font-size: 19px; }
 .attr small { display: block; color: var(--dim); font-size: 15px; line-height: 1.2; }
-.attr .val { font-size: 24px; min-width: 40px; text-align: right; }
+.attr .val { font-size: 24px; min-width: 40px; text-align: center; }
 .attr .val u { text-decoration: none; color: var(--green-ink); font-size: 16px; margin-left: 2px; }
 .plus { width: 34px; height: 34px; border: 1.5px solid var(--pen); border-radius: var(--wobble); font: 400 24px/1 var(--hand); padding: 0 0 3px; color: var(--ink);
   background: repeating-linear-gradient(118deg, var(--sun) 0 2.5px, rgba(244, 190, 62, 0.4) 2.5px 3.6px); }
@@ -321,7 +321,7 @@ body.touch .panel, body.touch .panel.left, body.touch .panel.right, body.touch .
 body.touch .panel .body { touch-action: pan-y; overscroll-behavior: contain; padding: 10px 14px 16px; }
 body.touch .panel .x { width: 40px; height: 40px; font-size: 24px; }
 body.touch .plus { width: 44px; height: 44px; }
-body.touch .attr { grid-template-columns: 1fr auto 44px; }
+body.touch .attr { grid-template-columns: 1fr auto; }
 body.touch .btn { min-height: 40px; padding: 6px 14px 8px; }
 body.touch .btn.small { min-height: 36px; padding: 5px 10px 6px; }
 
@@ -481,9 +481,13 @@ body.touch.onehand-left #menu button { width: calc(9.5 * var(--u)); height: calc
 .class-tabs::-webkit-scrollbar { display: none; }
 .tab-btn { flex: none; font-size: 14px; padding: 4px 10px; white-space: nowrap; }
 .sub-banner { margin: 0 0 4px; padding: 5px 9px; background: rgba(136, 180, 216, 0.16); border-left: 3px solid #48608f; border-radius: 3px; }
-.attr-header { margin: 6px 0 8px; align-items: center; }
+.attr-header { margin: 6px 0 6px; align-items: center; }
+.attr-step-bar { margin: 0 0 8px; align-items: center; gap: 8px; }
+.attr-step-btns { display: flex; align-items: center; gap: 5px; }
+.attr-step-btn { min-width: 44px; padding: 2px 8px; font-weight: 700; line-height: 1.2; white-space: nowrap; }
+.attr-step-btn.on { border-color: #9a4708; color: #522300; background: repeating-linear-gradient(118deg, var(--sun) 0 2.5px, rgba(244, 190, 62, 0.5) 2.5px 3.6px); box-shadow: 1.5px 2px 0 rgba(98, 60, 30, 0.24); }
 .attr-ctrl { display: flex; align-items: center; gap: 6px; }
-.attr-btn { min-width: 28px; height: 28px; padding: 0 6px; font-weight: 700; line-height: 1; }
+.attr-btn { min-width: 30px; height: 28px; padding: 0 7px; font-weight: 700; line-height: 1; white-space: nowrap; }
 .attr-add { color: #3d7332; font-style: normal; font-size: 0.88em; margin-left: 3px; }
 #status-tray { display: flex; flex-direction: column; align-items: center; gap: 4px; max-width: min(760px, 100%); pointer-events: none !important; }
 #status-tray .status-pills { justify-content: center; margin-top: 0; }
